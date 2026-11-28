@@ -164,13 +164,21 @@
 
                     @if ($seccaoPreparada['descricao'] !== null)
                         <p class="mb-0">
-                            {!! nl2br(e($seccaoPreparada['descricao'])) !!}
+                            {{ \App\Servicos\Interacoes\FormatadorMencoes::renderizar(
+                                $seccaoPreparada['modelo']->descricao,
+                                $seccaoPreparada['modelo']->obterMencoesAtivas(),
+                                $seccaoPreparada['modelo']->obterEnderecosPerfisMencionados(),
+                            ) }}
                         </p>
                     @endif
                 @else
                     @if ($seccaoPreparada['descricao'] !== null)
                         <p class="mb-2">
-                            {!! nl2br(e($seccaoPreparada['descricao'])) !!}
+                            {{ \App\Servicos\Interacoes\FormatadorMencoes::renderizar(
+                                $seccaoPreparada['modelo']->descricao,
+                                $seccaoPreparada['modelo']->obterMencoesAtivas(),
+                                $seccaoPreparada['modelo']->obterEnderecosPerfisMencionados(),
+                            ) }}
                         </p>
                     @endif
 

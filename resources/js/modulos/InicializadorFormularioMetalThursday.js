@@ -11,6 +11,7 @@ import GestorImportacaoLancamentoDiscogs
 import GestorLigacoesSecao from './GestorLigacoesSecao';
 import GestorResumoValidacaoMetalThursday from './GestorResumoValidacaoMetalThursday';
 import GestorSeccoes from './GestorSeccoes';
+import IntegracaoMencoesSeccoes from './IntegracaoMencoesSeccoes.js';
 import InicializadorTomSelect from './InicializadorTomSelect';
 import InicializadorTooltips from './InicializadorTooltips';
 import SeletorNomeados from './SeletorNomeados';
@@ -2423,6 +2424,8 @@ function executarInicializacaoFormularioMetalThursday(
             },
         );
 
+    const integracaoMencoes = new IntegracaoMencoesSeccoes(formulario);
+
     new GestorSeccoes(
         '#contentor-seccoes',
         '#botao-adicionar-seccao',
@@ -2434,6 +2437,8 @@ function executarInicializacaoFormularioMetalThursday(
                 inicializadorTooltips,
                 artistasCriados,
             );
+
+            integracaoMencoes.inicializar(novaSeccao);
 
             atualizarErroSeccoes(
                 elementoErroSeccoes,

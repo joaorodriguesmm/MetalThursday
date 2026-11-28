@@ -9,6 +9,7 @@ use App\Models\MetalThursday\RascunhoMetalThursday;
 use App\Models\MetalThursday\ReservaMetalThursday;
 use App\Resultados\MetalThursday\MetalThursdayCriada;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
@@ -137,6 +138,8 @@ final class ServicoPreparacaoMetalThursday
                         ->associate(
                             $reservaBloqueada,
                         );
+                } else {
+                    $this->validarPreservacaoMencoesRascunho($rascunho, $dados);
                 }
 
                 $rascunho->dados =
@@ -205,6 +208,7 @@ final class ServicoPreparacaoMetalThursday
                 $identificadorReserva,
                 $identificadorResponsavel,
                 $dados,
+                $responsavel,
             ): ?MetalThursdayCriada {
                 $reservaBloqueada =
                     ReservaMetalThursday::query()
@@ -226,10 +230,20 @@ final class ServicoPreparacaoMetalThursday
                     return null;
                 }
 
+                $rascunho = RascunhoMetalThursday::query()
+                    ->where('reserva_metal_thursday_id', $reservaBloqueada->getKey())
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($rascunho instanceof RascunhoMetalThursday) {
+                    $this->validarPreservacaoMencoesRascunho($rascunho, $dados);
+                }
+
                 $resultadoCriacao =
                     $this->servicoPersistencia
                         ->criarComResultado(
                             $dados,
+                            $responsavel,
                         );
 
                 RascunhoMetalThursday::query()
@@ -243,5 +257,45 @@ final class ServicoPreparacaoMetalThursday
             },
             self::TENTATIVAS_TRANSACAO,
         );
+    }
+
+    /**
+     * Um rascunho com menções exige uma lista explícita por secção submetida.
+     * Não se recuperam posições antigas por índice, pois as secções podem
+     * ter sido reordenadas, eliminadas ou alteradas.
+     *
+     * @param  array<string, mixed>  $dados
+     */
+    private function validarPreservacaoMencoesRascunho(
+        RascunhoMetalThursday $rascunho,
+        array $dados,
+    ): void {
+        $anteriores = $rascunho->dados['seccoes'] ?? null;
+        if (! is_array($anteriores)) {
+            return;
+        }
+
+        foreach ($anteriores as $anterior) {
+            if (! is_array($anterior) || ! is_array($anterior['mencoes'] ?? null) || $anterior['mencoes'] === []) {
+                continue;
+            }
+
+            $seccoes = $dados['seccoes'] ?? null;
+            if (! is_array($seccoes) || $seccoes === []) {
+                throw ValidationException::withMessages([
+                    'seccoes' => 'Remove explicitamente as menções do rascunho antes de limpar todas as secções.',
+                ]);
+            }
+
+            foreach ($seccoes as $indice => $seccao) {
+                if (! is_array($seccao) || ! is_array($seccao['mencoes'] ?? null)) {
+                    throw ValidationException::withMessages([
+                        'seccoes.'.$indice.'.mencoes' => 'Atualiza a página antes de alterar ou finalizar um rascunho com menções.',
+                    ]);
+                }
+            }
+
+            return;
+        }
     }
 }

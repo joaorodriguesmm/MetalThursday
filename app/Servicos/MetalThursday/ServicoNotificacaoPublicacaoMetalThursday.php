@@ -7,6 +7,7 @@ namespace App\Servicos\MetalThursday;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
 use App\Notifications\NotificacaoMetalThursdayCriada;
+use App\Servicos\Notificacoes\NotificadorMencoesPublicacao;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -111,9 +112,13 @@ final class ServicoNotificacaoPublicacaoMetalThursday
                     ->onConnection('database')
                     ->beforeCommit();
 
+                $destinatariosMencoes = app(NotificadorMencoesPublicacao::class)
+                    ->notificarPendentes($publicacao, publicacaoInicial: true);
+
                 $this->notificarDestinatarios(
                     $publicacao,
                     $notificacao,
+                    $destinatariosMencoes,
                 );
 
                 $registosAtualizados =
@@ -152,12 +157,14 @@ final class ServicoNotificacaoPublicacaoMetalThursday
      *
      * @param  MetalThursday  $metalThursday  Publicação processada.
      * @param  NotificacaoMetalThursdayCriada  $notificacao  Notificação.
+     * @param  list<int>  $excluirDestinatarios  Destinatários de menções já despachadas.
      *
      * @since 2.0.0
      */
     private function notificarDestinatarios(
         MetalThursday $metalThursday,
         NotificacaoMetalThursdayCriada $notificacao,
+        array $excluirDestinatarios,
     ): void {
         $construtor =
             Utilizador::query()
@@ -165,6 +172,10 @@ final class ServicoNotificacaoPublicacaoMetalThursday
                     'permissoesEmail',
                 ])
                 ->selecionaveis();
+
+        if ($excluirDestinatarios !== []) {
+            $construtor->whereNotIn('utilizadores.id', $excluirDestinatarios);
+        }
 
         $identificadorCriador =
             $metalThursday->criado_por_id;

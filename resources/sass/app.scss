@@ -1351,3 +1351,80 @@ a:not(.btn) {
         text-align: left;
     }
 }
+
+/**
+ * Sugestões de menções posicionadas pelo Popper junto ao campo de texto.
+ * O painel não ocupa espaço no fluxo do formulário.
+ */
+.painel-mencoes {
+    position: fixed;
+    z-index: 1080;
+    width: min(22rem, calc(100vw - 1rem));
+    max-height: min(15rem, 45vh);
+    overflow: hidden;
+    color: $branco;
+    background-color: $fundo-elevado;
+    border: 1px solid $cinzento-borda-claro;
+    border-radius: var(--bs-border-radius);
+    box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 35%);
+
+    &[hidden] {
+        display: none;
+    }
+
+    &[data-popper-reference-hidden] {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .list-group {
+        max-height: min(15rem, 45vh);
+        border-radius: 0;
+    }
+
+    .list-group[hidden] {
+        display: none;
+    }
+
+    .list-group-item {
+        overflow-wrap: anywhere;
+        cursor: pointer;
+        border: 0;
+        border-radius: 0;
+        background-color: $fundo-elevado;
+    }
+
+    .list-group-item.active,
+    .list-group-item:hover {
+        color: $branco;
+        background-color: $vermelho-destaque;
+    }
+}
+
+.painel-mencoes__mensagem {
+    padding: 0.4rem 0.65rem;
+    overflow-wrap: anywhere;
+}
+
+/**
+ * Menções de utilizadores nos comentários e nas descrições.
+ */
+.mencao-utilizador {
+    color: #dfb8b9;
+}
+
+a.mencao-utilizador {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+
+    &:hover,
+    &:focus-visible {
+        color: #f4d8d9;
+    }
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+        border-radius: 0.15rem;
+    }
+}

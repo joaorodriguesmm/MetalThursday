@@ -259,22 +259,27 @@ describe(
                         'addEventListener',
                     );
 
-                inicializar();
+                // A validação de secções e a proteção das alterações
+                // registam um listener por evento. A integração das menções
+                // acrescenta um listener para submit, reset e input.
+                const contagensEsperadas = {
+                    submit: 3,
+                    reset: 3,
+                    input: 3,
+                    change: 2,
+                };
+
                 inicializar();
 
-                // Um listener é da validação de secções e outro
-                // protege as alterações por guardar. A segunda
-                // inicialização não deve duplicar nenhum deles.
-                for (
-                    const evento
-                    of ['submit', 'reset', 'input', 'change']
-                ) {
-                    expect(
-                        contarListeners(
-                            listenersFormulario,
-                            evento,
-                        ),
-                    ).toBe(2);
+                for (const [evento, quantidade] of Object.entries(contagensEsperadas)) {
+                    expect(contarListeners(listenersFormulario, evento)).toBe(quantidade);
+                }
+
+                inicializar();
+
+                // A segunda inicialização não pode acrescentar listeners.
+                for (const [evento, quantidade] of Object.entries(contagensEsperadas)) {
+                    expect(contarListeners(listenersFormulario, evento)).toBe(quantidade);
                 }
 
                 expect(

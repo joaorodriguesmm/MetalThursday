@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\MetalThursday\Suporte;
 
+use App\Servicos\Interacoes\ServicoMencoesUtilizadores;
+use JsonException;
+
 /**
  * Centraliza a normalização elementar utilizada pelos pedidos de
  * MetalThursday.
@@ -63,6 +66,10 @@ final class NormalizadorDadosMetalThursday
                     ?? null,
             );
 
+            if (array_key_exists('mencoes', $seccao)) {
+                $seccao['mencoes'] = self::normalizarMencoes($seccao['mencoes']);
+            }
+
             $seccao['artista_id'] = self::normalizarIdentificador(
                 $seccao['artista_id']
                     ?? null,
@@ -97,6 +104,58 @@ final class NormalizadorDadosMetalThursday
         }
 
         return $seccoes;
+    }
+
+    /**
+     * Normaliza a lista de menções proveniente de JSON ou de um formulário.
+     * Uma lista vazia é distinta da ausência do campo. Dados inválidos são
+     * preservados para que a validação não os confunda com uma remoção.
+     * As posições referem-se à descrição já normalizada.
+     */
+    public static function normalizarMencoes(mixed $valor): mixed
+    {
+        if (is_string($valor)) {
+            if (strlen($valor) > 16384 || ! str_starts_with(ltrim($valor), '[')) {
+                return $valor;
+            }
+
+            try {
+                $descodificado = json_decode($valor, true, 16, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return $valor;
+            }
+
+            if (! is_array($descodificado) || ! array_is_list($descodificado)) {
+                return $valor;
+            }
+
+            $valor = $descodificado;
+        }
+
+        if (! is_array($valor) || ! array_is_list($valor) || count($valor) > ServicoMencoesUtilizadores::MAXIMO_OCORRENCIAS) {
+            return $valor;
+        }
+
+        foreach ($valor as &$mencao) {
+            if (! is_array($mencao)) {
+                continue;
+            }
+
+            foreach (['utilizador_id', 'inicio', 'comprimento'] as $campo) {
+                $numero = $mencao[$campo] ?? null;
+
+                if (is_string($numero) && ctype_digit($numero)) {
+                    $inteiro = filter_var($numero, FILTER_VALIDATE_INT);
+
+                    if (is_int($inteiro)) {
+                        $mencao[$campo] = $inteiro;
+                    }
+                }
+            }
+        }
+        unset($mencao);
+
+        return $valor;
     }
 
     /**

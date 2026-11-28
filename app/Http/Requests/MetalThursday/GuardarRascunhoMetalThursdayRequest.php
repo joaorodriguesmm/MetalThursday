@@ -6,6 +6,7 @@ namespace App\Http\Requests\MetalThursday;
 
 use App\Enumeracoes\TipoLancamento;
 use App\Http\Requests\MetalThursday\Suporte\NormalizadorDadosMetalThursday;
+use App\Http\Requests\MetalThursday\Suporte\RegrasMencoesSecao;
 use App\Http\Requests\MetalThursday\Suporte\RegrasTextoMetalThursday;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\LigacaoSeccaoMetalThursday;
@@ -167,8 +168,10 @@ final class GuardarRascunhoMetalThursdayRequest extends FormRequest
 
             'seccoes.*' => [
                 'bail',
-                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,lancamento,ligacoes,ano',
+                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,lancamento,ligacoes,ano,mencoes',
             ],
+
+            ...RegrasMencoesSecao::obter(),
 
             'seccoes.*.id' => [
                 'nullable',

@@ -12,10 +12,13 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Comentario;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
+use App\Notifications\NotificacaoInteracaoUtilizador;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
 use App\Servicos\Interacoes\ServicoEliminacaoComentarios;
 use App\Servicos\Interacoes\ServicoIdempotenciaComentarios;
+use App\Servicos\Interacoes\ServicoMencoesUtilizadores;
 use App\Servicos\Notificacoes\NotificadorInteracoes;
+use App\Servicos\Notificacoes\NotificadorMencoes;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -91,6 +95,8 @@ final class ControladorComentario extends Controller
         private readonly ServicoDisponibilidadeInteracoes $servicoDisponibilidadeInteracoes,
         private readonly ServicoIdempotenciaComentarios $servicoIdempotenciaComentarios,
         private readonly ServicoEliminacaoComentarios $servicoEliminacaoComentarios,
+        private readonly ServicoMencoesUtilizadores $servicoMencoesUtilizadores,
+        private readonly NotificadorMencoes $notificadorMencoes,
     ) {}
 
     /**
@@ -319,6 +325,7 @@ final class ControladorComentario extends Controller
             $utilizador->id;
         $conteudo =
             $pedido->obterConteudo();
+        $mencoes = $pedido->obterMencoes() ?? [];
 
         $chaveSubmissao = $pedido->obterChaveSubmissao();
 
@@ -344,6 +351,7 @@ final class ControladorComentario extends Controller
                 function () use (
                     $comentavel, $identificadorUtilizador,
                     $conteudo,
+                    $mencoes,
                     $chaveSubmissao,
                     $utilizador,
                 ): array {
@@ -369,6 +377,7 @@ final class ControladorComentario extends Controller
                             operacao: 'comentario',
                             contexto: $comentavelBloqueado->getMorphClass().':'.$comentavelBloqueado->id,
                             conteudo: $conteudo,
+                            mencoes: $mencoes,
                             criar: static fn (): Comentario => $comentavelBloqueado
                                 ->comentarios()
                                 ->create([
@@ -379,6 +388,27 @@ final class ControladorComentario extends Controller
                         );
 
                     if ($submissao['novo']) {
+                        $notificadosPorMencao = [];
+                        if ($mencoes !== []) {
+                            $pendentes = $this->servicoMencoesUtilizadores->sincronizar(
+                                $submissao['comentario'],
+                                $utilizador,
+                                $mencoes,
+                            );
+                            $notificadosPorMencao = $this->notificadorMencoes->notificarPendentes(
+                                $submissao['comentario'],
+                                $utilizador,
+                                $this->servicoDisponibilidadeInteracoes->obterMetalThursdayPublicadaComBloqueio($submissao['comentario']),
+                                $pendentes,
+                                avisoInteracao: new NotificacaoInteracaoUtilizador(
+                                    $comentavelBloqueado,
+                                    $utilizador,
+                                    self::ACAO_COMENTOU,
+                                    $submissao['comentario'],
+                                ),
+                            );
+                        }
+
                         $this->notificadorInteracoes
                             ->notificarOutrosUtilizadores(
                                 sujeito: $comentavelBloqueado,
@@ -386,6 +416,7 @@ final class ControladorComentario extends Controller
                                 acao: self::ACAO_COMENTOU,
                                 comentarioOrigem: $submissao['comentario'],
                                 enfileirarNaTransacao: true,
+                                excluirDestinatarios: $notificadosPorMencao,
                             );
                     }
 
@@ -545,6 +576,7 @@ final class ControladorComentario extends Controller
             $utilizador->id;
         $conteudo =
             $pedido->obterConteudo();
+        $mencoes = $pedido->obterMencoes() ?? [];
 
         $chaveSubmissao = $pedido->obterChaveSubmissao();
 
@@ -564,6 +596,7 @@ final class ControladorComentario extends Controller
                 function () use (
                     $comentario, $identificadorUtilizador,
                     $conteudo,
+                    $mencoes,
                     $chaveSubmissao,
                     $utilizador,
                 ): array {
@@ -611,6 +644,7 @@ final class ControladorComentario extends Controller
                             operacao: 'resposta',
                             contexto: 'comentario:'.$comentarioRespondido->id,
                             conteudo: $conteudo,
+                            mencoes: $mencoes,
                             criar: static fn (): Comentario => $comentavelBloqueado
                                 ->comentarios()
                                 ->create([
@@ -621,6 +655,27 @@ final class ControladorComentario extends Controller
                         );
 
                     if ($submissao['novo']) {
+                        $notificadosPorMencao = [];
+                        if ($mencoes !== []) {
+                            $pendentes = $this->servicoMencoesUtilizadores->sincronizar(
+                                $submissao['comentario'],
+                                $utilizador,
+                                $mencoes,
+                            );
+                            $notificadosPorMencao = $this->notificadorMencoes->notificarPendentes(
+                                $submissao['comentario'],
+                                $utilizador,
+                                $this->servicoDisponibilidadeInteracoes->obterMetalThursdayPublicadaComBloqueio($submissao['comentario']),
+                                $pendentes,
+                                avisoInteracao: new NotificacaoInteracaoUtilizador(
+                                    $comentarioRespondido,
+                                    $utilizador,
+                                    self::ACAO_RESPONDEU,
+                                    $submissao['comentario'],
+                                ),
+                            );
+                        }
+
                         $this->notificadorInteracoes
                             ->notificarOutrosUtilizadores(
                                 sujeito: $comentarioRespondido,
@@ -628,6 +683,7 @@ final class ControladorComentario extends Controller
                                 acao: self::ACAO_RESPONDEU,
                                 comentarioOrigem: $submissao['comentario'],
                                 enfileirarNaTransacao: true,
+                                excluirDestinatarios: $notificadosPorMencao,
                             );
                     }
 
@@ -686,17 +742,20 @@ final class ControladorComentario extends Controller
         AtualizarComentarioRequest $pedido,
         Comentario $comentario,
     ): JsonResponse {
-        $identificadorUtilizador =
-            $this->obterUtilizadorAutenticado()->id;
+        $utilizador = $this->obterUtilizadorAutenticado();
+        $identificadorUtilizador = $utilizador->id;
 
         $conteudo =
             $pedido->obterConteudo();
+        $mencoes = $pedido->obterMencoes();
 
         $comentarioAtualizado =
             DB::transaction(
                 function () use (
                     $comentario,
                     $conteudo,
+                    $mencoes,
+                    $utilizador,
                     $identificadorUtilizador,
                 ): Comentario {
                     $comentarioBloqueado =
@@ -731,6 +790,15 @@ final class ControladorComentario extends Controller
                         $comentarioBloqueado->conteudo
                         !== $conteudo
                     ) {
+                        // Um cliente antigo não pode deslocar ou apagar implicitamente menções.
+                        if ($mencoes === null && DB::table('mencoes_comentarios')
+                            ->where('comentario_id', $comentarioBloqueado->id)
+                            ->whereNull('removida_em')->lockForUpdate()->first(['id']) !== null) {
+                            throw ValidationException::withMessages([
+                                'mencoes' => 'Atualiza a página antes de editar um comentário com menções.',
+                            ]);
+                        }
+
                         $comentarioBloqueado->conteudo =
                             $conteudo;
 
@@ -739,6 +807,22 @@ final class ControladorComentario extends Controller
 
                         $comentarioBloqueado
                             ->saveOrFail();
+                    }
+
+                    if ($mencoes !== null) {
+                        $pendentes = $this->servicoMencoesUtilizadores->sincronizar(
+                            $comentarioBloqueado,
+                            $utilizador,
+                            $mencoes,
+                        );
+                        if ($pendentes !== []) {
+                            $this->notificadorMencoes->notificarPendentes(
+                                $comentarioBloqueado,
+                                $utilizador,
+                                $this->servicoDisponibilidadeInteracoes->obterMetalThursdayPublicadaComBloqueio($comentarioBloqueado),
+                                $pendentes,
+                            );
+                        }
                     }
 
                     return $comentarioBloqueado;
@@ -1032,6 +1116,7 @@ final class ControladorComentario extends Controller
     ): void {
         $comentario->load([
             'utilizador:id,nome,fotografia',
+            'mencoesAtivas',
         ]);
 
         $comentario->loadCount([
@@ -1089,6 +1174,8 @@ final class ControladorComentario extends Controller
      * @return array{
      *     id: int,
      *     conteudo: string,
+     *     mencoes: list<array{utilizador_id: int, inicio: int, comprimento: int}>,
+     *     perfis_mencionados: array<int, string>,
      *     conteudo_eliminado: bool,
      *     comentario_pai_id: int|null,
      *     numero_gostos: int,
@@ -1121,6 +1208,10 @@ final class ControladorComentario extends Controller
             'conteudo' => $conteudoEliminado
                 ? 'Comentário eliminado'
                 : (string) $comentario->conteudo,
+
+            'mencoes' => $comentario->obterMencoesAtivas(),
+
+            'perfis_mencionados' => $comentario->obterEnderecosPerfisMencionados(),
 
             'conteudo_eliminado' => $conteudoEliminado,
 

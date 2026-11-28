@@ -13,11 +13,15 @@ use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Lancamento;
 use App\Resultados\MetalThursday\MetalThursdayCriada;
+use App\Servicos\Interacoes\ServicoDesativacaoMencoes;
+use App\Servicos\Interacoes\ServicoMencoesUtilizadores;
+use App\Servicos\Notificacoes\NotificadorMencoesPublicacao;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as ColecaoEloquent;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -53,7 +57,8 @@ use Throwable;
  *         incorporar: bool
  *     }>,
  *     ano: int|null,
- *     descricao: string
+ *     descricao: string,
+ *     mencoes: array<mixed>|null
  * }
  * @phpstan-type DadosMetalThursdayNormalizados array{
  *     edicao_id: int,
@@ -89,6 +94,7 @@ final class ServicoPersistenciaMetalThursday
         private readonly ServicoReservasMetalThursday $servicoReservas,
         private readonly ServicoPersistenciaLancamentoSecao $servicoLancamentos = new ServicoPersistenciaLancamentoSecao,
         private readonly ServicoLigacoesSecaoMetalThursday $servicoLigacoes = new ServicoLigacoesSecaoMetalThursday,
+        private readonly ServicoMencoesUtilizadores $servicoMencoes = new ServicoMencoesUtilizadores,
     ) {}
 
     /**
@@ -105,10 +111,12 @@ final class ServicoPersistenciaMetalThursday
      */
     public function criar(
         array $dados,
+        ?Utilizador $causador = null,
     ): MetalThursday {
         return $this
             ->criarComResultado(
                 $dados,
+                $causador,
             )
             ->obterMetalThursday();
     }
@@ -130,6 +138,7 @@ final class ServicoPersistenciaMetalThursday
      */
     public function criarComResultado(
         array $dados,
+        ?Utilizador $causador = null,
     ): MetalThursdayCriada {
         $dadosNormalizados = $this->normalizarDados(
             $dados,
@@ -138,6 +147,7 @@ final class ServicoPersistenciaMetalThursday
         return DB::transaction(
             function () use (
                 $dadosNormalizados,
+                $causador,
             ): MetalThursdayCriada {
                 $this->bloquearEdicaoPrincipal(
                     $dadosNormalizados,
@@ -211,6 +221,8 @@ final class ServicoPersistenciaMetalThursday
                         $dadosSeccao,
                         $tipoSeccao,
                         $indice + SeccaoMetalThursday::ORDEM_MINIMA,
+                        $causador,
+                        $indice,
                     );
                 }
 
@@ -256,6 +268,7 @@ final class ServicoPersistenciaMetalThursday
     public function atualizar(
         MetalThursday $metalThursday,
         array $dados,
+        ?Utilizador $causador = null,
     ): MetalThursday {
         $identificadorMetalThursday =
             $this->obterIdentificadorPersistido(
@@ -270,6 +283,7 @@ final class ServicoPersistenciaMetalThursday
             function () use (
                 $identificadorMetalThursday,
                 $dadosNormalizados,
+                $causador,
             ): MetalThursday {
                 $metalThursdayBloqueada = MetalThursday::query()
                     ->whereKey(
@@ -277,6 +291,21 @@ final class ServicoPersistenciaMetalThursday
                     )
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                // As menções que já aguardavam o aviso inicial não devem ser
+                // antecipadas por uma edição posterior à data de publicação.
+                $mencoesIniciaisPendentes = null;
+                if ($metalThursdayBloqueada->estaPublicada()
+                    && $metalThursdayBloqueada->publicacao_notificada_em === null) {
+                    /** @var list<int> $mencoesIniciaisPendentes */
+                    $mencoesIniciaisPendentes = DB::table('mencoes_seccoes')
+                        ->whereIn('seccao_metal_thursday_id', SeccaoMetalThursday::query()
+                            ->where('metal_thursday_id', $metalThursdayBloqueada->id)->select('id'))
+                        ->whereNull('removida_em')
+                        ->whereNull('notificada_em')
+                        ->lockForUpdate()
+                        ->pluck('id')->all();
+                }
 
                 $dadosPersistencia =
                     $this->preservarNomeadoPersistidoNaAtualizacao(
@@ -369,6 +398,8 @@ final class ServicoPersistenciaMetalThursday
                             $dadosSeccao,
                             $tipoSeccao,
                             $ordem,
+                            $causador,
+                            $indice,
                         );
 
                         continue;
@@ -384,6 +415,8 @@ final class ServicoPersistenciaMetalThursday
                         );
                     }
 
+                    $descricaoAnterior = $seccao->descricao;
+
                     $this->preencherSeccao(
                         $seccao,
                         $dadosSeccao,
@@ -393,17 +426,40 @@ final class ServicoPersistenciaMetalThursday
 
                     $seccao->saveOrFail();
 
+                    $this->sincronizarMencoesSeccao(
+                        $seccao,
+                        $dadosSeccao['mencoes'],
+                        $causador,
+                        $indice,
+                        $descricaoAnterior,
+                    );
+
                     $this->servicoLigacoes->sincronizar(
                         $seccao,
                         $dadosSeccao['ligacoes'],
                     );
                 }
 
-                return $metalThursdayBloqueada
+                $metalThursdayAtualizada = $metalThursdayBloqueada
                     ->refresh()
                     ->load(
                         'seccoes.ligacoes',
                     );
+
+                if ($metalThursdayAtualizada->estaPublicada()) {
+                    if ($metalThursdayAtualizada->publicacao_notificada_em !== null) {
+                        app(NotificadorMencoesPublicacao::class)->notificarPendentes($metalThursdayAtualizada);
+                    } elseif ($mencoesIniciaisPendentes !== null) {
+                        // Uma menção introduzida numa publicação já disponível
+                        // é uma interação nova, independente do aviso inicial.
+                        app(NotificadorMencoesPublicacao::class)->notificarPendentes(
+                            $metalThursdayAtualizada,
+                            excluirMencoes: $mencoesIniciaisPendentes,
+                        );
+                    }
+                }
+
+                return $metalThursdayAtualizada;
             },
             self::TENTATIVAS_TRANSACAO,
         );
@@ -469,6 +525,15 @@ final class ServicoPersistenciaMetalThursday
                 true,
             );
 
+            $mencoes = $dadosSeccao['mencoes'] ?? null;
+            if (! array_key_exists('mencoes', $dadosSeccao)) {
+                $mencoes = null;
+            } elseif (! is_array($mencoes)) {
+                throw ValidationException::withMessages([
+                    $prefixoCampo.'.mencoes' => 'A lista de menções é inválida.',
+                ]);
+            }
+
             $seccoes[] = [
                 'id' => $this->normalizarIdentificadorOpcional(
                     $dadosSeccao['id']
@@ -512,6 +577,7 @@ final class ServicoPersistenciaMetalThursday
                         ?? null,
                     $prefixoCampo.'.descricao',
                 ),
+                'mencoes' => $mencoes,
             ];
         }
 
@@ -612,6 +678,8 @@ final class ServicoPersistenciaMetalThursday
         array $dados,
         TipoSeccao $tipoSeccao,
         int $ordem,
+        ?Utilizador $causador,
+        int $indice,
     ): void {
         $seccao =
             new SeccaoMetalThursday;
@@ -631,10 +699,54 @@ final class ServicoPersistenciaMetalThursday
 
         $seccao->saveOrFail();
 
+        $this->sincronizarMencoesSeccao($seccao, $dados['mencoes'], $causador, $indice, null);
+
         $this->servicoLigacoes->sincronizar(
             $seccao,
             $dados['ligacoes'],
         );
+    }
+
+    /**
+     * Sincroniza as menções dentro da transação da secção, sem notificar.
+     * A ausência da lista preserva menções apenas se o texto não mudou.
+     *
+     * @param  array<mixed>|null  $mencoes
+     */
+    private function sincronizarMencoesSeccao(
+        SeccaoMetalThursday $seccao,
+        ?array $mencoes,
+        ?Utilizador $causador,
+        int $indice,
+        ?string $descricaoAnterior,
+    ): void {
+        $campo = 'seccoes.'.$indice.'.mencoes';
+
+        if ($mencoes === null) {
+            if ($descricaoAnterior !== null && $descricaoAnterior !== $seccao->descricao
+                && DB::table('mencoes_seccoes')->where('seccao_metal_thursday_id', $seccao->id)
+                    ->whereNull('removida_em')->lockForUpdate()->first(['id']) !== null) {
+                throw ValidationException::withMessages([
+                    $campo => 'Atualiza a página antes de editar uma secção com menções.',
+                ]);
+            }
+
+            return;
+        }
+
+        if ($causador === null) {
+            throw ValidationException::withMessages([
+                $campo => 'Não foi possível identificar o responsável pelas menções.',
+            ]);
+        }
+
+        try {
+            $this->servicoMencoes->sincronizar($seccao, $causador, $mencoes);
+        } catch (ValidationException $excecao) {
+            throw ValidationException::withMessages([
+                $campo => $excecao->errors()['mencoes'] ?? ['A lista de menções é inválida.'],
+            ]);
+        }
     }
 
     /**
@@ -1488,6 +1600,8 @@ final class ServicoPersistenciaMetalThursday
         if ($identificadoresRemover === []) {
             return;
         }
+
+        ServicoDesativacaoMencoes::dasSeccoes($identificadoresRemover);
 
         SeccaoMetalThursday::query()
             ->whereKey(

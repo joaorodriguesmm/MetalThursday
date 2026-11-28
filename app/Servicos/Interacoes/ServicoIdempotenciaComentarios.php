@@ -26,6 +26,7 @@ final class ServicoIdempotenciaComentarios
      * Deve ser chamado dentro da transação que valida a publicação.
      *
      * @param  Closure(): Comentario  $criar
+     * @param  list<array{utilizador_id: int, inicio: int, comprimento: int}>  $mencoes
      * @return array{comentario: Comentario, novo: bool}
      */
     public function obterOuCriar(
@@ -35,6 +36,7 @@ final class ServicoIdempotenciaComentarios
         string $contexto,
         string $conteudo,
         Closure $criar,
+        array $mencoes = [],
     ): array {
         if (DB::transactionLevel() < 1) {
             throw new LogicException(
@@ -49,10 +51,15 @@ final class ServicoIdempotenciaComentarios
             ];
         }
 
+        // Conserva as assinaturas das submissões anteriores à funcionalidade.
+        $dadosAssinatura = $mencoes === []
+            ? [$operacao, $contexto, $conteudo]
+            : [$operacao, $contexto, $conteudo, $mencoes];
+
         $assinatura = hash(
             'sha256',
             json_encode(
-                [$operacao, $contexto, $conteudo],
+                $dadosAssinatura,
                 JSON_THROW_ON_ERROR,
             ),
         );

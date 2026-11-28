@@ -64,6 +64,7 @@
                     maxlength="2000"
                     placeholder="Escreve o teu comentário"
                     aria-describedby="{{ $identificadorErro }}"
+                    data-endereco-mencoes="{{ route('utilizadores.mencoes') }}"
                     required
                 ></textarea>
 

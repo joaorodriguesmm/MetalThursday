@@ -1085,6 +1085,8 @@
             id="{{ $identificadores['descricao'] }}"
             class="form-control @error($chavesErro['descricao']) is-invalid @enderror"
             name="{{ $nomeBaseCampo }}[descricao]"
+            data-mencoes-originais="{{ $mencoesFormularioJson }}"
+            data-endereco-mencoes="{{ route('utilizadores.mencoes') }}"
             rows="3"
             maxlength="{{ $comprimentoMaximoDescricao }}"
             aria-describedby="erro-{{ $identificadores['descricao'] }}"

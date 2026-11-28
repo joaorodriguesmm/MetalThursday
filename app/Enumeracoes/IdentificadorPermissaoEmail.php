@@ -120,7 +120,7 @@ enum IdentificadorPermissaoEmail: string
 
             self::NovasPublicacoes => 'Receber um e-mail sempre que for publicada uma nova MetalThursday.',
 
-            self::InteracoesNasMinhasPublicacoes => 'Receber e-mails quando alguém comentar ou avaliar uma publicação minha, responder a um comentário meu ou lhe atribuir um gosto.',
+            self::InteracoesNasMinhasPublicacoes => 'Receber e-mails quando alguém comentar ou avaliar uma publicação minha, responder a um comentário meu, lhe atribuir um gosto ou me mencionar num comentário, numa resposta ou numa descrição de secção.',
 
             self::LembreteDiarioTarefas => 'Receber um e-mail no dia em que exista uma tarefa por concluir, como a submissão de uma MetalThursday.',
 

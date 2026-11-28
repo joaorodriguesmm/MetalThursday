@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\View\Components\MetalThursday;
 
 use App\Enumeracoes\TipoLancamento;
+use App\Http\Requests\MetalThursday\Suporte\NormalizadorDadosMetalThursday;
 use App\Models\MetalThursday\LigacaoSeccaoMetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
@@ -81,6 +82,9 @@ final class ItemSeccaoFormulario extends Component
      * @since 2.0.0
      */
     public readonly string $nomeBaseCampo;
+
+    /** Dados de menções para edição; null identifica metadados omitidos. */
+    public readonly string $mencoesFormularioJson;
 
     /**
      * Valores selecionados para os campos.
@@ -354,6 +358,23 @@ final class ItemSeccaoFormulario extends Component
                 ),
             ),
         ];
+
+        $mencoes = match (true) {
+            $seccao instanceof SeccaoMetalThursday => $seccao->obterMencoesAtivas(),
+            is_array($seccao) => $seccao['mencoes'] ?? (
+                $pedido->hasSession() && $pedido->session()->hasOldInput('seccoes') ? null : []
+            ),
+            default => [],
+        };
+
+        $mencoes = NormalizadorDadosMetalThursday::normalizarMencoes(
+            $this->obterValorCampo($pedido, $seccao, 'mencoes', $mencoes),
+        );
+
+        $this->mencoesFormularioJson = json_encode(
+            $mencoes,
+            JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE,
+        );
 
         $this->tiposLancamento = array_map(
             static fn (

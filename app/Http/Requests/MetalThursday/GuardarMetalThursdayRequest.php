@@ -8,6 +8,7 @@ use App\Enumeracoes\PapelUtilizador;
 use App\Enumeracoes\PlataformaLigacao;
 use App\Enumeracoes\TipoLancamento;
 use App\Http\Requests\MetalThursday\Suporte\NormalizadorDadosMetalThursday;
+use App\Http\Requests\MetalThursday\Suporte\RegrasMencoesSecao;
 use App\Http\Requests\MetalThursday\Suporte\RegrasTextoMetalThursday;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\Edicao;
@@ -315,8 +316,9 @@ final class GuardarMetalThursdayRequest extends FormRequest
             'seccoes.*' => [
                 'bail',
                 'required',
-                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,lancamento,ligacoes,ano',
+                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,lancamento,ligacoes,ano,mencoes',
             ],
+            ...RegrasMencoesSecao::obter(),
             'seccoes.*.id' => $regrasIdentificadorSeccao,
             'seccoes.*.tipo_seccao_id' => [
                 'bail',

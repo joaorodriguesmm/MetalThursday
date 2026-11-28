@@ -79,6 +79,7 @@ final class NotificadorInteracoes
      * @param  string  $acao  Ação realizada.
      * @param  Comentario|null  $comentarioOrigem  Comentário ou resposta criado.
      * @param  bool  $enfileirarNaTransacao  Enfileira na transação atual.
+     * @param  list<int>  $excluirDestinatarios  Destinatários já notificados por menção.
      *
      * @throws InvalidArgumentException Quando o sujeito, o utilizador ou a
      *                                  ação não são válidos.
@@ -91,6 +92,7 @@ final class NotificadorInteracoes
         string $acao,
         ?Comentario $comentarioOrigem = null,
         bool $enfileirarNaTransacao = false,
+        array $excluirDestinatarios = [],
     ): void {
         $identificadorCausador =
             $this->obterIdentificadorCausador(
@@ -131,7 +133,10 @@ final class NotificadorInteracoes
                 ->beforeCommit();
         }
 
-        $destinatariosPessoais = $notificacao->obterDestinatariosPessoais();
+        $destinatariosPessoais = array_values(array_diff(
+            $notificacao->obterDestinatariosPessoais(),
+            $excluirDestinatarios,
+        ));
 
         if ($destinatariosPessoais === []) {
             return;

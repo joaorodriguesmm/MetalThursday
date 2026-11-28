@@ -7,6 +7,7 @@ namespace App\Models\MetalThursday;
 use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
 use App\Models\Interacoes\Comentario;
+use App\Models\Interacoes\MencaoSeccao;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Lancamento;
 use App\Traits\Auditoria\RegistaAutoria;
@@ -59,6 +60,7 @@ use InvalidArgumentException;
  * @property-read Lancamento|null $lancamento
  * @property-read Collection<int, LigacaoSeccaoMetalThursday> $ligacoes
  * @property-read Collection<int, Comentario> $comentarios
+ * @property-read Collection<int, MencaoSeccao> $mencoesAtivas
  * @property-read Collection<int, Avaliacao> $avaliacoes
  * @property-read Collection<int, Audicao> $audicoes
  * @property-read Avaliacao|null $avaliacaoUtilizadorAutenticado
@@ -608,6 +610,68 @@ class SeccaoMetalThursday extends Model
             ->orderBy(
                 'id',
             );
+    }
+
+    /** @return HasMany<MencaoSeccao, $this> */
+    public function mencoesAtivas(): HasMany
+    {
+        return $this->hasMany(MencaoSeccao::class, 'seccao_metal_thursday_id')
+            ->whereNull('removida_em')
+            ->withExists([
+                'utilizador as perfil_disponivel' => static fn (Builder $consulta): Builder => $consulta
+                    ->whereNull('suspenso_em')
+                    ->whereNotNull('email_verified_at'),
+            ]);
+    }
+
+    /** @return array<int, string> Endereços dos perfis atualmente consultáveis. */
+    public function obterEnderecosPerfisMencionados(): array
+    {
+        if ($this->trashed()) {
+            return [];
+        }
+
+        $this->loadMissing('mencoesAtivas');
+        $enderecos = [];
+
+        foreach ($this->mencoesAtivas as $mencao) {
+            if ($mencao->getAttribute('perfil_disponivel') === true) {
+                $enderecos[$mencao->utilizador_id] = route('utilizadores.perfil', [
+                    'utilizador' => $mencao->utilizador_id,
+                ], false);
+            }
+        }
+
+        return $enderecos;
+    }
+
+    /**
+     * Devolve as ocorrências necessárias à edição, por ordem no texto.
+     *
+     * @return list<array{utilizador_id: int, inicio: int, comprimento: int}>
+     */
+    public function obterMencoesAtivas(): array
+    {
+        if ($this->trashed()) {
+            return [];
+        }
+
+        $this->loadMissing('mencoesAtivas');
+        $ocorrencias = [];
+
+        foreach ($this->mencoesAtivas as $mencao) {
+            foreach ($mencao->ocorrencias as $ocorrencia) {
+                $ocorrencias[] = [
+                    'utilizador_id' => $mencao->utilizador_id,
+                    'inicio' => $ocorrencia['inicio'],
+                    'comprimento' => $ocorrencia['comprimento'],
+                ];
+            }
+        }
+
+        usort($ocorrencias, static fn (array $a, array $b): int => $a['inicio'] <=> $b['inicio']);
+
+        return $ocorrencias;
     }
 
     /**

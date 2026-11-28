@@ -1,6 +1,8 @@
 import axios from './ClienteHttp';
 import Tooltip from 'bootstrap/js/dist/tooltip';
 import GestorAlertas from './GestorAlertas';
+import { obterEditorMencoes, reporEditorMencoes } from './IntegracaoMencoesComentarios.js';
+import { apresentarTextoComMencoes } from './ApresentadorMencoes.js';
 
 /**
  * Gere as interações assíncronas e os controlos dos comentários.
@@ -668,11 +670,13 @@ class GestorInteracoes {
 
             preparacaoConcluida = true;
 
+            const editor = obterEditorMencoes(campoConteudo);
+            const dadosMencoes = editor?.obterDadosSubmissao();
             const resposta = await axios.patch(
                 endereco,
-                {
-                    conteudo: campoConteudo.value,
-                },
+                dadosMencoes
+                    ? { conteudo: dadosMencoes.texto, mencoes: dadosMencoes.mencoes }
+                    : { conteudo: campoConteudo.value },
             );
 
             if (!formulario.isConnected) {
@@ -722,10 +726,13 @@ class GestorInteracoes {
             this.apresentarTextoComQuebras(
                 apresentacao,
                 conteudoAtualizado,
+                resposta.data?.comentario?.mencoes,
+                resposta.data?.comentario?.perfis_mencionados,
             );
 
             campoConteudo.value = conteudoAtualizado;
             campoConteudo.dataset.valorOriginal = conteudoAtualizado;
+            reporEditorMencoes(campoConteudo, conteudoAtualizado, resposta.data?.comentario?.mencoes ?? []);
 
             if (indicadorEditado instanceof HTMLElement) {
                 indicadorEditado.hidden =
@@ -1929,6 +1936,8 @@ class GestorInteracoes {
 
         campo.dataset.valorOriginal = campo.value;
 
+        obterEditorMencoes(campo);
+
         conteudo.hidden = true;
 
         this.definirVisibilidade(
@@ -1996,6 +2005,7 @@ class GestorInteracoes {
             typeof campo.dataset.valorOriginal === 'string'
         ) {
             campo.value = campo.dataset.valorOriginal;
+            reporEditorMencoes(campo, campo.value, JSON.parse(campo.dataset.mencoesOriginais ?? '[]'));
         }
 
         if (elementoErro instanceof HTMLElement) {
@@ -2229,22 +2239,10 @@ class GestorInteracoes {
     apresentarTextoComQuebras(
         elemento,
         texto,
+        mencoes = [],
+        perfisMencionados = {},
     ) {
-        elemento.replaceChildren();
-
-        texto.split(/\r?\n/u).forEach(
-            (linha, indice) => {
-                if (indice > 0) {
-                    elemento.append(
-                        document.createElement('br'),
-                    );
-                }
-
-                elemento.append(
-                    document.createTextNode(linha),
-                );
-            },
-        );
+        apresentarTextoComMencoes(elemento, texto, mencoes, perfisMencionados);
     }
 
     /**

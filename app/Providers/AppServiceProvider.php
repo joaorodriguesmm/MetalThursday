@@ -210,6 +210,21 @@ final class AppServiceProvider extends ServiceProvider
                 ),
             ),
         );
+
+        RateLimiter::for(
+            'mencoes-utilizadores',
+            static fn (Request $pedido): Limit => Limit::perMinute(
+                self::obterLimitePedidosHttp(
+                    'interacoes.limites_pedidos_http.pesquisas_mencoes_por_minuto',
+                    60,
+                ),
+            )->by(
+                self::obterChaveLimitadorIntegracao(
+                    'mencoes-utilizadores',
+                    $pedido,
+                ),
+            ),
+        );
     }
 
     /**

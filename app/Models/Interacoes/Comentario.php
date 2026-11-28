@@ -44,6 +44,7 @@ use InvalidArgumentException;
  * @property-read Comentario|null $comentarioPai
  * @property-read Collection<int, Comentario> $respostas
  * @property-read Collection<int, Gosto> $gostos
+ * @property-read Collection<int, MencaoComentario> $mencoesAtivas
  * @property int $quantidade_respostas
  * @property CarbonInterface|null $conteudo_eliminado_em
  * @property CarbonInterface|null $editado_em
@@ -325,6 +326,68 @@ class Comentario extends Model
         );
     }
 
+    /** @return HasMany<MencaoComentario, $this> */
+    public function mencoesAtivas(): HasMany
+    {
+        return $this->hasMany(MencaoComentario::class, 'comentario_id')
+            ->whereNull('removida_em')
+            ->withExists([
+                'utilizador as perfil_disponivel' => static fn (Builder $consulta): Builder => $consulta
+                    ->whereNull('suspenso_em')
+                    ->whereNotNull('email_verified_at'),
+            ]);
+    }
+
+    /** @return array<int, string> Endereços dos perfis atualmente consultáveis. */
+    public function obterEnderecosPerfisMencionados(): array
+    {
+        if ($this->trashed() || $this->temConteudoEliminado()) {
+            return [];
+        }
+
+        $this->loadMissing('mencoesAtivas');
+        $enderecos = [];
+
+        foreach ($this->mencoesAtivas as $mencao) {
+            if ($mencao->getAttribute('perfil_disponivel') === true) {
+                $enderecos[$mencao->utilizador_id] = route('utilizadores.perfil', [
+                    'utilizador' => $mencao->utilizador_id,
+                ], false);
+            }
+        }
+
+        return $enderecos;
+    }
+
+    /**
+     * Devolve as ocorrências necessárias à edição, por ordem no texto.
+     *
+     * @return list<array{utilizador_id: int, inicio: int, comprimento: int}>
+     */
+    public function obterMencoesAtivas(): array
+    {
+        if ($this->trashed() || $this->temConteudoEliminado()) {
+            return [];
+        }
+
+        $this->loadMissing('mencoesAtivas');
+        $ocorrencias = [];
+
+        foreach ($this->mencoesAtivas as $mencao) {
+            foreach ($mencao->ocorrencias as $ocorrencia) {
+                $ocorrencias[] = [
+                    'utilizador_id' => $mencao->utilizador_id,
+                    'inicio' => $ocorrencia['inicio'],
+                    'comprimento' => $ocorrencia['comprimento'],
+                ];
+            }
+        }
+
+        usort($ocorrencias, static fn (array $a, array $b): int => $a['inicio'] <=> $b['inicio']);
+
+        return $ocorrencias;
+    }
+
     /**
      * Limita a consulta aos comentários principais.
      *
@@ -414,6 +477,7 @@ class Comentario extends Model
         $construtor
             ->with([
                 'utilizador:id,nome,fotografia',
+                'mencoesAtivas',
             ])
             ->withCount([
                 'gostos as quantidade_gostos',

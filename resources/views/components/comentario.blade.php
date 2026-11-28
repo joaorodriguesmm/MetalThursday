@@ -105,7 +105,7 @@
                         data-conteudo-comentario
                     >
                         <p class="mb-0 text-white-50">
-                            {!! nl2br(e($comentario->conteudo)) !!}
+                            {{ \App\Servicos\Interacoes\FormatadorMencoes::renderizar($comentario->conteudo, $comentario->obterMencoesAtivas(), $comentario->obterEnderecosPerfisMencionados()) }}
                         </p>
                     </div>
 
@@ -159,6 +159,8 @@
                                     maxlength="2000"
                                     aria-describedby="erro-edicao-comentario-{{ $identificadorComentario }}"
                                     data-campo-conteudo-comentario
+                                    data-mencoes-originais="{{ json_encode($comentario->obterMencoesAtivas(), JSON_THROW_ON_ERROR) }}"
+                                    data-endereco-mencoes="{{ route('utilizadores.mencoes') }}"
                                     required
                                 >{{ $comentario->conteudo }}</textarea>
 
@@ -483,6 +485,7 @@
                                     maxlength="2000"
                                     placeholder="Responder a {{ $nomeUtilizador }}"
                                     aria-describedby="erro-resposta-comentario-{{ $identificadorComentario }}"
+                                    data-endereco-mencoes="{{ route('utilizadores.mencoes') }}"
                                     required
                                 ></textarea>
 

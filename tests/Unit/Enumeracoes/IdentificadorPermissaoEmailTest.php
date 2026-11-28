@@ -144,7 +144,7 @@ final class IdentificadorPermissaoEmailTest extends TestCase
 
             IdentificadorPermissaoEmail::InteracoesNasMinhasPublicacoes->value => [
                 'nome' => 'Interações relacionadas comigo',
-                'descricao' => 'Receber e-mails quando alguém comentar ou avaliar uma publicação minha, responder a um comentário meu ou lhe atribuir um gosto.',
+                'descricao' => 'Receber e-mails quando alguém comentar ou avaliar uma publicação minha, responder a um comentário meu, lhe atribuir um gosto ou me mencionar num comentário, numa resposta ou numa descrição de secção.',
                 'ordem' => 4,
             ],
 

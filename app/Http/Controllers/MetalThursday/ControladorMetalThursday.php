@@ -20,6 +20,7 @@ use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\Musica\Artista;
 use App\Notifications\NotificacaoUtilizadorNomeado;
 use App\Resultados\MetalThursday\MetalThursdayCriada;
+use App\Servicos\Interacoes\ServicoDesativacaoMencoes;
 use App\Servicos\MetalThursday\ServicoConfiguracaoInterfaceMetalThursday;
 use App\Servicos\MetalThursday\ServicoControlosListagemMetalThursday;
 use App\Servicos\MetalThursday\ServicoInteracoesListagemMetalThursday;
@@ -512,6 +513,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             $this->servicoPersistencia
                 ->criarComResultado(
                     $pedido->validated(),
+                    $this->obterUtilizadorAutenticado(),
                 );
 
         return $this->responderCriacao(
@@ -691,6 +693,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         $metalThursday->loadMissing([
             'seccoes.lancamento.faixas.musica',
             'seccoes.ligacoes',
+            'seccoes.mencoesAtivas',
         ]);
 
         return view(
@@ -785,6 +788,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 return $this->servicoPersistencia->atualizar(
                     $metalThursdayBloqueada,
                     $dados,
+                    $utilizador,
                 );
             },
             self::TENTATIVAS_TRANSACAO,
@@ -846,6 +850,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                     $metalThursdayBloqueada,
                 );
 
+                ServicoDesativacaoMencoes::daMetalThursday($metalThursdayBloqueada->id);
                 $metalThursdayBloqueada->deleteOrFail();
             },
             self::TENTATIVAS_TRANSACAO,
@@ -1149,6 +1154,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                         'tipoSeccao:id,nome,exige_detalhes',
                         'artista:id,nome',
                         'ligacoes',
+                        'mencoesAtivas',
                     ]);
             },
         ];
@@ -1211,6 +1217,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                     ->with([
                         'tipoSeccao:id,nome,exige_detalhes',
                         'ligacoes',
+                        'mencoesAtivas',
                     ]);
 
                 if ($incluirDadosInteracoesEloquent) {

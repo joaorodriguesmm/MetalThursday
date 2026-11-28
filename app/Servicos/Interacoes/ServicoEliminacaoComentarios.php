@@ -35,6 +35,16 @@ final class ServicoEliminacaoComentarios
             throw new LogicException('O comentário já foi eliminado.');
         }
 
+        $agora = now();
+        DB::table('mencoes_comentarios')
+            ->where('comentario_id', $comentarioBloqueado->id)
+            ->whereNull('removida_em')
+            ->update([
+                'ocorrencias' => '[]',
+                'removida_em' => $agora,
+                'updated_at' => $agora,
+            ]);
+
         if (
             $comentarioBloqueado
                 ->respostas()

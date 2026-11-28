@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Requests\Interacoes;
 
 use App\Models\Interacoes\Comentario;
+use App\Servicos\Interacoes\ServicoMencoesUtilizadores;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
@@ -38,6 +40,16 @@ abstract class PedidoComentarioRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        // O formulário AJAX envia a lista em JSON dentro de FormData.
+        $mencoes = $this->input('mencoes');
+        if (is_string($mencoes) && strlen($mencoes) <= 16384 && str_starts_with(ltrim($mencoes), '[')) {
+            try {
+                $this->merge(['mencoes' => json_decode($mencoes, true, 16, JSON_THROW_ON_ERROR)]);
+            } catch (\JsonException) {
+                // Preserva o valor inválido para as regras de validação.
+            }
+        }
+
         $conteudo = $this->input(
             'conteudo',
         );
@@ -63,6 +75,12 @@ abstract class PedidoComentarioRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'mencoes' => ['sometimes', 'array', 'list', 'max:'.ServicoMencoesUtilizadores::MAXIMO_OCORRENCIAS],
+            'mencoes.*' => ['required', 'array:utilizador_id,inicio,comprimento'],
+            'mencoes.*.utilizador_id' => ['required', 'integer', 'min:1'],
+            'mencoes.*.inicio' => ['required', 'integer', 'min:0'],
+            'mencoes.*.comprimento' => ['required', 'integer', 'min:2'],
+
             'conteudo' => [
                 'bail',
                 'required',
@@ -177,6 +195,42 @@ abstract class PedidoComentarioRequest extends FormRequest
         }
 
         return $conteudo;
+    }
+
+    /**
+     * Obtém as menções em ordem canónica, com posições no texto normalizado.
+     * A ausência do campo distingue clientes antigos de uma remoção explícita.
+     *
+     * @return list<array{utilizador_id: int, inicio: int, comprimento: int}>|null
+     */
+    final public function obterMencoes(): ?array
+    {
+        $dados = $this->validated('mencoes');
+
+        if ($dados === null) {
+            return null;
+        }
+
+        if (! is_array($dados) || ! array_is_list($dados)) {
+            throw ValidationException::withMessages(['mencoes' => 'A lista de menções é inválida.']);
+        }
+
+        $mencoes = [];
+        foreach ($dados as $mencao) {
+            if (! is_array($mencao)
+                || ! is_int($id = $mencao['utilizador_id'] ?? null)
+                || ! is_int($inicio = $mencao['inicio'] ?? null)
+                || ! is_int($comprimento = $mencao['comprimento'] ?? null)) {
+                throw ValidationException::withMessages(['mencoes' => 'Os identificadores e posições das menções devem ser inteiros.']);
+            }
+
+            $mencoes[] = ['utilizador_id' => $id, 'inicio' => $inicio, 'comprimento' => $comprimento];
+        }
+
+        usort($mencoes, static fn (array $a, array $b): int => [$a['inicio'], $a['utilizador_id'], $a['comprimento']]
+            <=> [$b['inicio'], $b['utilizador_id'], $b['comprimento']]);
+
+        return $mencoes;
     }
 
     /**

@@ -31,12 +31,22 @@ final class CompatibilidadeLancamentosLegadosTest extends TestCase
     #[Test]
     public function formulario_recupera_titulo_e_ano_da_seccao_antiga(): void
     {
-        $seccao = new SeccaoMetalThursday;
-        $seccao->forceFill(['id' => 1, 'tipo_seccao_id' => 1, 'artista_id' => 1, 'descricao' => 'Descrição histórica.']);
-        $seccao->exists = true;
-        $seccao->lancamento_id = null;
-        $seccao->titulo = 'Álbum histórico';
-        $seccao->ano = 1987;
+        $tipo = TipoSeccao::factory()
+            ->comDados('lancamento', 'Lançamento', 'Lançamento musical.')
+            ->comDetalhes()
+            ->create();
+
+        $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->create([
+                'lancamento_id' => null,
+                'descricao' => 'Descrição histórica.',
+                'titulo' => 'Álbum histórico',
+                'ano' => 1987,
+            ])
+            ->refresh()
+            ->load(['lancamento', 'ligacoes', 'mencoesAtivas']);
 
         $componente = new ItemSeccaoFormulario(
             Request::create('/'),
@@ -55,6 +65,7 @@ final class CompatibilidadeLancamentosLegadosTest extends TestCase
             $componente->dadosLancamento['ano_original'],
         );
         self::assertSame([], $componente->dadosLancamento['faixas']);
+        self::assertSame('[]', $componente->mencoesFormularioJson);
     }
 
     #[Test]

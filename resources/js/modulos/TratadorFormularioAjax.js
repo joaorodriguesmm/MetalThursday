@@ -1,6 +1,7 @@
 import axios from './ClienteHttp';
 import Modal from 'bootstrap/js/dist/modal';
 import GestorAlertas from './GestorAlertas';
+import { obterDadosFormularioComMencoes } from './IntegracaoMencoesComentarios.js';
 
 /**
  * Gere a submissão assíncrona de formulários.
@@ -200,7 +201,7 @@ class TratadorFormularioAjax {
      * @returns {FormData} Dados a enviar ao servidor.
      */
     prepararDadosSubmissao() {
-        const dados = new FormData(this.formulario);
+        const dados = obterDadosFormularioComMencoes(this.formulario);
 
         if (!this.formulario.hasAttribute('data-idempotencia-submissao')) {
             return dados;
@@ -231,6 +232,9 @@ class TratadorFormularioAjax {
             );
         } else {
             conteudo = dados.get('conteudo');
+            if (typeof conteudo === 'string' && dados.has('mencoes')) {
+                conteudo = JSON.stringify([conteudo, dados.get('mencoes')]);
+            }
         }
 
         if (typeof conteudo !== 'string') {
@@ -261,7 +265,7 @@ class TratadorFormularioAjax {
         return {
             conteudo: JSON.stringify(
                 Array.from(
-                    new FormData(this.formulario),
+                    obterDadosFormularioComMencoes(this.formulario),
                     ([nome, valor]) => [
                         nome,
                         typeof valor === 'string'

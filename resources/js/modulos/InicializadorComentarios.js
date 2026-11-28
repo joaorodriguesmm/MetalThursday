@@ -1,4 +1,5 @@
 import axios from './ClienteHttp';
+import { obterEditorMencoes } from './IntegracaoMencoesComentarios.js';
 
 import InicializadorTooltips
     from './InicializadorTooltips';
@@ -265,6 +266,8 @@ class InicializadorComentarios {
                 'Cada formulário de comentário deve possuir identificador, endereço e campo de conteúdo.',
             );
         }
+
+        obterEditorMencoes(campoConteudo);
 
         const comprimentoMaximo =
             Number.isInteger(
