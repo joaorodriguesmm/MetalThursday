@@ -1151,7 +1151,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 $relacao
                     ->getQuery()
                     ->with([
-                        'tipoSeccao:id,nome,exige_detalhes',
+                        'tipoSeccao:id,identificador,nome,exige_detalhes',
                         'artista:id,nome',
                         'ligacoes',
                         'mencoesAtivas',
@@ -1215,7 +1215,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                         'comentariosComConteudo as comentarios_count',
                     ])
                     ->with([
-                        'tipoSeccao:id,nome,exige_detalhes',
+                        'tipoSeccao:id,identificador,nome,exige_detalhes',
                         'ligacoes',
                         'mencoesAtivas',
                     ]);

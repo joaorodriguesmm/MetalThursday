@@ -1056,6 +1056,13 @@ class GestorInteracoes {
         botao.dataset.estadoAudicao =
             String(marcadoComoOuvido);
 
+        if (
+            tipoAudivel === 'seccao-metal-thursday'
+            && botao.hasAttribute('data-conta-progresso-audicao')
+        ) {
+            this.atualizarProgressoAudicao(botao);
+        }
+
         const numeroAudicoes = Number.parseInt(
             String(dados.numero_audicoes ?? ''),
             10,
@@ -1142,6 +1149,88 @@ class GestorInteracoes {
                 conteudo,
             );
         }
+    }
+
+    /**
+     * Recalcula o progresso a partir dos estados confirmados das secções.
+     *
+     * @param {HTMLButtonElement} botao Botão da audição atualizada.
+     * @returns {void}
+     */
+    atualizarProgressoAudicao(botao) {
+        const cartao = botao.closest('.cartao-metal-thursday');
+
+        if (!(cartao instanceof HTMLElement) || !cartao.isConnected) {
+            return;
+        }
+
+        const progresso = cartao.querySelector(
+            '[data-progresso-audicao]',
+        );
+
+        if (!(progresso instanceof HTMLElement)) {
+            return;
+        }
+
+        const texto = progresso.querySelector(
+            '[data-progresso-audicao-texto]',
+        );
+
+        const percentagemTexto = progresso.querySelector(
+            '[data-progresso-audicao-percentagem]',
+        );
+
+        const barra = progresso.querySelector(
+            '[data-progresso-audicao-barra]',
+        );
+
+        if (
+            !(texto instanceof HTMLElement)
+            || !(percentagemTexto instanceof HTMLElement)
+            || !(barra instanceof HTMLProgressElement)
+        ) {
+            return;
+        }
+
+        const seccoes = Array.from(cartao.querySelectorAll(
+            'button[data-conta-progresso-audicao]'
+            + '[data-tipo-interacao="alternar-audicao"]'
+            + '[data-tipo-audivel="seccao-metal-thursday"]',
+        ));
+
+        const total = seccoes.length;
+
+        if (
+            total === 0
+            || seccoes.some(
+                (seccao) => !['true', 'false'].includes(
+                    seccao.dataset.estadoAudicao,
+                ),
+            )
+        ) {
+            return;
+        }
+
+        const ouvidas = seccoes.filter(
+            (seccao) => seccao.dataset.estadoAudicao === 'true',
+        ).length;
+
+        const percentagem = ouvidas === 0
+            ? 0
+            : ouvidas === total
+                ? 100
+                : Math.max(1, Math.min(
+                    99,
+                    Math.round(ouvidas * 100 / total),
+                ));
+
+        const unidade = total === 1
+            ? 'secção ouvida'
+            : 'secções ouvidas';
+
+        texto.textContent = `${ouvidas} de ${total} ${unidade}`;
+        percentagemTexto.textContent = `${percentagem}%`;
+        barra.value = percentagem;
     }
 
     /**

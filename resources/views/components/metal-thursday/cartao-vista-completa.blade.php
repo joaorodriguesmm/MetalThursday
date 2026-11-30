@@ -114,6 +114,30 @@
     </header>
 
     <div class="card-body">
+        @if ($progressoAudicao !== null)
+            <div class="mb-4" data-progresso-audicao>
+                <h3 class="h6 mb-2">Progresso de audição</h3>
+
+                <div
+                    class="d-flex justify-content-between align-items-center gap-2 small mb-1"
+                    aria-live="polite"
+                    aria-atomic="true"
+                >
+                    <span data-progresso-audicao-texto>{{ $progressoAudicao['ouvidas'] }} de {{ $progressoAudicao['total'] }} {{ $progressoAudicao['total'] === 1 ? 'secção ouvida' : 'secções ouvidas' }}</span>
+
+                    <strong data-progresso-audicao-percentagem>{{ $progressoAudicao['percentagem'] }}%</strong>
+                </div>
+
+                <progress
+                    class="progresso-audicao-barra w-100 d-block"
+                    data-progresso-audicao-barra
+                    max="100"
+                    value="{{ $progressoAudicao['percentagem'] }}"
+                    aria-label="Progresso de audição"
+                ></progress>
+            </div>
+        @endif
+
         @if (count($seccoesPreparadas) >= 3)
             <nav
                 id="indice-seccoes-metal-thursday-{{ $identificadorMetalThursday }}"
@@ -296,6 +320,9 @@
                                     data-tipo-audivel="{{
                                         $seccaoPreparada['tipoInteracao']
                                     }}"
+                                    @if ($seccaoPreparada['contaProgressoAudicao'])
+                                        data-conta-progresso-audicao
+                                    @endif
                                     data-estado-audicao="{{
                                         $seccaoPreparada['interacoes']['ouvido']
                                             ? 'true'

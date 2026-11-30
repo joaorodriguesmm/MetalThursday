@@ -1428,3 +1428,35 @@ a.mencao-utilizador {
         border-radius: 0.15rem;
     }
 }
+
+// Progresso individual de audição.
+.progresso-audicao-barra {
+    --cor-progresso-audicao: #a55f61;
+
+    appearance: none;
+    height: 0.625rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0.5rem;
+    background-color: #494343;
+    accent-color: var(--cor-progresso-audicao);
+
+    &[value="100"] {
+        --cor-progresso-audicao: var(--bs-success);
+    }
+
+    &::-webkit-progress-bar {
+        border-radius: 0.5rem;
+        background-color: #494343;
+    }
+
+    &::-webkit-progress-value {
+        border-radius: 0.5rem;
+        background-color: var(--cor-progresso-audicao);
+    }
+
+    &::-moz-progress-bar {
+        border-radius: 0.5rem;
+        background-color: var(--cor-progresso-audicao);
+    }
+}

@@ -13,6 +13,7 @@ use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
+use App\Servicos\MetalThursday\ServicoProgressoAudicao;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -62,6 +63,8 @@ use LogicException;
  *     modelo: SeccaoMetalThursday,
  *     identificador: int,
  *     tipoInteracao: string,
+ *     tipoSeccao: string,
+ *     contaProgressoAudicao: bool,
  *     temDetalhes: bool,
  *     titulo: string|null,
  *     descricao: string|null,
@@ -180,6 +183,13 @@ final class CartaoVistaCompleta extends Component
      * @since 2.0.0
      */
     public readonly array $seccoesPreparadas;
+
+    /**
+     * Progresso individual de audição das secções musicais.
+     *
+     * @var array{total: int, ouvidas: int, percentagem: int}|null
+     */
+    public readonly ?array $progressoAudicao;
 
     /**
      * Identificador do contentor dos comentários da MetalThursday.
@@ -309,6 +319,39 @@ final class CartaoVistaCompleta extends Component
             $this->prepararSeccoes(
                 $seccoes,
             );
+
+        $this->progressoAudicao =
+            $this->calcularProgressoAudicao();
+    }
+
+    /**
+     * Calcula o progresso sem consultar novamente a base de dados.
+     *
+     * @return array{total: int, ouvidas: int, percentagem: int}|null
+     */
+    private function calcularProgressoAudicao(): ?array
+    {
+        if (
+            ! $this->interacoesDisponiveis
+            || ! (Auth::guard('sessao')->user() instanceof Utilizador)
+        ) {
+            return null;
+        }
+
+        $seccoes = [];
+
+        foreach ($this->seccoesPreparadas as $seccao) {
+            if (! $seccao['contaProgressoAudicao']) {
+                continue;
+            }
+
+            $seccoes[] = [
+                'tipo' => $seccao['tipoSeccao'],
+                'ouvido' => $seccao['interacoes']['ouvido'] ?? false,
+            ];
+        }
+
+        return (new ServicoProgressoAudicao)->calcular($seccoes);
     }
 
     /**
@@ -433,6 +476,14 @@ final class CartaoVistaCompleta extends Component
                 'tipoInteracao' => TipoEntidadeInteracao::deModelo(
                     $seccao,
                 )->value,
+
+                'tipoSeccao' => $tipoSeccao->identificador,
+
+                'contaProgressoAudicao' => $interacoes !== null
+                    && ! $seccao->trashed()
+                    && ServicoProgressoAudicao::tipoContaParaProgresso(
+                        $tipoSeccao->identificador,
+                    ),
 
                 'temDetalhes' => $temDetalhes,
 
