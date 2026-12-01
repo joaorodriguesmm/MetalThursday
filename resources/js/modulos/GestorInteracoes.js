@@ -349,7 +349,10 @@ class GestorInteracoes {
             && (
                 (
                     tipo === 'alternar-audicao'
-                    && this.elementosEmProcessamento.has(cartaoMetalThursday)
+                    && (
+                        this.elementosEmProcessamento.has(cartaoMetalThursday)
+                        || (this.audicoesPendentesPorCartao.get(cartaoMetalThursday) ?? 0) > 0
+                    )
                 )
                 || (
                     eliminacaoDoCartao
@@ -408,6 +411,7 @@ class GestorInteracoes {
             );
         }
 
+        const estadosBotoesAudicao = new Map();
         let pedidoIniciado = false;
         let elementoEliminado = false;
 
@@ -421,6 +425,20 @@ class GestorInteracoes {
 
             if (!botao.isConnected) {
                 return;
+            }
+
+            if (tipo === 'alternar-audicao' && cartaoMetalThursday instanceof HTMLElement) {
+                for (const outroBotao of this.obterBotoesAudicao(cartaoMetalThursday)) {
+                    if (outroBotao === botao) {
+                        continue;
+                    }
+
+                    estadosBotoesAudicao.set(outroBotao, {
+                        desativado: outroBotao.disabled,
+                        ariaBusy: outroBotao.getAttribute('aria-busy'),
+                    });
+                    this.definirBotaoOcupado(outroBotao);
+                }
             }
 
             this.definirBotaoOcupado(botao);
@@ -517,6 +535,10 @@ class GestorInteracoes {
                         cartaoMetalThursday,
                     );
                 }
+            }
+
+            for (const [outroBotao, estado] of estadosBotoesAudicao) {
+                this.restaurarEstadoBotao(outroBotao, estado);
             }
 
             if (pedidoIniciado && !elementoEliminado) {
@@ -1033,10 +1055,114 @@ class GestorInteracoes {
      *
      * @since 2.0.0
      */
-    atualizarAudicao(
-        botao,
-        dados,
-    ) {
+    atualizarAudicao(botao, dados) {
+        const cartao = botao.closest('.cartao-metal-thursday');
+
+        if (
+            !Object.hasOwn(dados, 'audicoes_sincronizadas')
+            || !(cartao instanceof HTMLElement)
+            || !botao.dataset.identificadorAudivel
+        ) {
+            this.aplicarEstadoAudicao(botao, dados);
+
+            if (botao.hasAttribute('data-conta-progresso-audicao')) {
+                this.atualizarProgressoAudicao(botao);
+            }
+
+            return;
+        }
+
+        const estados = dados.audicoes_sincronizadas;
+        const estadosPorEntidade = new Map();
+
+        if (!Array.isArray(estados) || estados.length === 0) {
+            throw new Error('Resposta de audições sincronizadas inválida.');
+        }
+
+        for (const estado of estados) {
+            if (
+                !this.eObjeto(estado)
+                || !['metal-thursday', 'seccao-metal-thursday'].includes(estado.tipo_audivel)
+                || !Number.isSafeInteger(estado.identificador_audivel)
+                || estado.identificador_audivel < 1
+                || typeof estado.marcado_como_ouvido !== 'boolean'
+                || !Number.isSafeInteger(estado.numero_audicoes)
+                || estado.numero_audicoes < 0
+                || typeof estado.conteudo_indicador_html !== 'string'
+                || estado.conteudo_indicador_html.trim() === ''
+            ) {
+                throw new Error('Estado de audição sincronizado inválido.');
+            }
+
+            const chave = `${estado.tipo_audivel}:${estado.identificador_audivel}`;
+
+            if (estadosPorEntidade.has(chave)) {
+                throw new Error('Estado de audição sincronizado duplicado.');
+            }
+
+            estadosPorEntidade.set(chave, estado);
+        }
+
+        const atualizacoes = new Map();
+
+        // Validar todos os estados necessários antes de modificar a interface.
+        for (const elemento of this.obterBotoesAudicao(cartao)) {
+            const chave = `${elemento.dataset.tipoAudivel}:${elemento.dataset.identificadorAudivel}`;
+            const estado = estadosPorEntidade.get(chave);
+
+            if (!estado) {
+                if (
+                    elemento === botao
+                    || elemento.dataset.tipoAudivel === 'metal-thursday'
+                    || elemento.hasAttribute('data-conta-progresso-audicao')
+                ) {
+                    throw new Error('Resposta de audições incompleta. Atualiza a página.');
+                }
+
+                continue;
+            }
+
+            atualizacoes.set(elemento, estado);
+        }
+
+        const estadoAcionado = atualizacoes.get(botao);
+
+        if (
+            !estadoAcionado
+            || estadoAcionado.marcado_como_ouvido !== dados.marcado_como_ouvido
+            || estadoAcionado.numero_audicoes !== dados.numero_audicoes
+            || estadoAcionado.conteudo_indicador_html !== dados.conteudo_indicador_html
+        ) {
+            throw new Error('Resposta de audições inconsistente.');
+        }
+
+        for (const [elemento, estado] of atualizacoes) {
+            this.aplicarEstadoAudicao(elemento, estado);
+        }
+
+        this.atualizarProgressoAudicao(botao);
+    }
+
+    /**
+     * Obtém exclusivamente os botões de audição da publicação indicada.
+     *
+     * @param {HTMLElement} cartao Cartão da publicação.
+     * @returns {Array<HTMLButtonElement>} Botões de audição.
+     */
+    obterBotoesAudicao(cartao) {
+        return Array.from(cartao.querySelectorAll(
+            'button[data-tipo-interacao="alternar-audicao"]',
+        )).filter((botao) => botao.closest('.cartao-metal-thursday') === cartao);
+    }
+
+    /**
+     * Aplica o estado e os indicadores de uma única entidade audível.
+     *
+     * @param {HTMLButtonElement} botao Botão da entidade.
+     * @param {Record<string, unknown>} dados Estado confirmado pelo servidor.
+     * @returns {void}
+     */
+    aplicarEstadoAudicao(botao, dados) {
         if (typeof dados.marcado_como_ouvido !== 'boolean') {
             return;
         }
@@ -1055,13 +1181,6 @@ class GestorInteracoes {
 
         botao.dataset.estadoAudicao =
             String(marcadoComoOuvido);
-
-        if (
-            tipoAudivel === 'seccao-metal-thursday'
-            && botao.hasAttribute('data-conta-progresso-audicao')
-        ) {
-            this.atualizarProgressoAudicao(botao);
-        }
 
         const numeroAudicoes = Number.parseInt(
             String(dados.numero_audicoes ?? ''),

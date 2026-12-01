@@ -320,6 +320,7 @@
                                     data-tipo-audivel="{{
                                         $seccaoPreparada['tipoInteracao']
                                     }}"
+                                    data-identificador-audivel="{{ $seccaoPreparada['identificador'] }}"
                                     @if ($seccaoPreparada['contaProgressoAudicao'])
                                         data-conta-progresso-audicao
                                     @endif
@@ -544,6 +545,7 @@
                         type="button"
                         data-tipo-interacao="alternar-audicao"
                         data-tipo-audivel="{{ $tipoInteracaoMetalThursday }}"
+                        data-identificador-audivel="{{ $identificadorMetalThursday }}"
                         data-estado-audicao="{{
                             $interacoesMetalThursday['ouvido']
                                 ? 'true'

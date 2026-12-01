@@ -12,7 +12,7 @@ use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
-use App\Servicos\Notificacoes\NotificadorInteracoes;
+use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,70 +28,34 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * garantindo que pedidos concorrentes para a mesma entidade são processados
  * sequencialmente.
  *
+ * @phpstan-type EstadoAudicao array{
+ *     tipo_audivel: string,
+ *     identificador_audivel: int,
+ *     marcado_como_ouvido: bool,
+ *     numero_audicoes: int,
+ *     conteudo_indicador_html: string
+ * }
+ *
  * @since 1.0.0
  */
 final class ControladorAudicao extends Controller
 {
-    /**
-     * Número máximo de tentativas perante conflitos transitórios.
-     *
-     * @var int
-     *
-     * @since 2.0.0
-     */
-    private const TENTATIVAS_TRANSACAO =
-        3;
+    private const TENTATIVAS_TRANSACAO = 3;
 
-    /**
-     * Ação utilizada na notificação de uma nova audição.
-     *
-     * @var string
-     *
-     * @since 2.0.0
-     */
-    private const ACAO_OUVIU =
-        'ouviu';
-
-    /**
-     * Cria o controlador.
-     *
-     * @param  NotificadorInteracoes  $notificadorInteracoes  Serviço
-     *                                                        responsável
-     *                                                        pelas
-     *                                                        notificações.
-     * @param  ServicoDisponibilidadeInteracoes  $servicoDisponibilidadeInteracoes  Serviço responsável
-     *                                                                              pela disponibilidade
-     *                                                                              temporal.
-     *
-     * @since 2.0.0
-     */
     public function __construct(
-        private readonly NotificadorInteracoes $notificadorInteracoes,
+        private readonly ServicoSincronizacaoAudicoes $servicoSincronizacaoAudicoes,
         private readonly ServicoAcessoInteracoes $servicoAcessoInteracoes,
         private readonly ServicoDisponibilidadeInteracoes $servicoDisponibilidadeInteracoes,
     ) {}
 
     /**
-     * Define o estado da audição do utilizador autenticado ou alterna-o
-     * quando o pedido não inclui estado_desejado.
+     * Altera e sincroniza as audições dentro da mesma transação.
      *
-     * O bloqueio da entidade audível serializa as operações e a
-     * restrição única impede audições duplicadas por utilizador.
+     * A publicação é bloqueada antes das secções e da validação
+     * transacional do acesso do utilizador.
      *
-     * A alteração e o enfileiramento de notificações pertencem à
-     * mesma transação. Só a criação efetiva de uma audição notifica.
-     * A contagem e o indicador são obtidos após libertar o bloqueio.
-     *
-     * @param  Request  $pedido  Pedido HTTP com estado_desejado opcional.
-     * @param  string  $tipoAudivel  Tipo público da entidade ouvida.
-     * @param  int  $identificadorAudivel  Identificador da entidade.
-     * @return JsonResponse Estado atualizado da audição.
-     *
-     * @throws AuthenticationException Quando não existe autenticação válida.
-     * @throws NotFoundHttpException Quando o tipo ou identificador não são
-     *                               válidos.
-     *
-     * @since 1.0.0
+     * @throws AuthenticationException
+     * @throws NotFoundHttpException
      */
     public function alternar(
         Request $pedido,
@@ -121,7 +85,8 @@ final class ControladorAudicao extends Controller
         /**
          * @var array{
          *     audivel: MetalThursday|SeccaoMetalThursday,
-         *     marcado_como_ouvido: bool
+         *     estado: EstadoAudicao,
+         *     audicoes_sincronizadas: list<EstadoAudicao>
          * } $resultado
          */
         $resultado =
@@ -129,65 +94,51 @@ final class ControladorAudicao extends Controller
                 function () use (
                     $audivel,
                     $identificadorUtilizador,
-                    $utilizador,
                     $estadoDesejado,
                 ): array {
-                    $this->servicoDisponibilidadeInteracoes
-                        ->obterMetalThursdayPublicadaComBloqueio(
-                            $audivel,
-                        );
+                    $publicacaoBloqueada = $this->servicoDisponibilidadeInteracoes
+                        ->obterMetalThursdayPublicadaComBloqueio($audivel);
 
-                    $audivelBloqueado =
-                        $this->bloquearAudivel(
-                            $audivel,
-                        );
+                    $audivelBloqueado = $this->bloquearAudivel($audivel);
 
-                    $this->servicoAcessoInteracoes
-                        ->garantirAcessoAtivoComBloqueio(
-                            $identificadorUtilizador,
-                        );
-
-                    $audicao =
-                        $audivelBloqueado
-                            ->audicoes()
-                            ->where(
-                                'utilizador_id',
-                                $identificadorUtilizador,
-                            )
-                            ->first();
-
-                    $marcadoComoOuvido =
-                        $estadoDesejado
-                        ?? ! ($audicao instanceof Audicao);
-
-                    $audicaoCriada = false;
-
-                    if ($marcadoComoOuvido && ! ($audicao instanceof Audicao)) {
-                        $audivelBloqueado
-                            ->audicoes()
-                            ->create([
-                                'utilizador_id' => $identificadorUtilizador,
-                            ]);
-
-                        $audicaoCriada = true;
-                    } elseif (! $marcadoComoOuvido && $audicao instanceof Audicao) {
-                        $audicao->deleteOrFail();
+                    if (
+                        $audivelBloqueado instanceof SeccaoMetalThursday
+                        && $audivelBloqueado->metal_thursday_id !== $publicacaoBloqueada->id
+                    ) {
+                        throw new NotFoundHttpException;
                     }
 
-                    if ($audicaoCriada) {
-                        $this->notificadorInteracoes
-                            ->notificarOutrosUtilizadores(
-                                sujeito: $audivelBloqueado,
-                                causador: $utilizador,
-                                acao: self::ACAO_OUVIU,
-                                enfileirarNaTransacao: true,
-                            );
+                    $this->servicoAcessoInteracoes
+                        ->garantirAcessoAtivoComBloqueio($identificadorUtilizador);
+
+                    $marcadoComoOuvido = $this->servicoSincronizacaoAudicoes
+                        ->alternar(
+                            $publicacaoBloqueada,
+                            $audivelBloqueado,
+                            $identificadorUtilizador,
+                            $estadoDesejado,
+                        );
+
+                    $estados = $this->obterEstadosSincronizados(
+                        $publicacaoBloqueada,
+                        $audivelBloqueado,
+                        $identificadorUtilizador,
+                    );
+
+                    $tipo = $audivelBloqueado instanceof MetalThursday
+                        ? TipoEntidadeInteracao::MetalThursday->value
+                        : TipoEntidadeInteracao::SeccaoMetalThursday->value;
+
+                    $estado = $estados[$tipo.':'.$audivelBloqueado->id];
+
+                    if ($estado['marcado_como_ouvido'] !== $marcadoComoOuvido) {
+                        throw new LogicException('Estado de audição inconsistente.');
                     }
 
                     return [
                         'audivel' => $audivelBloqueado,
-
-                        'marcado_como_ouvido' => $marcadoComoOuvido,
+                        'estado' => $estado,
+                        'audicoes_sincronizadas' => array_values($estados),
                     ];
                 },
                 self::TENTATIVAS_TRANSACAO,
@@ -196,20 +147,18 @@ final class ControladorAudicao extends Controller
         $audivelAtualizado =
             $resultado['audivel'];
 
-        $marcadoComoOuvido =
-            $resultado['marcado_como_ouvido'];
+        $estado = $resultado['estado'];
 
-        $dadosIndicador =
-            $this->obterDadosIndicador(
-                $audivelAtualizado,
-            );
+        $marcadoComoOuvido = $estado['marcado_como_ouvido'];
 
         return response()->json([
             'marcado_como_ouvido' => $marcadoComoOuvido,
 
-            'numero_audicoes' => $dadosIndicador['numero_audicoes'],
+            'numero_audicoes' => $estado['numero_audicoes'],
 
-            'conteudo_indicador_html' => $dadosIndicador['conteudo_html'],
+            'conteudo_indicador_html' => $estado['conteudo_indicador_html'],
+
+            'audicoes_sincronizadas' => $resultado['audicoes_sincronizadas'],
 
             'mensagem' => match (true) {
                 $audivelAtualizado instanceof SeccaoMetalThursday
@@ -294,162 +243,123 @@ final class ControladorAudicao extends Controller
     }
 
     /**
-     * Obtém a contagem e o indicador das audições.
+     * Obtém os estados de audição enquanto a publicação permanece bloqueada.
      *
-     * Uma única consulta obtém os identificadores e nomes necessários. O
-     * número total corresponde ao número de registos devolvidos por essa mesma
-     * consulta.
+     * As audições são consultadas em lote, por tipo, com leituras atuais.
+     * Os nomes são obtidos separadamente para evitar bloquear utilizadores
+     * que não são responsáveis pelo pedido.
      *
-     * Os nomes são validados, ordenados e escapados antes de serem incluídos
-     * no fragmento HTML devolvido ao cliente. Contas diferentes com o mesmo
-     * nome permanecem representadas individualmente.
-     *
-     * @param  MetalThursday|SeccaoMetalThursday  $audivel  Entidade
-     *                                                      consultada.
-     * @return array{
-     *     numero_audicoes: int,
-     *     conteudo_html: string
-     * } Dados preparados.
-     *
-     * @throws LogicException Quando uma audição possui dados persistidos
-     *                        inválidos.
-     *
-     * @since 2.0.0
+     * @return array<string, EstadoAudicao>
      */
-    private function obterDadosIndicador(
+    private function obterEstadosSincronizados(
+        MetalThursday $publicacao,
         MetalThursday|SeccaoMetalThursday $audivel,
+        int $identificadorUtilizador,
     ): array {
-        $modeloAudicao =
-            new Audicao;
+        $seccoes = $this->servicoSincronizacaoAudicoes
+            ->obterSeccoesMusicais($publicacao);
 
-        $tabelaAudicoes =
-            $modeloAudicao->getTable();
-
-        $audicoes =
-            DB::table(
-                $tabelaAudicoes,
-            )
-                ->join(
-                    'utilizadores',
-                    'utilizadores.id',
-                    '=',
-                    $tabelaAudicoes.'.utilizador_id',
-                )
-                ->where(
-                    $tabelaAudicoes.'.audivel_id',
-                    $audivel->getKey(),
-                )
-                ->where(
-                    $tabelaAudicoes.'.tipo_audivel',
-                    $audivel->getMorphClass(),
-                )
-                ->get([
-                    'utilizadores.id AS utilizador_id',
-
-                    'utilizadores.nome',
-                ]);
-
-        if ($audicoes->isEmpty()) {
-            return [
-                'numero_audicoes' => 0,
-
-                'conteudo_html' => $audivel instanceof MetalThursday
-                    ? 'Ninguém marcou esta MetalThursday como ouvida.'
-                    : 'Ninguém marcou esta secção como ouvida.',
-            ];
+        // Mantém a resposta da entidade acionada nos pedidos antigos
+        // relativos a secções excluídas do progresso.
+        if (
+            $audivel instanceof SeccaoMetalThursday
+            && ! in_array($audivel->id, $seccoes, true)
+        ) {
+            $seccoes[] = $audivel->id;
+            sort($seccoes, SORT_NUMERIC);
         }
 
-        /**
-         * @var list<array{
-         *     identificador: int,
-         *     nome: string
-         * }> $utilizadores
-         */
-        $utilizadores = [];
+        $tipoGlobal = $publicacao->getMorphClass();
+        $tipoSeccao = (new SeccaoMetalThursday)->getMorphClass();
 
-        foreach ($audicoes as $audicao) {
-            $identificadorUtilizador =
-                $audicao->utilizador_id
-                ?? null;
+        $grupos = [
+            $tipoGlobal => [$publicacao->id],
+            $tipoSeccao => $seccoes,
+        ];
 
-            if (
-                ! is_numeric($identificadorUtilizador)
-                || (int) $identificadorUtilizador < 1
-            ) {
-                throw new LogicException(
-                    'Foi encontrada uma audição associada a um utilizador inválido.',
-                );
+        $registos = [];
+        $identificadoresUtilizadores = [];
+
+        foreach ($grupos as $tipo => $identificadores) {
+            if ($identificadores === []) {
+                continue;
             }
 
-            $nome =
-                $audicao->nome
-                ?? null;
+            $audicoes = Audicao::query()
+                ->where('tipo_audivel', $tipo)
+                ->whereIn('audivel_id', $identificadores)
+                ->orderBy('audivel_id')
+                ->orderBy('utilizador_id')
+                ->lockForUpdate()
+                ->get(['audivel_id', 'utilizador_id']);
 
-            if (! is_string($nome)) {
-                throw new LogicException(
-                    'Foi encontrada uma audição sem um utilizador válido.',
-                );
-            }
-
-            $nomeNormalizado =
-                trim(
-                    $nome,
-                );
-
-            if ($nomeNormalizado === '') {
-                throw new LogicException(
-                    'Foi encontrada uma audição associada a um utilizador sem nome válido.',
-                );
-            }
-
-            $utilizadores[] = [
-                'identificador' => (int) $identificadorUtilizador,
-
-                'nome' => $nomeNormalizado,
-            ];
-        }
-
-        usort(
-            $utilizadores,
-            static function (
-                array $primeiroUtilizador,
-                array $segundoUtilizador,
-            ): int {
-                $comparacaoNome =
-                    strnatcasecmp(
-                        $primeiroUtilizador['nome'],
-                        $segundoUtilizador['nome'],
-                    );
-
-                if ($comparacaoNome !== 0) {
-                    return $comparacaoNome;
+            foreach ($audicoes as $audicao) {
+                if ($audicao->utilizador_id < 1) {
+                    throw new LogicException('Identificador de utilizador inválido.');
                 }
 
-                return $primeiroUtilizador['identificador']
-                    <=> $segundoUtilizador['identificador'];
-            },
-        );
+                $registos[$tipo][$audicao->audivel_id][] = $audicao->utilizador_id;
+                $identificadoresUtilizadores[$audicao->utilizador_id] = true;
+            }
+        }
 
-        $nomesEscapados =
-            array_map(
-                static fn (
-                    array $utilizador,
-                ): string => e(
-                    $utilizador['nome'],
-                ),
-                $utilizadores,
-            );
+        $nomes = DB::table('utilizadores')
+            ->whereIn('id', array_keys($identificadoresUtilizadores))
+            ->pluck('nome', 'id');
 
-        return [
-            'numero_audicoes' => count(
-                $utilizadores,
-            ),
+        $estados = [];
 
-            'conteudo_html' => implode(
-                '<br>',
-                $nomesEscapados,
-            ),
-        ];
+        foreach ($grupos as $tipo => $identificadores) {
+            $global = $tipo === $tipoGlobal;
+            $slug = $global
+                ? TipoEntidadeInteracao::MetalThursday->value
+                : TipoEntidadeInteracao::SeccaoMetalThursday->value;
+
+            foreach ($identificadores as $identificador) {
+                $ouvintes = $registos[$tipo][$identificador] ?? [];
+                $utilizadores = [];
+
+                foreach ($ouvintes as $ouvinte) {
+                    $nome = $nomes->get($ouvinte);
+
+                    if (! is_string($nome) || trim($nome) === '') {
+                        throw new LogicException(
+                            'Foi encontrada uma audição associada a um utilizador sem nome válido.',
+                        );
+                    }
+
+                    $utilizadores[] = [
+                        'identificador' => $ouvinte,
+                        'nome' => trim($nome),
+                    ];
+                }
+
+                usort(
+                    $utilizadores,
+                    static fn (array $primeiro, array $segundo): int => strnatcasecmp($primeiro['nome'], $segundo['nome'])
+                        ?: $primeiro['identificador'] <=> $segundo['identificador'],
+                );
+
+                $conteudo = $utilizadores === []
+                    ? ($global
+                        ? 'Ninguém marcou esta MetalThursday como ouvida.'
+                        : 'Ninguém marcou esta secção como ouvida.')
+                    : implode('<br>', array_map(
+                        static fn (array $utilizador): string => e($utilizador['nome']),
+                        $utilizadores,
+                    ));
+
+                $estados[$slug.':'.$identificador] = [
+                    'tipo_audivel' => $slug,
+                    'identificador_audivel' => $identificador,
+                    'marcado_como_ouvido' => in_array($identificadorUtilizador, $ouvintes, true),
+                    'numero_audicoes' => count($ouvintes),
+                    'conteudo_indicador_html' => $conteudo,
+                ];
+            }
+        }
+
+        return $estados;
     }
 
     /**

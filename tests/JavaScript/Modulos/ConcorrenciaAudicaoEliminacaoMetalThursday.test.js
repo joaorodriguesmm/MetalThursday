@@ -162,34 +162,43 @@ describe('GestorInteracoes — concorrencia entre audicoes e eliminacao de Metal
         expect(pedidoAudicao).toHaveBeenCalledTimes(1);
     });
 
-    it('permite audicoes independentes na secao e na MetalThursday', async () => {
+    it('impede audicoes simultaneas na seccao e na MetalThursday', async () => {
         const gestor = prepararGestor();
-        const primeira = criarPedidoPendente();
-        const segunda = criarPedidoPendente();
-        const pedidoAudicao = vi.spyOn(axios, 'post')
-            .mockReturnValueOnce(primeira.promessa)
-            .mockReturnValueOnce(segunda.promessa);
+        const pendente = criarPedidoPendente();
 
-        const audicaoSeccao = gestor.tratarInteracao(
-            obterAudicao('seccao-metal-thursday'), 'alternar-audicao',
-        );
-        const audicaoMetalThursday = gestor.tratarInteracao(
-            obterAudicao('metal-thursday'), 'alternar-audicao',
-        );
-        const chamadasSimultaneas = pedidoAudicao.mock.calls.length;
-
-        const resultado = {
+        const resposta = {
             data: { marcado_como_ouvido: true, numero_audicoes: 1 },
         };
-        primeira.resolver(resultado);
-        segunda.resolver(resultado);
-        await Promise.all([audicaoSeccao, audicaoMetalThursday]);
 
-        expect(chamadasSimultaneas).toBe(2);
-        expect(obterAudicao('seccao-metal-thursday').dataset.estadoAudicao)
-            .toBe('true');
-        expect(obterAudicao('metal-thursday').dataset.estadoAudicao)
-            .toBe('true');
+        const pedido = vi.spyOn(axios, 'post')
+            .mockReturnValueOnce(pendente.promessa)
+            .mockResolvedValueOnce(resposta);
+
+        const seccao = obterAudicao('seccao-metal-thursday');
+        const global = obterAudicao('metal-thursday');
+
+        const primeira = gestor.tratarInteracao(
+            seccao, 'alternar-audicao',
+        );
+
+        expect(seccao.disabled).toBe(true);
+        expect(global.disabled).toBe(true);
+
+        await gestor.tratarInteracao(global, 'alternar-audicao');
+
+        expect(pedido).toHaveBeenCalledTimes(1);
+
+        pendente.resolver(resposta);
+        await primeira;
+
+        expect(seccao.dataset.estadoAudicao).toBe('true');
+        expect(seccao.disabled).toBe(false);
+        expect(global.disabled).toBe(false);
+
+        await gestor.tratarInteracao(global, 'alternar-audicao');
+
+        expect(pedido).toHaveBeenCalledTimes(2);
+        expect(global.dataset.estadoAudicao).toBe('true');
     });
 
     it('permite eliminar outro cartao durante uma audicao pendente', async () => {
@@ -230,7 +239,7 @@ describe('GestorInteracoes — concorrencia entre audicoes e eliminacao de Metal
     });
 });
 
-describe('GestorInteracoes — duas audicoes pendentes no mesmo cartao', () => {
+describe('GestorInteracoes — audicoes sequenciais no mesmo cartao', () => {
     beforeEach(() => {
         document.body.innerHTML = `
             <main id="interacoes">
@@ -266,7 +275,7 @@ describe('GestorInteracoes — duas audicoes pendentes no mesmo cartao', () => {
         document.body.replaceChildren();
     });
 
-    it('so permite eliminar depois de terminarem ambas as audicoes', async () => {
+    it('protege a eliminacao durante cada audicao e liberta apos falha', async () => {
         const gestor = prepararGestor();
 
         const primeira = criarPedidoPendente();
@@ -279,66 +288,57 @@ describe('GestorInteracoes — duas audicoes pendentes no mesmo cartao', () => {
         const pedidoEliminar = vi.spyOn(axios, 'delete')
             .mockResolvedValue({ data: null });
 
-        vi.spyOn(gestor, 'confirmarEliminacao')
+        const confirmar = vi.spyOn(gestor, 'confirmarEliminacao')
             .mockResolvedValue(true);
 
-        const botaoSeccao = document.querySelector(
-            '[data-tipo-audivel="seccao-metal-thursday"]',
+        const seccao = obterAudicao('seccao-metal-thursday');
+        const global = obterAudicao('metal-thursday');
+        const eliminar = obterBotao('eliminar');
+
+        const operacao1 = gestor.tratarInteracao(
+            seccao, 'alternar-audicao',
         );
 
-        const botaoMetalThursday = document.querySelector(
-            '[data-tipo-audivel="metal-thursday"]',
-        );
+        await gestor.tratarInteracao(global, 'alternar-audicao');
+        await gestor.tratarInteracao(eliminar, 'eliminar');
 
-        const botaoEliminar = document.querySelector(
-            '[data-tipo-interacao="eliminar"]',
-        );
+        expect(pedidoAudicao).toHaveBeenCalledTimes(1);
+        expect(pedidoEliminar).not.toHaveBeenCalled();
+        expect(confirmar).not.toHaveBeenCalled();
 
-        const audicaoSeccao = gestor.tratarInteracao(
-            botaoSeccao,
-            'alternar-audicao',
-        );
+        primeira.resolver({
+            data: { marcado_como_ouvido: true, numero_audicoes: 1 },
+        });
 
-        const audicaoMetalThursday = gestor.tratarInteracao(
-            botaoMetalThursday,
-            'alternar-audicao',
+        await operacao1;
+
+        const operacao2 = gestor.tratarInteracao(
+            global, 'alternar-audicao',
         );
 
         expect(pedidoAudicao).toHaveBeenCalledTimes(2);
 
-        const resposta = {
-            data: {
-                marcado_como_ouvido: true,
-                numero_audicoes: 1,
-            },
-        };
-
-        primeira.resolver(resposta);
-        await audicaoSeccao;
-
-        await gestor.tratarInteracao(
-            botaoEliminar,
-            'eliminar',
-        );
+        await gestor.tratarInteracao(eliminar, 'eliminar');
 
         expect(pedidoEliminar).not.toHaveBeenCalled();
+        expect(confirmar).not.toHaveBeenCalled();
 
-        expect(
-            document.getElementById('metal-thursday-42'),
-        ).not.toBeNull();
+        expect(document.getElementById('metal-thursday-42'))
+            .not.toBeNull();
 
-        segunda.resolver(resposta);
-        await audicaoMetalThursday;
+        segunda.rejeitar(new Error('Falha HTTP simulada.'));
 
-        await gestor.tratarInteracao(
-            botaoEliminar,
-            'eliminar',
-        );
+        await operacao2;
 
+        expect(seccao.disabled).toBe(false);
+        expect(global.disabled).toBe(false);
+
+        await gestor.tratarInteracao(eliminar, 'eliminar');
+
+        expect(confirmar).toHaveBeenCalledTimes(1);
         expect(pedidoEliminar).toHaveBeenCalledTimes(1);
 
-        expect(
-            document.getElementById('metal-thursday-42'),
-        ).toBeNull();
+        expect(document.getElementById('metal-thursday-42'))
+            .toBeNull();
     });
 });

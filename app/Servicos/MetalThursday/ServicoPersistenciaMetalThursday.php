@@ -15,6 +15,7 @@ use App\Models\Musica\Lancamento;
 use App\Resultados\MetalThursday\MetalThursdayCriada;
 use App\Servicos\Interacoes\ServicoDesativacaoMencoes;
 use App\Servicos\Interacoes\ServicoMencoesUtilizadores;
+use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use App\Servicos\Notificacoes\NotificadorMencoesPublicacao;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -95,6 +96,7 @@ final class ServicoPersistenciaMetalThursday
         private readonly ServicoPersistenciaLancamentoSecao $servicoLancamentos = new ServicoPersistenciaLancamentoSecao,
         private readonly ServicoLigacoesSecaoMetalThursday $servicoLigacoes = new ServicoLigacoesSecaoMetalThursday,
         private readonly ServicoMencoesUtilizadores $servicoMencoes = new ServicoMencoesUtilizadores,
+        private readonly ServicoSincronizacaoAudicoes $servicoSincronizacaoAudicoes = new ServicoSincronizacaoAudicoes,
     ) {}
 
     /**
@@ -329,6 +331,9 @@ final class ServicoPersistenciaMetalThursday
                         ): int => $seccao->id,
                     );
 
+                $seccoesMusicaisAnteriores = $this->servicoSincronizacaoAudicoes
+                    ->obterSeccoesMusicais($metalThursdayBloqueada);
+
                 $this->garantirIdentificadoresSeccoesValidos(
                     $dadosNormalizados['seccoes'],
                     $seccoesExistentes,
@@ -439,6 +444,11 @@ final class ServicoPersistenciaMetalThursday
                         $dadosSeccao['ligacoes'],
                     );
                 }
+
+                $this->servicoSincronizacaoAudicoes->recalcularAposEdicao(
+                    $metalThursdayBloqueada,
+                    $seccoesMusicaisAnteriores,
+                );
 
                 $metalThursdayAtualizada = $metalThursdayBloqueada
                     ->refresh()

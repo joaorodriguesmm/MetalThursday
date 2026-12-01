@@ -12,13 +12,15 @@ namespace App\Servicos\MetalThursday;
  */
 final class ServicoProgressoAudicao
 {
+    public const TIPOS_MUSICAIS = ['lancamento', 'musica'];
+
     /**
      * Determina se um tipo de secção contribui para o progresso.
      */
     public static function tipoContaParaProgresso(
         string $tipo,
     ): bool {
-        return in_array($tipo, ['lancamento', 'musica'], true);
+        return in_array($tipo, self::TIPOS_MUSICAIS, true);
     }
 
     /**
