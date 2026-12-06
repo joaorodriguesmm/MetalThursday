@@ -1,3 +1,6 @@
+import iniciarAtualizacaoListagemAudicoes
+    from '../modulos/AtualizacaoListagemAudicoes';
+
 import AlternadorVistas
     from '../modulos/AlternadorVistas';
 
@@ -412,6 +415,27 @@ function iniciarPaginaInicio() {
     });
 
     configurarSubmissaoAutomatica();
+
+    const formulario = document.querySelector(
+        SELETORES.formularioFiltros,
+    );
+
+    const campoVista = document.querySelector(
+        SELETORES.campoTipoVista,
+    );
+
+    if (formulario instanceof HTMLFormElement
+        && campoVista instanceof HTMLInputElement) {
+        formulario.addEventListener('formdata', (evento) => {
+            if (campoVista.value === configuracao.vistas.completa) {
+                evento.formData.delete('filtro_audicao');
+            } else if (campoVista.value === configuracao.vistas.simplificada) {
+                evento.formData.delete('filtro_estado_audicao');
+            }
+        });
+    }
+
+    iniciarAtualizacaoListagemAudicoes();
 
     new AlternadorVistas({
         seletorBotao:

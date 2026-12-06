@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Servicos\MetalThursday;
 
+use App\Enumeracoes\EstadoAudicaoMetalThursday;
 use App\Servicos\MetalThursday\ServicoConfiguracaoInterfaceMetalThursday;
 use App\Servicos\MetalThursday\ServicoParametrosListagemMetalThursday;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -103,6 +104,7 @@ final class ServicoConfiguracaoInterfaceMetalThursdayTest extends TestCase
                     'utilizadores' => [],
                     'artistas' => [],
                     'generos' => [],
+                    'estados_audicao' => EstadoAudicaoMetalThursday::opcoes(),
                 ],
                 'filtrosDisponiveis' => [
                     'edicao' => [

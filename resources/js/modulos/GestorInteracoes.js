@@ -1141,6 +1141,23 @@ class GestorInteracoes {
         }
 
         this.atualizarProgressoAudicao(botao);
+
+        const estadoPublicacao = dados.estado_audicao_publicacao;
+
+        if (
+            cartao.isConnected
+            && ['por_ouvir', 'parcial', 'ouvidas'].includes(estadoPublicacao)
+        ) {
+            cartao.dispatchEvent(new CustomEvent(
+                'metalthursday:audicao-atualizada',
+                {
+                    bubbles: true,
+                    detail: {
+                        estadoPublicacao,
+                    },
+                },
+            ));
+        }
     }
 
     /**

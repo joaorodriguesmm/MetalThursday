@@ -17,7 +17,8 @@ declare(strict_types=1);
  *             rotulo: string,
  *             parametro: string,
  *             tipo: 'selecao'|'data'|'sim_nao',
- *             chaveDados: string|null
+ *             chaveDados: string|null,
+ *             vista?: 'completa'|'simplificada'
  *         }>
  *     }>
  * } Configuração dos filtros dinâmicos.
@@ -136,6 +137,19 @@ return [
                     'chaveDados' => null,
                 ],
                 [
+                    'chave' => 'estado_audicao',
+
+                    'vista' => 'completa',
+
+                    'rotulo' => 'Estado de audição',
+
+                    'parametro' => 'estado_audicao',
+
+                    'tipo' => 'selecao',
+
+                    'chaveDados' => 'estados_audicao',
+                ],
+                [
                     'chave' => 'avaliacao',
 
                     'rotulo' => 'Que avaliei',
@@ -148,6 +162,8 @@ return [
                 ],
                 [
                     'chave' => 'audicao',
+
+                    'vista' => 'simplificada',
 
                     'rotulo' => 'Que ouvi',
 

@@ -24,6 +24,10 @@ const prepararPagina = async () => {
             }
         </script>
 
+        <main
+            data-listagem-metal-thursdays
+            data-estado-audicao-aplicado="parcial"
+        >
         <form id="formulario-filtros-ordenacao">
             <input
                 id="campo-tipo-vista"
@@ -42,6 +46,13 @@ const prepararPagina = async () => {
         >
             Alternar
         </button>
+        <div>
+            <p id="resumo-resultados-arquivo"></p>
+        </div>
+        <article class="cartao-metal-thursday">
+            <textarea></textarea>
+        </article>
+        </main>
     `;
 
     vi.resetModules();
@@ -286,5 +297,99 @@ describe(
                 ).toBeNull();
             },
         );
+    },
+);
+
+it('integra a atualização de audições sem perder comentários', async () => {
+    await prepararPagina();
+
+    const cartao = document.querySelector('.cartao-metal-thursday');
+    const campo = cartao.querySelector('textarea');
+
+    campo.value = 'Comentário por submeter';
+
+    cartao.dispatchEvent(new CustomEvent(
+        'metalthursday:audicao-atualizada',
+        {
+            bubbles: true,
+            detail: {
+                estadoPublicacao: 'ouvidas',
+            },
+        },
+    ));
+
+    await vi.waitFor(() => {
+        expect(document.querySelector(
+            '[data-aviso-atualizacao-audicoes]',
+        )).not.toBeNull();
+    });
+
+    expect(campo.value).toBe('Comentário por submeter');
+
+    const aviso = document.querySelector(
+        '[data-aviso-atualizacao-audicoes]',
+    );
+
+    aviso.querySelector('button').click();
+
+    expect(aviso.querySelector('[role="status"]').textContent)
+        .toContain('Ainda não foi possível atualizar a listagem.');
+
+    expect(campo.value).toBe('Comentário por submeter');
+});
+
+it.each([
+    ['completa', 'simplificada', 'filtro_estado_audicao', 'filtro_audicao'],
+    ['simplificada', 'completa', 'filtro_audicao', 'filtro_estado_audicao'],
+])(
+    'remove o filtro incompatível ao alternar de %s para %s',
+    async (vista, destino, removido, preservado) => {
+        await prepararPagina();
+
+        const formulario = document.querySelector(
+            '#formulario-filtros-ordenacao',
+        );
+
+        const campoVista = document.querySelector(
+            '#campo-tipo-vista',
+        );
+
+        campoVista.name = 'vista';
+        campoVista.value = vista;
+
+        formulario.insertAdjacentHTML('beforeend', `
+            <input name="filtro_estado_audicao" value="parcial">
+            <input name="filtro_audicao" value="nao">
+            <input name="filtro_autoria_utilizador" value="sim">
+            <input name="pesquisa" value="metal">
+            <input name="ordenar_por" value="data">
+        `);
+
+        let dados;
+
+        const submeter = vi.spyOn(
+            formulario,
+            'requestSubmit',
+        ).mockImplementation(() => {
+            dados = new FormData(formulario);
+
+            const evento = new Event('formdata');
+
+            Object.defineProperty(evento, 'formData', {
+                value: dados,
+            });
+
+            formulario.dispatchEvent(evento);
+        });
+
+        document.querySelector('#botao-alternar-vista').click();
+
+        expect(submeter).toHaveBeenCalledTimes(1);
+        expect(dados.get('vista')).toBe(destino);
+        expect(dados.has(removido)).toBe(false);
+        expect(dados.has(preservado)).toBe(true);
+        expect(dados.get('filtro_autoria_utilizador')).toBe('sim');
+        expect(dados.get('pesquisa')).toBe('metal');
+        expect(dados.get('ordenar_por')).toBe('data');
     },
 );

@@ -174,8 +174,13 @@ class GestorFiltrosDinamicos {
                     return;
                 }
 
-                const valorAtual =
+                const valorRecebido =
                     valores[valores.length - 1];
+
+                const valorAtual =
+                    configuracao.chaveDados === 'estados_audicao'
+                        ? valorRecebido.trim().toLowerCase()
+                        : valorRecebido;
 
                 if (
                     valorAtual === ''
@@ -451,13 +456,13 @@ class GestorFiltrosDinamicos {
                 configuracao,
             ).find(
                 (opcao) =>
-                    this.eOpcaoFiltroValida(opcao)
+                    this.eOpcaoFiltroValida(opcao, configuracao)
                     && String(
                         opcao.identificador,
                     ) === valorAtual,
             );
 
-        if (this.eOpcaoFiltroValida(opcaoAtual)) {
+        if (this.eOpcaoFiltroValida(opcaoAtual, configuracao)) {
             const elementoOpcao =
                 document.createElement('option');
 
@@ -693,6 +698,8 @@ class GestorFiltrosDinamicos {
             return;
         }
 
+        campo.dataset.inicializacaoFiltroPendente = '';
+
         const carregamento =
             this.executarInicializacaoTomSelect(
                 nomeFiltro,
@@ -714,6 +721,7 @@ class GestorFiltrosDinamicos {
                 === carregamento
             ) {
                 this.inicializacoesTomSelect.delete(campo);
+                delete campo.dataset.inicializacaoFiltroPendente;
             }
         }
     }
@@ -794,6 +802,7 @@ class GestorFiltrosDinamicos {
                     (opcao) =>
                         this.eOpcaoFiltroValida(
                             opcao,
+                            configuracao,
                         ),
                 )
                 .map(
@@ -899,7 +908,7 @@ class GestorFiltrosDinamicos {
             configuracao,
         ).forEach(
             (opcao) => {
-                if (!this.eOpcaoFiltroValida(opcao)) {
+                if (!this.eOpcaoFiltroValida(opcao, configuracao)) {
                     return;
                 }
 
@@ -987,7 +996,7 @@ class GestorFiltrosDinamicos {
                     configuracao,
                 ).some(
                     (opcao) =>
-                        this.eOpcaoFiltroValida(opcao)
+                        this.eOpcaoFiltroValida(opcao, configuracao)
                         && String(opcao.identificador)
                             === valor,
                 );
@@ -1007,17 +1016,26 @@ class GestorFiltrosDinamicos {
      * Verifica se uma opção de um filtro de seleção é válida.
      *
      * @param {unknown} opcao Opção recebida.
+     * @param {object} configuracao Configuração do filtro.
      *
      * @returns {boolean} Verdadeiro quando a opção é válida.
      *
      * @since 2.0.0
      */
-    eOpcaoFiltroValida(opcao) {
-        return this.eObjeto(opcao)
-            && Number.isInteger(opcao.identificador)
-            && opcao.identificador > 0
-            && typeof opcao.nome === 'string'
-            && opcao.nome.trim() !== '';
+    eOpcaoFiltroValida(opcao, configuracao = {}) {
+        if (!this.eObjeto(opcao)
+            || typeof opcao.nome !== 'string'
+            || opcao.nome.trim() === '') {
+            return false;
+        }
+
+        if (configuracao.chaveDados === 'estados_audicao') {
+            return typeof opcao.identificador === 'string'
+                && /^[a-z][a-z0-9_]*$/.test(opcao.identificador);
+        }
+
+        return Number.isInteger(opcao.identificador)
+            && opcao.identificador > 0;
     }
 
     /**

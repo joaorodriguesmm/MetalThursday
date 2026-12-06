@@ -24,6 +24,7 @@ final class ServicoConfiguracaoFiltrosMetalThursday
         'utilizadores',
         'artistas',
         'generos',
+        'estados_audicao',
     ];
 
     /**
@@ -42,7 +43,7 @@ final class ServicoConfiguracaoFiltrosMetalThursday
      *
      * @since 2.0.0
      */
-    public function obterGruposDisponiveis(): array
+    public function obterGruposDisponiveis(?string $vista = null): array
     {
         $configuracao = config(
             'filtros.metal_thursday',
@@ -79,6 +80,12 @@ final class ServicoConfiguracaoFiltrosMetalThursday
 
             foreach ($filtrosConfigurados as $filtro) {
                 if (! is_array($filtro)) {
+                    continue;
+                }
+
+                if ($vista !== null
+                    && array_key_exists('vista', $filtro)
+                    && $filtro['vista'] !== $vista) {
                     continue;
                 }
 

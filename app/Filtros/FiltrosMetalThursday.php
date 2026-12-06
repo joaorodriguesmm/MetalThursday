@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Filtros;
 
 use App\Enumeracoes\DirecaoOrdenacao;
+use App\Enumeracoes\EstadoAudicaoMetalThursday;
 use App\Enumeracoes\OrdenacaoMetalThursday;
 use App\Enumeracoes\RespostaBinaria;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\Musica\Genero;
+use App\Servicos\MetalThursday\ServicoProgressoAudicao;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,6 +73,7 @@ final class FiltrosMetalThursday
         'filtro_genero' => 'filtrarPorGenero',
         'filtro_avaliacao' => 'filtrarPorAvaliacaoDoUtilizador',
         'filtro_audicao' => 'filtrarPorAudicaoDoUtilizador',
+        'filtro_estado_audicao' => 'filtrarPorEstadoAudicao',
     ];
 
     /**
@@ -122,6 +125,8 @@ final class FiltrosMetalThursday
      */
     private readonly Request $pedido;
 
+    private ?EstadoAudicaoMetalThursday $estadoAudicaoAplicado = null;
+
     /**
      * Construtor de consultas ao qual são aplicados os filtros.
      *
@@ -171,12 +176,22 @@ final class FiltrosMetalThursday
         $this->classeModelo = $construtor
             ->getModel()::class;
 
+        $this->estadoAudicaoAplicado = null;
+
         $this->garantirModeloSuportado();
         $this->aplicarPesquisaTextual();
         $this->aplicarFiltros();
         $this->aplicarOrdenacao();
 
         return $this->construtor;
+    }
+
+    /**
+     * Devolve o estado efetivamente aplicado à última consulta.
+     */
+    public function obterEstadoAudicaoAplicado(): ?EstadoAudicaoMetalThursday
+    {
+        return $this->estadoAudicaoAplicado;
     }
 
     /**
@@ -1095,6 +1110,10 @@ final class FiltrosMetalThursday
     private function filtrarPorAudicaoDoUtilizador(
         mixed $valor,
     ): void {
+        if ($this->eConsultaDeMetalThursdays()) {
+            return;
+        }
+
         $deveExistir =
             $this->converterParaBooleano(
                 $valor,
@@ -1129,6 +1148,85 @@ final class FiltrosMetalThursday
         $this->construtor->whereDoesntHave(
             'audicoes',
             $restricao,
+        );
+    }
+
+    /**
+     * Filtra pelo progresso de audição da publicação completa.
+     *
+     * As secções musicais ativas determinam o progresso.
+     * Sem secções musicais, prevalece a marcação global manual.
+     */
+    private function filtrarPorEstadoAudicao(mixed $valor): void
+    {
+        if (! $this->eConsultaDeMetalThursdays()) {
+            return;
+        }
+
+        $estado = EstadoAudicaoMetalThursday::tentarCriar($valor);
+        $identificadorUtilizador = $this->obterIdentificadorUtilizador();
+
+        if ($estado === null
+            || $estado === EstadoAudicaoMetalThursday::Todas
+            || $identificadorUtilizador === null) {
+            return;
+        }
+
+        $this->estadoAudicaoAplicado = $estado;
+
+        $audicaoUtilizador = static fn (Builder $consulta): Builder => $consulta->where('utilizador_id', $identificadorUtilizador);
+
+        $musicais = static fn (Builder $consulta): Builder => $consulta->whereHas(
+            'tipoSeccao',
+            static fn (Builder $tipo): Builder => $tipo
+                ->whereIn(
+                    'identificador',
+                    ServicoProgressoAudicao::TIPOS_MUSICAIS,
+                )
+                ->where('exige_detalhes', true),
+        );
+
+        $ouvidas = static fn (Builder $consulta): Builder => $musicais($consulta)->whereHas(
+            'audicoes',
+            $audicaoUtilizador,
+        );
+
+        $porOuvir = static fn (Builder $consulta): Builder => $musicais($consulta)->whereDoesntHave(
+            'audicoes',
+            $audicaoUtilizador,
+        );
+
+        $this->aplicarRestricaoNaMetalThursday(
+            static function (Builder $consulta) use (
+                $estado,
+                $musicais,
+                $ouvidas,
+                $porOuvir,
+                $audicaoUtilizador,
+            ): Builder {
+                return match ($estado) {
+
+                    EstadoAudicaoMetalThursday::PorOuvir => $consulta
+                        ->whereDoesntHave('seccoes', $ouvidas)
+                        ->where(
+                            static fn (Builder $grupo): Builder => $grupo
+                                ->whereHas('seccoes', $musicais)
+                                ->orWhereDoesntHave('audicoes', $audicaoUtilizador),
+                        ),
+
+                    EstadoAudicaoMetalThursday::Parcial => $consulta
+                        ->whereHas('seccoes', $ouvidas)
+                        ->whereHas('seccoes', $porOuvir),
+
+                    EstadoAudicaoMetalThursday::Ouvidas => $consulta
+                        ->whereDoesntHave('seccoes', $porOuvir)
+                        ->where(
+                            static fn (Builder $grupo): Builder => $grupo
+                                ->whereHas('seccoes', $musicais)
+                                ->orWhereHas('audicoes', $audicaoUtilizador),
+                        ),
+                };
+            },
         );
     }
 

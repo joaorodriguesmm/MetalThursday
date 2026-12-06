@@ -22,7 +22,11 @@
     </x-slot>
 
     <div class="row g-4">
-        <div class="col-lg-9">
+        <div
+            class="col-lg-9"
+            data-listagem-metal-thursdays
+            data-estado-audicao-aplicado="{{ $estadoAudicaoAplicado }}"
+        >
             <x-estado-sessao class="mb-4" />
 
             <x-metal-thursday.reservas-pendentes />

@@ -271,6 +271,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         return view(
             'metal-thursday.indice',
             [
+                'estadoAudicaoAplicado' => $filtros->obterEstadoAudicaoAplicado()?->value,
+
                 'registosMetalThursday' => $registosMetalThursday,
 
                 'seccoesSimplificadas' => $seccoesSimplificadas,
@@ -986,7 +988,9 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'metalThursday',
                 static fn (
                     Builder $construtor,
-                ): Builder => $construtor->publicadas(),
+                ): Builder => $construtor
+                    ->publicadas()
+                    ->whereNull('metal_thursdays.deleted_at'),
             )
             ->select([
                 'id',

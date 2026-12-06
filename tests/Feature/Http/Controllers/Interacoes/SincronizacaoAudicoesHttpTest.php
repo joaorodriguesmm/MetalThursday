@@ -286,6 +286,80 @@ final class SincronizacaoAudicoesHttpTest extends TestCase
         ];
     }
 
+    public function test_resposta_confirma_as_transicoes_do_estado_da_publicacao(): void
+    {
+        $this->alternar($this->musica, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'parcial');
+
+        $this->alternar($this->lancamento, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
+
+        $this->alternar($this->musica, false)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'parcial');
+
+        $this->alternar($this->publicacao, false)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'por_ouvir');
+
+        $this->alternar($this->publicacao, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
+    }
+
+    public function test_estado_de_publicacao_textual_depende_da_audicao_global(): void
+    {
+        $this->musica->deleteOrFail();
+        $this->lancamento->deleteOrFail();
+
+        $this->alternar($this->texto, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'por_ouvir');
+
+        $this->alternar($this->publicacao, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
+
+        $this->alternar($this->texto, false)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
+
+        $this->alternar($this->publicacao, false)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'por_ouvir');
+    }
+
+    public function test_estado_ignora_audicoes_alheias_e_seccoes_eliminadas(): void
+    {
+        $outro = Utilizador::factory()->create();
+
+        $this->musica->audicoes()->create([
+            'utilizador_id' => $outro->id,
+        ]);
+
+        $eliminada = $this->criarSeccao('musica', 4);
+
+        $eliminada->audicoes()->create([
+            'utilizador_id' => $this->utilizador->id,
+        ]);
+
+        $eliminada->deleteOrFail();
+
+        $this->alternar($this->texto, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'por_ouvir');
+
+        $this->alternar($this->lancamento, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'parcial');
+
+        $this->alternar($this->musica, true)
+            ->assertOk()
+            ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
+    }
+
     private function criarSeccao(
         string $identificador,
         int $ordem,

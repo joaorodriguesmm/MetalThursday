@@ -14,6 +14,8 @@
  */
 let promessaSweetAlert = null;
 
+let dialogosPendentes = 0;
+
 /**
  * Normaliza texto obrigatório.
  *
@@ -83,6 +85,15 @@ function carregarSweetAlert() {
  */
 class GestorAlertas {
     /**
+     * Indica se existe um diálogo em carregamento ou apresentação.
+     *
+     * @returns {boolean}
+     */
+    static existemDialogosPendentes() {
+        return dialogosPendentes > 0;
+    }
+
+    /**
      * Apresenta uma mensagem de sucesso uniforme.
      *
      * @param {unknown} mensagem Mensagem apresentada.
@@ -99,13 +110,17 @@ class GestorAlertas {
                 mensagem,
             );
 
-        if (texto === null) {
+        if (texto === null || this.existemDialogosPendentes()) {
             return;
         }
 
         try {
             const Swal =
                 await carregarSweetAlert();
+
+            if (this.existemDialogosPendentes()) {
+                return;
+            }
 
             void Swal.fire({
                 toast: true,
@@ -233,6 +248,8 @@ class GestorAlertas {
             )
             ?? 'Cancelar';
 
+        dialogosPendentes++;
+
         try {
             const Swal =
                 await carregarSweetAlert();
@@ -274,6 +291,8 @@ class GestorAlertas {
             return window.confirm(
                 mensagemNormalizada,
             );
+        } finally {
+            dialogosPendentes--;
         }
     }
 
@@ -307,6 +326,8 @@ class GestorAlertas {
             )
             ?? mensagemPredefinida;
 
+        dialogosPendentes++;
+
         try {
             const Swal =
                 await carregarSweetAlert();
@@ -323,6 +344,8 @@ class GestorAlertas {
             window.alert(
                 mensagemNormalizada,
             );
+        } finally {
+            dialogosPendentes--;
         }
     }
 }

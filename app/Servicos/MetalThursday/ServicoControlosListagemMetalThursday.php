@@ -113,7 +113,7 @@ final class ServicoControlosListagemMetalThursday
         return [
             'gruposFiltrosDisponiveis' => $this
                 ->servicoConfiguracaoFiltros
-                ->obterGruposDisponiveis(),
+                ->obterGruposDisponiveis($vistaAtual),
 
             'nomeParametroPesquisa' => FiltrosMetalThursday::PARAMETRO_PESQUISA,
 

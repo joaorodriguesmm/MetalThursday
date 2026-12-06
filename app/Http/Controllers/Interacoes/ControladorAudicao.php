@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Interacoes;
 
+use App\Enumeracoes\EstadoAudicaoMetalThursday;
 use App\Enumeracoes\Interacoes\TipoEntidadeInteracao;
 use App\Http\Controllers\Controller;
 use App\Models\Autenticacao\Utilizador;
@@ -86,7 +87,8 @@ final class ControladorAudicao extends Controller
          * @var array{
          *     audivel: MetalThursday|SeccaoMetalThursday,
          *     estado: EstadoAudicao,
-         *     audicoes_sincronizadas: list<EstadoAudicao>
+         *     audicoes_sincronizadas: list<EstadoAudicao>,
+         *     estado_publicacao: EstadoAudicaoMetalThursday
          * } $resultado
          */
         $resultado =
@@ -119,11 +121,13 @@ final class ControladorAudicao extends Controller
                             $estadoDesejado,
                         );
 
-                    $estados = $this->obterEstadosSincronizados(
+                    $dadosSincronizados = $this->obterEstadosSincronizados(
                         $publicacaoBloqueada,
                         $audivelBloqueado,
                         $identificadorUtilizador,
                     );
+
+                    $estados = $dadosSincronizados['estados'];
 
                     $tipo = $audivelBloqueado instanceof MetalThursday
                         ? TipoEntidadeInteracao::MetalThursday->value
@@ -139,6 +143,7 @@ final class ControladorAudicao extends Controller
                         'audivel' => $audivelBloqueado,
                         'estado' => $estado,
                         'audicoes_sincronizadas' => array_values($estados),
+                        'estado_publicacao' => $dadosSincronizados['estado_publicacao'],
                     ];
                 },
                 self::TENTATIVAS_TRANSACAO,
@@ -159,6 +164,8 @@ final class ControladorAudicao extends Controller
             'conteudo_indicador_html' => $estado['conteudo_indicador_html'],
 
             'audicoes_sincronizadas' => $resultado['audicoes_sincronizadas'],
+
+            'estado_audicao_publicacao' => $resultado['estado_publicacao']->value,
 
             'mensagem' => match (true) {
                 $audivelAtualizado instanceof SeccaoMetalThursday
@@ -249,15 +256,20 @@ final class ControladorAudicao extends Controller
      * Os nomes são obtidos separadamente para evitar bloquear utilizadores
      * que não são responsáveis pelo pedido.
      *
-     * @return array<string, EstadoAudicao>
+     * @return array{
+     *     estados: array<string, EstadoAudicao>,
+     *     estado_publicacao: EstadoAudicaoMetalThursday
+     * }
      */
     private function obterEstadosSincronizados(
         MetalThursday $publicacao,
         MetalThursday|SeccaoMetalThursday $audivel,
         int $identificadorUtilizador,
     ): array {
-        $seccoes = $this->servicoSincronizacaoAudicoes
+        $seccoesMusicais = $this->servicoSincronizacaoAudicoes
             ->obterSeccoesMusicais($publicacao);
+
+        $seccoes = $seccoesMusicais;
 
         // Mantém a resposta da entidade acionada nos pedidos antigos
         // relativos a secções excluídas do progresso.
@@ -359,7 +371,41 @@ final class ControladorAudicao extends Controller
             }
         }
 
-        return $estados;
+        $totalMusicais = count($seccoesMusicais);
+        $numeroOuvidas = 0;
+
+        foreach ($seccoesMusicais as $identificador) {
+            if (in_array(
+                $identificadorUtilizador,
+                $registos[$tipoSeccao][$identificador] ?? [],
+                true,
+            )) {
+                $numeroOuvidas++;
+            }
+        }
+
+        $audicaoGlobal = in_array(
+            $identificadorUtilizador,
+            $registos[$tipoGlobal][$publicacao->id] ?? [],
+            true,
+        );
+
+        $estadoPublicacao = match (true) {
+            $totalMusicais === 0 => $audicaoGlobal
+                ? EstadoAudicaoMetalThursday::Ouvidas
+                : EstadoAudicaoMetalThursday::PorOuvir,
+
+            $numeroOuvidas === 0 => EstadoAudicaoMetalThursday::PorOuvir,
+
+            $numeroOuvidas === $totalMusicais => EstadoAudicaoMetalThursday::Ouvidas,
+
+            default => EstadoAudicaoMetalThursday::Parcial,
+        };
+
+        return [
+            'estados' => $estados,
+            'estado_publicacao' => $estadoPublicacao,
+        ];
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Servicos\MetalThursday;
 
+use App\Enumeracoes\EstadoAudicaoMetalThursday;
+
 /**
  * Prepara a configuração de frontend utilizada pelo MetalThursday.
  *
@@ -103,6 +105,10 @@ final class ServicoConfiguracaoInterfaceMetalThursday
      *         generos: array<int, array{
      *             identificador: int,
      *             nome: string
+     *         }>,
+     *         estados_audicao: list<array{
+     *             identificador: string,
+     *             nome: string
      *         }>
      *     },
      *     filtrosDisponiveis: array<string, array{
@@ -157,6 +163,8 @@ final class ServicoConfiguracaoInterfaceMetalThursday
                 'generos' => $this
                     ->servicoOpcoes
                     ->obterGenerosParaFiltroListagem(),
+
+                'estados_audicao' => EstadoAudicaoMetalThursday::opcoes(),
             ],
 
             'filtrosDisponiveis' => $filtrosPorChave,

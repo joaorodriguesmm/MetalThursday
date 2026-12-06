@@ -530,3 +530,131 @@ describe('Tom Select dos filtros binários', () => {
         ).toBe(false);
     });
 });
+
+describe('filtro de estado de audição', () => {
+    const opcoes = [
+        {identificador: 'todas', nome: 'Todas'},
+        {identificador: 'por_ouvir', nome: 'Por ouvir'},
+        {identificador: 'parcial', nome: 'Parcialmente ouvidas'},
+        {identificador: 'ouvidas', nome: 'Ouvidas'},
+    ];
+
+    const criarGestorAudicao = (url = '/') => {
+        window.history.replaceState({}, '', url);
+
+        document.body.innerHTML = [
+            '<select id="lista-audicao"></select>',
+            '<div id="area-audicao"></div>',
+        ].join('');
+
+        return new GestorFiltrosDinamicos({
+            seletorListaFiltros: '#lista-audicao',
+            seletorContentorFiltros: '#area-audicao',
+            dadosFiltros: {
+                estados_audicao: opcoes,
+            },
+            filtrosDisponiveis: {
+                estado_audicao: {
+                    parametro: 'estado_audicao',
+                    tipo: 'selecao',
+                    rotulo: 'Estado de audição',
+                    chaveDados: 'estados_audicao',
+                },
+            },
+        });
+    };
+
+    it('aceita os estados textuais sem alterar a validação numérica', () => {
+        const gestor = criarGestorAudicao();
+        const configuracao = gestor.filtrosDisponiveis.estado_audicao;
+
+        for (const opcao of opcoes) {
+            expect(gestor.eOpcaoFiltroValida(opcao, configuracao)).toBe(true);
+            expect(gestor.eOpcaoFiltroValida(opcao)).toBe(false);
+        }
+
+        for (const identificador of ['', 1, null, '1', 'a b', '<script>']) {
+            expect(gestor.eOpcaoFiltroValida({
+                identificador,
+                nome: 'Inválido',
+            }, configuracao)).toBe(false);
+        }
+
+        expect(gestor.eOpcaoFiltroValida({
+            identificador: 1,
+            nome: 'Artista',
+        })).toBe(true);
+
+        expect(gestor.eValorFiltroValido(
+            configuracao, 'desconhecido',
+        )).toBe(false);
+    });
+
+    it('entrega os quatro estados ao Tom Select', async () => {
+        const gestor = criarGestorAudicao();
+
+        let configuracaoRecebida;
+
+        class TomSelectFalso {
+            constructor(campo, configuracao) {
+                this.input = campo;
+                this.destroy = vi.fn();
+                configuracaoRecebida = configuracao;
+            }
+        }
+
+        gestor.carregarTomSelect = vi.fn()
+            .mockResolvedValue(TomSelectFalso);
+
+        expect(gestor.renderizar('estado_audicao', 'parcial')).toBe(true);
+
+        const campo = gestor.areaFiltrosAtivos.querySelector(
+            '[name="filtro_estado_audicao"]',
+        );
+
+        await gestor.inicializacoesTomSelect.get(campo);
+
+        expect(configuracaoRecebida.options).toEqual(opcoes);
+        expect(configuracaoRecebida.items).toEqual(['parcial']);
+        expect(campo.value).toBe('parcial');
+        expect(gestor.removerFiltro('filtro_estado_audicao')).toBe(true);
+    });
+
+    it('recupera o estado do URL e preserva a alternativa nativa', async () => {
+        const simulacao = vi.spyOn(
+            GestorFiltrosDinamicos.prototype,
+            'carregarTomSelect',
+        ).mockRejectedValue(new Error('Falha simulada'));
+
+        try {
+            const gestor = criarGestorAudicao(
+                '/?filtro_estado_audicao=%20PARCIAL%20',
+            );
+
+            const campo = gestor.areaFiltrosAtivos.querySelector(
+                '[name="filtro_estado_audicao"]',
+            );
+
+            expect(campo).toBeInstanceOf(HTMLSelectElement);
+
+            await gestor.inicializacoesTomSelect.get(campo);
+
+            expect(Array.from(campo.options, opcao => opcao.value))
+                .toEqual(['', 'todas', 'por_ouvir', 'parcial', 'ouvidas']);
+
+            expect(campo.value).toBe('parcial');
+
+            expect(gestor.instanciasTomSelect.size).toBe(0);
+        } finally {
+            simulacao.mockRestore();
+        }
+    });
+
+    it('não recupera um estado desconhecido do URL', () => {
+        const gestor = criarGestorAudicao(
+            '/?filtro_estado_audicao=desconhecido',
+        );
+
+        expect(gestor.componentesAtivos.size).toBe(0);
+    });
+});
