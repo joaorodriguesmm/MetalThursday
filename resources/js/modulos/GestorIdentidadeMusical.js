@@ -278,7 +278,7 @@ export default class GestorIdentidadeMusical {
                 'Será criada uma nova identidade musical ao guardar a MetalThursday.';
         } else if (estado.campo.value !== '') {
             estado.mensagem.textContent =
-                `Música selecionada — referência #${estado.campo.value}.`;
+                'Música existente selecionada.';
         } else if (this.podePesquisar(estado)) {
             estado.mensagem.textContent =
                 'Pesquisa uma música existente ou escolhe criar uma nova identidade.';
@@ -365,13 +365,17 @@ export default class GestorIdentidadeMusical {
 
             for (const musica of resultados) {
                 estado.resultados.append(
-                    this.criarResultado(estado, musica, assinatura),
+                    this.criarResultado(estado, musica, assinatura, resultados.length > 1),
                 );
             }
 
-            mensagemFinal = resultados.length === 0
-                ? 'Não foram encontradas músicas correspondentes.'
-                : `${resultados.length} música(s) encontrada(s). Seleciona a versão pretendida.`;
+            if (resultados.length === 0) {
+                mensagemFinal = 'Não foram encontradas músicas correspondentes.';
+            } else if (resultados.length === 1) {
+                mensagemFinal = '1 música encontrada. Seleciona a música pretendida.';
+            } else {
+                mensagemFinal = `${resultados.length} músicas encontradas. Seleciona a versão pretendida.`;
+            }
         } catch {
             if (this.pedidoAtual(estado, pedido, assinatura)) {
                 estado.resultados.replaceChildren();
@@ -392,13 +396,15 @@ export default class GestorIdentidadeMusical {
         }
     }
 
-    criarResultado(estado, musica, assinatura) {
+    criarResultado(estado, musica, assinatura, apresentarReferencia) {
         const resultado = document.createElement('div');
         resultado.className = 'border rounded p-2';
 
         const titulo = document.createElement('div');
         titulo.className = 'fw-semibold';
-        titulo.textContent = `${musica.titulo} — referência #${musica.id}`;
+        titulo.textContent = apresentarReferencia
+            ? `${musica.titulo} — referência #${musica.id}`
+            : musica.titulo;
 
         resultado.append(titulo);
 

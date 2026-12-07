@@ -72,7 +72,7 @@
 
                 <div
                     id="erro-versao-edicao-metal-thursday"
-                    class="invalid-feedback @error('versao_edicao') d-block @enderror"
+                    class="invalid-feedback alert alert-danger mb-3 @error('versao_edicao') d-block @enderror"
                     role="alert"
                     @unless ($errors->has('versao_edicao'))
                         hidden

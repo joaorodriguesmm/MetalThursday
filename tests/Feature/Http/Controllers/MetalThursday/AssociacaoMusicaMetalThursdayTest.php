@@ -372,6 +372,11 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
         );
 
         self::assertMatchesRegularExpression(
+            '/id="erro-versao-edicao-metal-thursday"\s+class="invalid-feedback\s+alert\s+alert-danger\s+mb-3\s+d-block\s*"\s+role="alert"\s*>/',
+            (string) $resposta->getContent(),
+        );
+
+        self::assertMatchesRegularExpression(
             '/name="versao_edicao"\s+value="0"/',
             (string) $resposta->getContent(),
         );

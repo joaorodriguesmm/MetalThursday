@@ -171,7 +171,16 @@ describe('GestorIdentidadeMusical', () => {
         expect(estado.resultados.textContent)
             .toContain('20/08/2026');
 
+        expect(estado.mensagem.textContent)
+            .toBe('1 música encontrada. Seleciona a música pretendida.');
+
+        expect(estado.resultados.textContent)
+            .not.toContain('referência #');
+
         estado.resultados.querySelector('button').click();
+
+        expect(estado.mensagem.textContent)
+            .toBe('Música existente selecionada.');
 
         expect(estado.campo.value).toBe('77');
         expect(estado.resultados.children).toHaveLength(0);
@@ -265,9 +274,63 @@ describe('GestorIdentidadeMusical', () => {
 
         await pesquisaAntiga;
 
-        expect(estado.resultados.textContent).toContain('#88');
-        expect(estado.resultados.textContent).not.toContain('#77');
         expect(estado.resultados.children).toHaveLength(1);
+
+        estado.resultados.querySelector('button').click();
+
+        expect(estado.campo.value).toBe('88');
+        expect(estado.resultados.children).toHaveLength(0);
+    });
+
+    it('distingue identidades ambiguas e apresenta a mensagem no plural', async () => {
+        const { gestor, estado } = obterContexto();
+
+        vi.spyOn(axios, 'get').mockResolvedValue({
+            data: {
+                resultados: [
+                    criarResultado(77),
+                    criarResultado(88),
+                ],
+            },
+        });
+
+        await gestor.pesquisar(estado);
+
+        expect(estado.mensagem.textContent)
+            .toBe('2 músicas encontradas. Seleciona a versão pretendida.');
+
+        expect(estado.resultados.children).toHaveLength(2);
+
+        expect(estado.resultados.textContent)
+            .toContain('referência #77');
+
+        expect(estado.resultados.textContent)
+            .toContain('referência #88');
+
+        estado.resultados.querySelectorAll('button')[1].click();
+
+        expect(estado.campo.value).toBe('88');
+
+        expect(estado.mensagem.textContent)
+            .toBe('Música existente selecionada.');
+
+        expect(estado.resultados.children).toHaveLength(0);
+    });
+
+    it('apresenta uma mensagem adequada quando nao existem resultados', async () => {
+        const { gestor, estado } = obterContexto();
+
+        vi.spyOn(axios, 'get').mockResolvedValue({
+            data: { resultados: [] },
+        });
+
+        await gestor.pesquisar(estado);
+
+        expect(estado.mensagem.textContent)
+            .toBe('Não foram encontradas músicas correspondentes.');
+
+        expect(estado.resultados.children).toHaveLength(0);
+        expect(estado.criar.disabled).toBe(false);
     });
 
     it('cancela pesquisas quando a seccao e removida', async () => {
