@@ -10,6 +10,7 @@ use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\Musica\Lancamento;
 use App\Models\Musica\Musica;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -35,12 +36,18 @@ final class ServicoOuvirMaisTarde
      *
      * Não altera audições, avaliações ou notificações.
      *
+     * @param  string  $tipoEsperado  Identidade esperada: metal_thursday, lancamento ou musica.
+     * @param  int  $identificadorEsperado  Identificador do conteúdo apresentado ao utilizador.
      * @return bool Estado final do conteúdo na lista pessoal.
+     *
+     * @throws ConflictHttpException Quando a identidade entretanto mudou.
      */
     public function definirEstado(
         MetalThursday|SeccaoMetalThursday $origem,
         int $identificadorUtilizador,
         bool $guardar,
+        string $tipoEsperado,
+        int $identificadorEsperado,
     ): bool {
         if ($identificadorUtilizador < 1) {
             throw new NotFoundHttpException;
@@ -51,6 +58,8 @@ final class ServicoOuvirMaisTarde
                 $origem,
                 $identificadorUtilizador,
                 $guardar,
+                $tipoEsperado,
+                $identificadorEsperado,
             ): bool {
                 $conteudo = $this->resolucao
                     ->resolverComBloqueio($origem);
@@ -65,6 +74,15 @@ final class ServicoOuvirMaisTarde
                     $conteudo instanceof Lancamento => 'lancamento_id',
                     $conteudo instanceof Musica => 'musica_id',
                 };
+
+                if (
+                    $campo !== $tipoEsperado.'_id'
+                    || $conteudo->id !== $identificadorEsperado
+                ) {
+                    throw new ConflictHttpException(
+                        'O conteúdo desta secção foi alterado. Recarrega a página antes de tentares novamente.',
+                    );
+                }
 
                 $registo = ConteudoOuvirMaisTarde::query()
                     ->where('utilizador_id', $identificadorUtilizador)

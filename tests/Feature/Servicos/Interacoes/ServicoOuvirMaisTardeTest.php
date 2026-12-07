@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
@@ -63,13 +64,13 @@ final class ServicoOuvirMaisTardeTest extends TestCase
         $servico = app(ServicoOuvirMaisTarde::class);
 
         self::assertFalse(
-            $servico->definirEstado($origem, $utilizador->id, false),
+            $this->definirEstado($servico, $origem, $utilizador->id, false),
         );
 
         $this->assertDatabaseCount('conteudos_ouvir_mais_tarde', 0);
 
         self::assertTrue(
-            $servico->definirEstado($origem, $utilizador->id, true),
+            $this->definirEstado($servico, $origem, $utilizador->id, true),
         );
 
         $registo = $utilizador->conteudosOuvirMaisTarde()
@@ -86,7 +87,7 @@ final class ServicoOuvirMaisTardeTest extends TestCase
         $this->travel(1)->minutes();
 
         self::assertTrue(
-            $servico->definirEstado($origem, $utilizador->id, true),
+            $this->definirEstado($servico, $origem, $utilizador->id, true),
         );
 
         self::assertSame(
@@ -97,11 +98,11 @@ final class ServicoOuvirMaisTardeTest extends TestCase
         $this->assertDatabaseCount('conteudos_ouvir_mais_tarde', 1);
 
         self::assertFalse(
-            $servico->definirEstado($origem, $utilizador->id, false),
+            $this->definirEstado($servico, $origem, $utilizador->id, false),
         );
 
         self::assertFalse(
-            $servico->definirEstado($origem, $utilizador->id, false),
+            $this->definirEstado($servico, $origem, $utilizador->id, false),
         );
 
         $this->assertDatabaseCount('conteudos_ouvir_mais_tarde', 0);
@@ -117,12 +118,12 @@ final class ServicoOuvirMaisTardeTest extends TestCase
 
         $servico = app(ServicoOuvirMaisTarde::class);
 
-        $servico->definirEstado($origem, $primeiro->id, true);
-        $servico->definirEstado($origem, $segundo->id, true);
+        $this->definirEstado($servico, $origem, $primeiro->id, true);
+        $this->definirEstado($servico, $origem, $segundo->id, true);
 
         $this->assertDatabaseCount('conteudos_ouvir_mais_tarde', 2);
 
-        $servico->definirEstado($origem, $primeiro->id, false);
+        $this->definirEstado($servico, $origem, $primeiro->id, false);
 
         self::assertSame(
             0,
@@ -156,12 +157,12 @@ final class ServicoOuvirMaisTardeTest extends TestCase
         $utilizador = Utilizador::factory()->create();
         $servico = app(ServicoOuvirMaisTarde::class);
 
-        $servico->definirEstado($primeira, $utilizador->id, true);
-        $servico->definirEstado($segunda, $utilizador->id, true);
+        $this->definirEstado($servico, $primeira, $utilizador->id, true);
+        $this->definirEstado($servico, $segunda, $utilizador->id, true);
 
         $this->assertDatabaseCount('conteudos_ouvir_mais_tarde', 1);
 
-        $servico->definirEstado($segunda, $utilizador->id, false);
+        $this->definirEstado($servico, $segunda, $utilizador->id, false);
 
         $this->assertDatabaseCount('conteudos_ouvir_mais_tarde', 0);
     }
@@ -191,8 +192,8 @@ final class ServicoOuvirMaisTardeTest extends TestCase
 
         $servico = app(ServicoOuvirMaisTarde::class);
 
-        $servico->definirEstado($origem, $utilizador->id, true);
-        $servico->definirEstado($origem, $utilizador->id, false);
+        $this->definirEstado($servico, $origem, $utilizador->id, true);
+        $this->definirEstado($servico, $origem, $utilizador->id, false);
 
         foreach ($antes as $tabela => $quantidade) {
             $this->assertDatabaseCount($tabela, $quantidade);
@@ -215,8 +216,7 @@ final class ServicoOuvirMaisTardeTest extends TestCase
             ->create();
 
         try {
-            app(ServicoOuvirMaisTarde::class)
-                ->definirEstado($origem, $utilizador->id, true);
+            $this->definirEstado(app(ServicoOuvirMaisTarde::class), $origem, $utilizador->id, true);
 
             self::fail('O acesso deveria ter sido rejeitado.');
         } catch (HttpException $erro) {
@@ -233,8 +233,7 @@ final class ServicoOuvirMaisTardeTest extends TestCase
 
         $this->expectException(ModelNotFoundException::class);
 
-        app(ServicoOuvirMaisTarde::class)
-            ->definirEstado($origem, PHP_INT_MAX, true);
+        $this->definirEstado(app(ServicoOuvirMaisTarde::class), $origem, PHP_INT_MAX, true);
     }
 
     #[Test]
@@ -244,8 +243,7 @@ final class ServicoOuvirMaisTardeTest extends TestCase
 
         $this->expectException(NotFoundHttpException::class);
 
-        app(ServicoOuvirMaisTarde::class)
-            ->definirEstado($origem, 0, true);
+        $this->definirEstado(app(ServicoOuvirMaisTarde::class), $origem, 0, true);
     }
 
     #[Test]
@@ -260,8 +258,7 @@ final class ServicoOuvirMaisTardeTest extends TestCase
         $this->travelTo($origem->data->subDay());
 
         try {
-            app(ServicoOuvirMaisTarde::class)
-                ->definirEstado($origem, $utilizador->id, true);
+            $this->definirEstado(app(ServicoOuvirMaisTarde::class), $origem, $utilizador->id, true);
 
             self::fail('A publicação deveria estar indisponível.');
         } catch (NotFoundHttpException $erro) {
@@ -279,12 +276,12 @@ final class ServicoOuvirMaisTardeTest extends TestCase
         $utilizador = Utilizador::factory()->create();
         $servico = app(ServicoOuvirMaisTarde::class);
 
-        $servico->definirEstado($origem, $utilizador->id, true);
+        $this->definirEstado($servico, $origem, $utilizador->id, true);
 
         $origem->deleteOrFail();
 
         try {
-            $servico->definirEstado($origem, $utilizador->id, false);
+            $this->definirEstado($servico, $origem, $utilizador->id, false);
 
             self::fail('A origem deveria estar indisponível.');
         } catch (NotFoundHttpException $erro) {
@@ -294,6 +291,136 @@ final class ServicoOuvirMaisTardeTest extends TestCase
         self::assertSame(
             1,
             ConteudoOuvirMaisTarde::query()->count(),
+        );
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function estadosDesatualizados(): array
+    {
+        return [
+            'guardar' => [true],
+            'remover' => [false],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('estadosDesatualizados')]
+    public function rejeita_pedido_com_identidade_musical_desatualizada(
+        bool $guardar,
+    ): void {
+        [$origem, $musica] = $this->criarOrigem('musica');
+
+        self::assertInstanceOf(SeccaoMetalThursday::class, $origem);
+        self::assertInstanceOf(Musica::class, $musica);
+
+        $utilizador = Utilizador::factory()->create();
+        $servico = app(ServicoOuvirMaisTarde::class);
+
+        $servico->definirEstado(
+            $origem,
+            $utilizador->id,
+            true,
+            'musica',
+            $musica->id,
+        );
+
+        $novaMusica = Musica::factory()->create();
+
+        DB::table('seccoes_metal_thursday')
+            ->where('id', $origem->id)
+            ->update(['musica_id' => $novaMusica->id]);
+
+        if (! $guardar) {
+            $servico->definirEstado(
+                $origem,
+                $utilizador->id,
+                true,
+                'musica',
+                $novaMusica->id,
+            );
+        }
+
+        $antes = DB::table('conteudos_ouvir_mais_tarde')
+            ->orderBy('id')
+            ->get()
+            ->all();
+
+        try {
+            $servico->definirEstado(
+                $origem,
+                $utilizador->id,
+                $guardar,
+                'musica',
+                $musica->id,
+            );
+
+            self::fail('O pedido desatualizado deveria ter sido rejeitado.');
+        } catch (ConflictHttpException $erro) {
+            self::assertSame(409, $erro->getStatusCode());
+        }
+
+        self::assertEquals(
+            $antes,
+            DB::table('conteudos_ouvir_mais_tarde')
+                ->orderBy('id')
+                ->get()
+                ->all(),
+        );
+
+        $this->assertDatabaseCount(
+            'conteudos_ouvir_mais_tarde',
+            $guardar ? 1 : 2,
+        );
+    }
+
+    #[Test]
+    public function rejeita_tipo_incorreto_mesmo_com_identificador_correto(): void
+    {
+        [$origem, $musica] = $this->criarOrigem('musica');
+
+        $utilizador = Utilizador::factory()->create();
+
+        try {
+            app(ServicoOuvirMaisTarde::class)->definirEstado(
+                $origem,
+                $utilizador->id,
+                true,
+                'lancamento',
+                $musica->id,
+            );
+
+            self::fail('O tipo incorreto deveria ter sido rejeitado.');
+        } catch (ConflictHttpException $erro) {
+            self::assertSame(409, $erro->getStatusCode());
+        }
+
+        $this->assertDatabaseCount('conteudos_ouvir_mais_tarde', 0);
+    }
+
+    private function definirEstado(
+        ServicoOuvirMaisTarde $servico,
+        MetalThursday|SeccaoMetalThursday $origem,
+        int $identificadorUtilizador,
+        bool $guardar,
+    ): bool {
+        $tipo = match (true) {
+            $origem instanceof MetalThursday => 'metal_thursday',
+            $origem->musica_id !== null => 'musica',
+            default => 'lancamento',
+        };
+
+        $identificador = match (true) {
+            $origem instanceof MetalThursday => $origem->id,
+            $origem->musica_id !== null => $origem->musica_id,
+            default => $origem->lancamento_id ?? 0,
+        };
+
+        return $servico->definirEstado(
+            $origem,
+            $identificadorUtilizador,
+            $guardar,
+            $tipo,
+            $identificador,
         );
     }
 
