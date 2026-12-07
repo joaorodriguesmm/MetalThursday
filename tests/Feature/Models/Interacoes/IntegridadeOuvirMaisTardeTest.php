@@ -234,6 +234,180 @@ final class IntegridadeOuvirMaisTardeTest extends TestCase
         );
     }
 
+    /** @return array<string, array{string}> */
+    public static function restantesTiposConteudo(): array
+    {
+        return [
+            'MetalThursday' => ['metal_thursday_id'],
+            'Lançamento' => ['lancamento_id'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('restantesTiposConteudo')]
+    public function protege_guardados_perante_eliminacao_do_conteudo(
+        string $campo,
+    ): void {
+        $utilizador = Utilizador::factory()->create();
+
+        $conteudo = match ($campo) {
+            'metal_thursday_id' => MetalThursday::factory()->create(),
+            'lancamento_id' => Lancamento::factory()->create(),
+        };
+
+        DB::table(self::TABELA)->insert([
+            'utilizador_id' => $utilizador->id,
+            $campo => $conteudo->id,
+        ]);
+
+        $conteudo->deleteOrFail();
+
+        self::assertSame(
+            1,
+            DB::table(self::TABELA)
+                ->where($campo, $conteudo->id)
+                ->count(),
+        );
+
+        $conteudo->restore();
+
+        self::assertSame(
+            1,
+            DB::table(self::TABELA)
+                ->where($campo, $conteudo->id)
+                ->count(),
+        );
+
+        $conteudo->forceDelete();
+
+        self::assertSame(
+            0,
+            DB::table(self::TABELA)
+                ->where($campo, $conteudo->id)
+                ->count(),
+        );
+    }
+
+    #[Test]
+    public function elimina_apenas_guardados_do_utilizador_eliminado(): void
+    {
+        $primeiro = Utilizador::factory()->create();
+        $segundo = Utilizador::factory()->create();
+
+        $musica = Musica::factory()->create();
+        $lancamento = Lancamento::factory()->create();
+        $metalThursday = MetalThursday::factory()->create();
+
+        foreach ([$primeiro, $segundo] as $utilizador) {
+            foreach ([
+                'musica_id' => $musica->id,
+                'lancamento_id' => $lancamento->id,
+                'metal_thursday_id' => $metalThursday->id,
+            ] as $campo => $identificador) {
+                DB::table(self::TABELA)->insert([
+                    'utilizador_id' => $utilizador->id,
+                    $campo => $identificador,
+                ]);
+            }
+        }
+
+        self::assertSame(6, DB::table(self::TABELA)->count());
+
+        DB::table('utilizadores')
+            ->where('id', $primeiro->id)
+            ->delete();
+
+        self::assertSame(
+            0,
+            DB::table(self::TABELA)
+                ->where('utilizador_id', $primeiro->id)
+                ->count(),
+        );
+
+        self::assertSame(
+            3,
+            DB::table(self::TABELA)
+                ->where('utilizador_id', $segundo->id)
+                ->count(),
+        );
+
+        $this->assertDatabaseHas('musicas', [
+            'id' => $musica->id,
+        ]);
+
+        $this->assertDatabaseHas('lancamentos', [
+            'id' => $lancamento->id,
+        ]);
+
+        $this->assertDatabaseHas('metal_thursdays', [
+            'id' => $metalThursday->id,
+        ]);
+    }
+
+    #[Test]
+    public function rejeita_atualizacao_que_remove_todos_os_conteudos(): void
+    {
+        $utilizador = Utilizador::factory()->create();
+        $musica = Musica::factory()->create();
+
+        $identificador = DB::table(self::TABELA)->insertGetId([
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        try {
+            DB::table(self::TABELA)
+                ->where('id', $identificador)
+                ->update(['musica_id' => null]);
+
+            self::fail('A atualização deveria ter sido rejeitada.');
+        } catch (QueryException $erro) {
+            self::assertSame(
+                '23000',
+                (string) $erro->getCode(),
+            );
+        }
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $identificador,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+    }
+
+    #[Test]
+    public function rejeita_atualizacao_que_adiciona_segundo_conteudo(): void
+    {
+        $utilizador = Utilizador::factory()->create();
+        $musica = Musica::factory()->create();
+        $lancamento = Lancamento::factory()->create();
+
+        $identificador = DB::table(self::TABELA)->insertGetId([
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        try {
+            DB::table(self::TABELA)
+                ->where('id', $identificador)
+                ->update(['lancamento_id' => $lancamento->id]);
+
+            self::fail('A atualização deveria ter sido rejeitada.');
+        } catch (QueryException $erro) {
+            self::assertSame(
+                '23000',
+                (string) $erro->getCode(),
+            );
+        }
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $identificador,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+            'lancamento_id' => null,
+        ]);
+    }
+
     private function criarConteudo(string $campo): int
     {
         return match ($campo) {
