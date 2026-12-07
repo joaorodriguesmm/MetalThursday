@@ -111,6 +111,36 @@ $cinzento-texto-suave:
     $form-switch-checked-bg-image:
         url("/resources/icones/indicador-interruptor.svg?no-inline"),
 
+    $form-select-indicator-dark:
+        url("/resources/icones/seta-selecao-tema-escuro.svg?no-inline"),
+
+    $form-switch-bg-image-dark:
+        url("/resources/icones/interruptor-tema-escuro.svg?no-inline"),
+
+    $navbar-light-toggler-icon-bg:
+        url("/resources/icones/menu-navegacao.svg?no-inline"),
+
+    $navbar-dark-toggler-icon-bg:
+        url("/resources/icones/menu-navegacao-tema-escuro.svg?no-inline"),
+
+    $accordion-button-icon:
+        url("/resources/icones/acordeao.svg?no-inline"),
+
+    $accordion-button-active-icon:
+        url("/resources/icones/acordeao-ativo.svg?no-inline"),
+
+    $accordion-button-icon-dark:
+        url("/resources/icones/acordeao-tema-escuro.svg?no-inline"),
+
+    $accordion-button-active-icon-dark:
+        url("/resources/icones/acordeao-tema-escuro.svg?no-inline"),
+
+    $carousel-control-prev-icon-bg:
+        url("/resources/icones/carrossel-anterior.svg?no-inline"),
+
+    $carousel-control-next-icon-bg:
+        url("/resources/icones/carrossel-seguinte.svg?no-inline"),
+
     $secondary:
         $cinzento-secundario,
 
@@ -962,15 +992,23 @@ a:not(.btn) {
  */
 #area-filtros-ativos .filtro-binario {
     border-color: $cinzento-borda !important;
-    background-image: url("data:image/svg+xml,%3csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3e%3cpath fill=%22none%22 stroke=%22%23fff%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 stroke-width=%222%22 d=%22m2 5 6 6 6-6%22/%3e%3c/svg%3e");
+    background-image: url("/resources/icones/seta-selecao.svg?no-inline");
 }
 
 #area-filtros-ativos .ts-control {
-    background:
+    background-color:
         rgba(
             var(--bs-dark-rgb),
             var(--bs-bg-opacity)
         ) !important;
+}
+
+#area-filtros-ativos .ts-wrapper.single > .ts-control {
+    background-image: url("/resources/icones/seta-selecao.svg?no-inline") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.75rem center !important;
+    background-size: 16px 12px !important;
+    padding-right: 2.25rem;
 }
 
 /**
