@@ -508,7 +508,12 @@ final class ServicoPersistenciaLancamentoSecao
             || DB::table('artista_musica')
                 ->where('musica_id', $musica->id)
                 ->lockForUpdate()
-                ->first(['artista_id']) !== null;
+                ->first(['artista_id']) !== null
+
+            || DB::table('conteudos_ouvir_mais_tarde')
+                ->where('musica_id', $musica->id)
+                ->lockForUpdate()
+                ->first(['id']) !== null;
     }
 
     /** Normaliza um identificador opcional positivo. */

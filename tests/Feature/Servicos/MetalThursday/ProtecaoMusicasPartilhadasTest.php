@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Servicos\MetalThursday;
 
+use App\Models\Autenticacao\Utilizador;
+use App\Models\Interacoes\ConteudoOuvirMaisTarde;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
@@ -41,6 +43,7 @@ final class ProtecaoMusicasPartilhadasTest extends TestCase
             'outro lancamento' => ['outro_lancamento', true],
             'mesmo lancamento' => ['mesmo_lancamento', true],
             'artista associado' => ['artista', true],
+            'musica guardada' => ['guardada', true],
             'musica eliminada' => ['musica_eliminada', true],
         ];
     }
@@ -64,6 +67,7 @@ final class ProtecaoMusicasPartilhadasTest extends TestCase
             'ordem' => 1,
         ]);
 
+        $guardado = null;
         $outraFaixa = null;
         $seccao = null;
 
@@ -102,6 +106,14 @@ final class ProtecaoMusicasPartilhadasTest extends TestCase
         if ($referencia === 'artista') {
             $artista = Artista::factory()->create();
             $musica->artistas()->attach($artista->id);
+        }
+
+        if ($referencia === 'guardada') {
+            $utilizador = Utilizador::factory()->create();
+
+            $guardado = new ConteudoOuvirMaisTarde;
+            $guardado->musica()->associate($musica);
+            $utilizador->conteudosOuvirMaisTarde()->save($guardado);
         }
 
         if ($referencia === 'musica_eliminada') {
@@ -171,23 +183,58 @@ final class ProtecaoMusicasPartilhadasTest extends TestCase
             self::assertCount(0, $faixa->musica->artistas()->get());
         }
 
+        if ($guardado !== null) {
+            $guardado->refresh();
+
+            self::assertSame($musica->id, $guardado->musica_id);
+            self::assertSame('Orion', $guardado->musica?->titulo);
+            self::assertNotSame(
+                $faixa->musica_id,
+                $guardado->musica_id,
+            );
+
+            self::assertSame(
+                1,
+                ConteudoOuvirMaisTarde::query()->count(),
+            );
+        }
+
         if ($referencia === 'musica_eliminada') {
             self::assertTrue($musica->refresh()->trashed());
         }
     }
 
-    #[Test]
-    public function preserva_musica_partilhada_quando_apenas_muda_posicao(): void
+    /** @return array<string, array{bool}> */
+    public static function referenciasParaAlteracaoPosicao(): array
     {
+        return [
+            'artista associado' => [false],
+            'musica guardada' => [true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('referenciasParaAlteracaoPosicao')]
+    public function preserva_musica_partilhada_quando_apenas_muda_posicao(
+        bool $guardada,
+    ): void {
         $tipo = TipoSeccao::factory()->comDetalhes()->create([
             'identificador' => 'lancamento',
         ]);
 
         $lancamento = Lancamento::factory()->create();
         $musica = Musica::factory()->create(['titulo' => 'Orion']);
-        $artista = Artista::factory()->create();
+        if ($guardada) {
+            $utilizador = Utilizador::factory()->create();
 
-        $musica->artistas()->attach($artista->id);
+            $conteudo = new ConteudoOuvirMaisTarde;
+            $conteudo->musica()->associate($musica);
+            $utilizador->conteudosOuvirMaisTarde()->save($conteudo);
+        } else {
+            $artista = Artista::factory()->create();
+
+            $musica->artistas()->attach($artista->id);
+        }
 
         $faixa = FaixaLancamento::factory()->create([
             'lancamento_id' => $lancamento->id,
