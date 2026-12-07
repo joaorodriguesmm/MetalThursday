@@ -316,7 +316,7 @@ final class GuardarMetalThursdayRequest extends FormRequest
             'seccoes.*' => [
                 'bail',
                 'required',
-                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,musica_id,lancamento,ligacoes,ano,mencoes',
+                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,musica_id,criar_musica_nova,lancamento,ligacoes,ano,mencoes',
             ],
             ...RegrasMencoesSecao::obter(),
             'seccoes.*.id' => $regrasIdentificadorSeccao,
@@ -360,6 +360,10 @@ final class GuardarMetalThursdayRequest extends FormRequest
                 'nullable',
                 'integer',
                 'min:1',
+            ],
+            'seccoes.*.criar_musica_nova' => [
+                'sometimes',
+                'boolean',
             ],
             'seccoes.*.lancamento_id' => [
                 'bail',
@@ -646,6 +650,7 @@ final class GuardarMetalThursdayRequest extends FormRequest
             'seccoes.*.descricao' => 'descrição da secção',
             'seccoes.*.artista_id' => 'artista da secção',
             'seccoes.*.musica_id' => 'música da secção',
+            'seccoes.*.criar_musica_nova' => 'criação de uma nova música',
             'seccoes.*.lancamento_id' => 'lançamento da secção',
             'seccoes.*.lancamento' => 'dados do lançamento',
             'seccoes.*.lancamento.titulo' => 'título do lançamento',
@@ -1247,6 +1252,22 @@ final class GuardarMetalThursdayRequest extends FormRequest
                     $prefixo.'.musica_id',
                     'O tipo selecionado não permite associar uma música.',
                 );
+            }
+
+            if (($seccao['criar_musica_nova'] ?? false) === true) {
+                if (! $tipo->exige_detalhes || $tipo->identificador !== 'musica') {
+                    $validador->errors()->add(
+                        $prefixo.'.criar_musica_nova',
+                        'O tipo selecionado não permite criar uma música.',
+                    );
+                }
+
+                if (! $this->valorEstaVazio($seccao['musica_id'] ?? null)) {
+                    $validador->errors()->add(
+                        $prefixo.'.criar_musica_nova',
+                        'Seleciona uma música existente ou cria uma nova, mas não ambas.',
+                    );
+                }
             }
 
             if ($tipo->exige_detalhes) {

@@ -37,6 +37,7 @@ final class ServicoPersistenciaMusicaSecao
         int $identificadorArtista,
         string $titulo,
         ?int $identificadorMusica = null,
+        bool $criarMusicaNova = false,
     ): Musica {
         if (DB::transactionLevel() < 1) {
             throw new LogicException(
@@ -57,10 +58,17 @@ final class ServicoPersistenciaMusicaSecao
             );
         }
 
+        if ($criarMusicaNova && $identificadorMusica !== null) {
+            throw new InvalidArgumentException(
+                'Seleciona uma música existente ou cria uma nova, mas não ambas.',
+            );
+        }
+
         // Preserva a identidade histórica quando os dados musicais
         // da própria secção não foram alterados.
         if (
-            $seccao->exists
+            ! $criarMusicaNova
+            && $seccao->exists
             && $seccao->musica_id !== null
             && $seccao->artista_id === $identificadorArtista
             && $seccao->titulo === $titulo

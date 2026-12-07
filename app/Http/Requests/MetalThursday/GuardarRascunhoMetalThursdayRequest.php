@@ -168,7 +168,7 @@ final class GuardarRascunhoMetalThursdayRequest extends FormRequest
 
             'seccoes.*' => [
                 'bail',
-                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,musica_id,lancamento,ligacoes,ano,mencoes',
+                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,musica_id,criar_musica_nova,lancamento,ligacoes,ano,mencoes',
             ],
 
             ...RegrasMencoesSecao::obter(),
@@ -227,6 +227,11 @@ final class GuardarRascunhoMetalThursdayRequest extends FormRequest
                 'nullable',
                 'integer',
                 'min:1',
+            ],
+
+            'seccoes.*.criar_musica_nova' => [
+                'sometimes',
+                'boolean',
             ],
 
             'seccoes.*.lancamento_id' => [
@@ -425,6 +430,8 @@ final class GuardarRascunhoMetalThursdayRequest extends FormRequest
             'seccoes.*.musica_id.integer' => 'A música selecionada não é válida.',
 
             'seccoes.*.musica_id.min' => 'A música selecionada não é válida.',
+
+            'seccoes.*.criar_musica_nova.boolean' => 'A opção de criar uma nova música não é válida.',
 
             'seccoes.*.lancamento_id.integer' => 'O lançamento selecionado não é válido.',
 

@@ -52,6 +52,7 @@ use Throwable;
  *     artista_id: int|null,
  *     lancamento_id: int|null,
  *     musica_id: int|null,
+ *     criar_musica_nova: bool,
  *     lancamento: DadosLancamentoNormalizados|null,
  *     titulo: string|null,
  *     ligacoes: list<array{
@@ -572,6 +573,17 @@ final class ServicoPersistenciaMetalThursday
                     $dadosSeccao['musica_id'] ?? null,
                     $prefixoCampo.'.musica_id',
                 ),
+                'criar_musica_nova' => match (
+                    array_key_exists('criar_musica_nova', $dadosSeccao)
+                        ? $dadosSeccao['criar_musica_nova']
+                        : false
+                ) {
+                    true, 1, '1' => true,
+                    false, 0, '0' => false,
+                    default => throw ValidationException::withMessages([
+                        $prefixoCampo.'.criar_musica_nova' => 'A opção de criar uma nova música não é válida.',
+                    ]),
+                },
                 'lancamento' => $this->servicoLancamentos->normalizarDados(
                     $dadosSeccao['lancamento']
                         ?? null,
@@ -811,6 +823,12 @@ final class ServicoPersistenciaMetalThursday
                 );
             }
 
+            if ($dados['criar_musica_nova']) {
+                throw ValidationException::withMessages([
+                    'seccoes.'.($ordem - SeccaoMetalThursday::ORDEM_MINIMA).'.criar_musica_nova' => 'O tipo selecionado não permite criar uma música.',
+                ]);
+            }
+
             $seccao->musica()->dissociate();
         }
 
@@ -848,7 +866,8 @@ final class ServicoPersistenciaMetalThursday
 
             // Uma edição sem alteração da identidade musical não deve
             // regularizar implicitamente uma secção histórica.
-            $preservarHistorico = $seccao->exists
+            $preservarHistorico = ! $dados['criar_musica_nova']
+                && $seccao->exists
                 && ! $seccao->isDirty('tipo_seccao_id')
                 && $seccao->musica_id === null
                 && $dados['musica_id'] === null
@@ -862,6 +881,7 @@ final class ServicoPersistenciaMetalThursday
                         $dados['artista_id'],
                         $dados['titulo'],
                         $dados['musica_id'],
+                        $dados['criar_musica_nova'],
                     );
                 } catch (InvalidArgumentException $erro) {
                     throw ValidationException::withMessages([

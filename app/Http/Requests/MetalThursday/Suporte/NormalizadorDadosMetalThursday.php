@@ -86,6 +86,12 @@ final class NormalizadorDadosMetalThursday
                 );
             }
 
+            if (array_key_exists('criar_musica_nova', $seccao)) {
+                $seccao['criar_musica_nova'] = self::normalizarBooleano(
+                    $seccao['criar_musica_nova'],
+                );
+            }
+
             if (array_key_exists('ligacoes', $seccao)) {
                 $seccao['ligacoes'] = self::normalizarLigacoes(
                     $seccao['ligacoes'],

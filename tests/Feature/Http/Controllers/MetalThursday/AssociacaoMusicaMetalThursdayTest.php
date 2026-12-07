@@ -30,6 +30,163 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     }
 
     #[Test]
+    public function permite_criar_musica_nova_sem_alterar_titulo_ou_artista(): void
+    {
+        [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+
+        $url = route('metal-thursday.atualizar', $metalThursday);
+
+        $dados['seccoes'][0]['musica_id'] = $musica->id;
+
+        $this->patchJson($url, $dados)->assertOk();
+
+        $seccao = $metalThursday->seccoes()->firstOrFail();
+
+        $dados['seccoes'][0]['id'] = $seccao->id;
+        $dados['seccoes'][0]['musica_id'] = null;
+        $dados['seccoes'][0]['criar_musica_nova'] = '0';
+
+        $this->patchJson($url, $dados)->assertOk();
+
+        self::assertSame($musica->id, $seccao->refresh()->musica_id);
+        $this->assertDatabaseCount('musicas', 1);
+
+        $dados['seccoes'][0]['criar_musica_nova'] = '1';
+
+        $this->patchJson($url, $dados)->assertOk();
+
+        $seccao->refresh();
+
+        self::assertNotNull($seccao->musica_id);
+        self::assertNotSame($musica->id, $seccao->musica_id);
+        self::assertSame('Orion', $seccao->musica?->titulo);
+        self::assertSame('Orion', $musica->refresh()->titulo);
+
+        $this->assertDatabaseCount('musicas', 2);
+    }
+
+    #[Test]
+    public function permite_regularizacao_explicita_de_seccao_historica(): void
+    {
+        [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+
+        $url = route('metal-thursday.atualizar', $metalThursday);
+
+        $dados['seccoes'][0]['musica_id'] = $musica->id;
+
+        $this->patchJson($url, $dados)->assertOk();
+
+        $seccao = $metalThursday->seccoes()->firstOrFail();
+        $seccao->musica()->dissociate();
+        $seccao->saveOrFail();
+
+        $dados['seccoes'][0]['id'] = $seccao->id;
+        $dados['seccoes'][0]['musica_id'] = null;
+        $dados['seccoes'][0]['criar_musica_nova'] = true;
+
+        $this->patchJson($url, $dados)->assertOk();
+
+        self::assertNotNull($seccao->refresh()->musica_id);
+        self::assertNotSame($musica->id, $seccao->musica_id);
+
+        $this->assertDatabaseCount('musicas', 2);
+    }
+
+    #[Test]
+    public function rejeita_selecao_e_criacao_simultaneas(): void
+    {
+        [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+
+        $dados['seccoes'][0]['musica_id'] = $musica->id;
+        $dados['seccoes'][0]['criar_musica_nova'] = true;
+
+        $this->patchJson(
+            route('metal-thursday.atualizar', $metalThursday),
+            $dados,
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors('seccoes.0.criar_musica_nova');
+
+        $this->assertDatabaseCount('musicas', 1);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+    }
+
+    #[Test]
+    public function rejeita_criacao_explicita_em_tipo_incompativel(): void
+    {
+        [$metalThursday, $dados] = $this->contextoEdicao();
+
+        $tipo = TipoSeccao::factory()->semDetalhes()->create();
+
+        $dados['seccoes'][0] = [
+            'tipo_seccao_id' => $tipo->id,
+            'descricao' => 'Secção sem detalhes.',
+            'criar_musica_nova' => true,
+        ];
+
+        $this->patchJson(
+            route('metal-thursday.atualizar', $metalThursday),
+            $dados,
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors('seccoes.0.criar_musica_nova');
+
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+    }
+
+    #[Test]
+    public function rejeita_intencao_de_criacao_malformada(): void
+    {
+        [$metalThursday, $dados] = $this->contextoEdicao();
+
+        $url = route('metal-thursday.atualizar', $metalThursday);
+
+        foreach ([2, 'invalido', [], null] as $valor) {
+            $dados['seccoes'][0]['criar_musica_nova'] = $valor;
+
+            $this->patchJson($url, $dados)
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('seccoes.0.criar_musica_nova');
+        }
+
+        $this->assertDatabaseCount('musicas', 1);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+    }
+
+    #[Test]
+    public function preserva_intencao_de_criacao_no_rascunho(): void
+    {
+        $responsavel = Utilizador::factory()->create();
+
+        $reserva = ReservaMetalThursday::factory()
+            ->comResponsavel($responsavel)
+            ->create();
+
+        $url = route('metal-thursday.reservas.rascunho.guardar', $reserva);
+
+        $this->actingAs($responsavel, 'sessao')->post($url, [
+            'seccoes' => [[
+                'titulo' => 'Orion',
+                'criar_musica_nova' => '1',
+            ]],
+        ])->assertSessionHas('sucesso');
+
+        $rascunho = RascunhoMetalThursday::query()->firstOrFail();
+
+        self::assertTrue(
+            $rascunho->dados['seccoes'][0]['criar_musica_nova'],
+        );
+
+        $this->get(route('metal-thursday.reservas.preparar', $reserva))
+            ->assertOk()
+            ->assertViewHas(
+                'seccoesFormulario',
+                static fn (array $seccoes): bool => $seccoes[0]['criar_musica_nova'] === true,
+            );
+
+        $this->assertDatabaseCount('musicas', 0);
+        $this->assertDatabaseCount('metal_thursdays', 0);
+    }
+
+    #[Test]
     public function aceita_identificador_musical_enviado_pelo_formulario(): void
     {
         [$metalThursday, $dados, $musica] = $this->contextoEdicao();
