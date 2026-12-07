@@ -15,6 +15,7 @@ use App\Http\Controllers\Musica\ControladorArtista;
 use App\Http\Controllers\Musica\ControladorGenero;
 use App\Http\Controllers\Musica\ControladorImportacaoArtista;
 use App\Http\Controllers\Musica\ControladorImportacaoLancamento;
+use App\Http\Controllers\Musica\ControladorPesquisaMusica;
 use App\Http\Controllers\Utilizadores\ControladorNotificacao;
 use Illuminate\Support\Facades\Route;
 
@@ -140,6 +141,13 @@ Route::middleware([
         | Lançamentos
         |--------------------------------------------------------------------------
         */
+
+        Route::get(
+            'musicas/pesquisar',
+            [ControladorPesquisaMusica::class, 'pesquisar'],
+        )
+            ->middleware('throttle:60,1')
+            ->name('musicas.pesquisar');
 
         Route::controller(
             ControladorImportacaoLancamento::class,
