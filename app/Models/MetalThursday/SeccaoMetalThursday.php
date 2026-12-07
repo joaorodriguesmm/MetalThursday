@@ -10,6 +10,7 @@ use App\Models\Interacoes\Comentario;
 use App\Models\Interacoes\MencaoSeccao;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Lancamento;
+use App\Models\Musica\Musica;
 use App\Traits\Auditoria\RegistaAutoria;
 use App\Traits\Interacoes\TemAudicoes;
 use App\Traits\Interacoes\TemAvaliacoes;
@@ -48,6 +49,7 @@ use InvalidArgumentException;
  * @property string $descricao
  * @property int|null $artista_id
  * @property int|null $lancamento_id
+ * @property int|null $musica_id
  * @property int|null $ano
  * @property int|null $criado_por_id
  * @property int|null $atualizado_por_id
@@ -58,6 +60,7 @@ use InvalidArgumentException;
  * @property-read TipoSeccao $tipoSeccao
  * @property-read Artista|null $artista
  * @property-read Lancamento|null $lancamento
+ * @property-read Musica|null $musica
  * @property-read Collection<int, LigacaoSeccaoMetalThursday> $ligacoes
  * @property-read Collection<int, Comentario> $comentarios
  * @property-read Collection<int, MencaoSeccao> $mencoesAtivas
@@ -186,6 +189,8 @@ class SeccaoMetalThursday extends Model
             'artista_id' => 'integer',
 
             'lancamento_id' => 'integer',
+
+            'musica_id' => 'integer',
 
             'criado_por_id' => 'integer',
 
@@ -588,6 +593,19 @@ class SeccaoMetalThursday extends Model
                 'lancamento_id',
             )
             ->withTrashed();
+    }
+
+    /**
+     * Obtém a música associada, incluindo o registo histórico.
+     *
+     * @return BelongsTo<Musica, $this>
+     */
+    public function musica(): BelongsTo
+    {
+        return $this->belongsTo(
+            Musica::class,
+            'musica_id',
+        )->withTrashed();
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Musica;
 
+use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Traits\Auditoria\RegistaAutoria;
 use Carbon\CarbonInterface;
 use Database\Factories\Musica\MusicaFactory;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonInterface|null $deleted_at
  * @property-read Collection<int, Artista> $artistas
  * @property-read Collection<int, FaixaLancamento> $faixas
+ * @property-read Collection<int, SeccaoMetalThursday> $seccoes
  *
  * @since 2.0.0
  */
@@ -116,6 +118,19 @@ class Musica extends Model
             self::TABELA_ARTISTA_MUSICA,
             'musica_id',
             'artista_id',
+        );
+    }
+
+    /**
+     * Obtém as secções ativas associadas à música.
+     *
+     * @return HasMany<SeccaoMetalThursday, $this>
+     */
+    public function seccoes(): HasMany
+    {
+        return $this->hasMany(
+            SeccaoMetalThursday::class,
+            'musica_id',
         );
     }
 
