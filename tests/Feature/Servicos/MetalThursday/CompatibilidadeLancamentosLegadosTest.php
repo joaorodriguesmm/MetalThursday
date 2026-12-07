@@ -129,7 +129,7 @@ final class CompatibilidadeLancamentosLegadosTest extends TestCase
         $quantidadeInicial = Lancamento::query()->count();
         $servico = app(ServicoPersistenciaMetalThursday::class);
 
-        $servico->atualizar($metalThursday, $dados);
+        $metalThursday = $servico->atualizar($metalThursday, $dados);
 
         $seccao->refresh();
         self::assertNull($seccao->lancamento_id);

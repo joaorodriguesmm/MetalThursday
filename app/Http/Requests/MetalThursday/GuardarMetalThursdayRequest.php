@@ -256,6 +256,10 @@ final class GuardarMetalThursdayRequest extends FormRequest
             ];
 
         return [
+            'versao_edicao' => $metalThursday instanceof MetalThursday
+                ? ['bail', 'required', 'integer', 'min:0', 'max:4294967294']
+                : ['prohibited'],
+
             'edicao_id' => [
                 'bail',
                 'nullable',

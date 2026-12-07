@@ -137,6 +137,7 @@ final class NomeacaoEdicaoMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'data' => '2026-01-08',
 
                 'nome' => 'Nome atualizado',
@@ -199,6 +200,7 @@ final class NomeacaoEdicaoMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'data' => '2026-01-08',
 
                 'nome' => null,

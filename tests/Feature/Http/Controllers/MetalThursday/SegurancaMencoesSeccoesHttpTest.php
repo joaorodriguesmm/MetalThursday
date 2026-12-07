@@ -78,7 +78,10 @@ final class SegurancaMencoesSeccoesHttpTest extends TestCase
         Notification::fake();
 
         $this->actingAs(Utilizador::factory()->create(), 'sessao')
-            ->patchJson(route('metal-thursday.atualizar', $publicacao), $dados)->assertForbidden();
+            ->patchJson(route('metal-thursday.atualizar', $publicacao), [
+                ...$dados,
+                'versao_edicao' => $publicacao->versao_edicao,
+            ])->assertForbidden();
 
         self::assertSame($autor->id, $publicacao->refresh()->autor_id);
         self::assertSame('@Álvaro', $seccao->refresh()->descricao);
@@ -113,7 +116,10 @@ final class SegurancaMencoesSeccoesHttpTest extends TestCase
         ];
         Notification::fake();
 
-        $this->patchJson(route('metal-thursday.atualizar', $publicacao), $dados)
+        $this->patchJson(route('metal-thursday.atualizar', $publicacao), [
+            ...$dados,
+            'versao_edicao' => $publicacao->versao_edicao,
+        ])
             ->assertUnprocessable()->assertJsonValidationErrors('seccoes.1.mencoes');
 
         self::assertSame('@Álvaro', $primeira->refresh()->descricao);

@@ -894,6 +894,7 @@ final class ControladorMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'data' => '2026-01-19',
 
                 'nome' => null,
@@ -1015,6 +1016,7 @@ final class ControladorMetalThursdayTest extends TestCase
         $this->patchJson(
             route('metal-thursday.atualizar', $metalThursday),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'edicao_id' => $edicao->getKey(),
                 'data' => '2026-01-18',
                 'nome' => 'Alteração indevida',
@@ -1113,6 +1115,7 @@ final class ControladorMetalThursdayTest extends TestCase
         $resposta = $this->patchJson(
             route('metal-thursday.atualizar', $metalThursday),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'data' => '2026-01-19',
                 'nome' => null,
                 'autor_id' => $administrador->getKey(),
@@ -1229,6 +1232,7 @@ final class ControladorMetalThursdayTest extends TestCase
         $this->patchJson(
             route('metal-thursday.atualizar', $metalThursday),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'edicao_id' => $edicao->getKey(),
                 'data' => '2026-01-18',
                 'nome' => 'Autoria antiga',
@@ -1327,6 +1331,7 @@ final class ControladorMetalThursdayTest extends TestCase
         $this->patchJson(
             route('metal-thursday.atualizar', $metalThursday),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'edicao_id' => $edicao->getKey(),
                 'data' => '2026-01-18',
                 'nome' => 'Data antiga',
@@ -1403,6 +1408,7 @@ final class ControladorMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'edicao_id' => $edicao->getKey(),
 
                 'data' => '2026-01-18',
@@ -1792,6 +1798,7 @@ final class ControladorMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'edicao_id' => $edicaoJaneiro->getKey(),
 
                 'data' => '2026-02-12',
@@ -3080,6 +3087,7 @@ final class ControladorMetalThursdayTest extends TestCase
                     $metalThursday,
                 ),
                 [
+                    'versao_edicao' => $metalThursday->versao_edicao,
                     'data' => '2026-01-15',
 
                     'nome' => null,
@@ -3265,6 +3273,7 @@ final class ControladorMetalThursdayTest extends TestCase
                     $metalThursday,
                 ),
                 [
+                    'versao_edicao' => $metalThursday->versao_edicao,
                     'data' => '2026-01-15',
 
                     'nome' => null,

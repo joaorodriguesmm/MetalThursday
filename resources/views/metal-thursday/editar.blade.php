@@ -56,6 +56,33 @@
                 @csrf
                 @method('PATCH')
 
+                @php
+                    $versaoEdicaoFormulario = session()->hasOldInput()
+                        ? old('versao_edicao')
+                        : $metalThursday->versao_edicao;
+                @endphp
+
+                <input
+                    type="hidden"
+                    id="versao-edicao-metal-thursday"
+                    name="versao_edicao"
+                    value="{{ is_int($versaoEdicaoFormulario) || is_string($versaoEdicaoFormulario) ? $versaoEdicaoFormulario : '' }}"
+                    aria-describedby="erro-versao-edicao-metal-thursday"
+                >
+
+                <div
+                    id="erro-versao-edicao-metal-thursday"
+                    class="invalid-feedback @error('versao_edicao') d-block @enderror"
+                    role="alert"
+                    @unless ($errors->has('versao_edicao'))
+                        hidden
+                    @endunless
+                >
+                    @error('versao_edicao')
+                        {{ $message }}
+                    @enderror
+                </div>
+
                 @include(
                     'metal-thursday.parciais._campos-principais-formulario'
                 )

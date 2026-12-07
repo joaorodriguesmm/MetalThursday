@@ -281,6 +281,25 @@ final class ServicoPersistenciaMetalThursday
                 $metalThursday,
             );
 
+        $valorVersao = array_key_exists('versao_edicao', $dados)
+            ? $dados['versao_edicao']
+            : $metalThursday->versao_edicao;
+
+        $versaoEsperada = is_int($valorVersao) || is_string($valorVersao)
+            ? filter_var($valorVersao, FILTER_VALIDATE_INT, [
+                'options' => [
+                    'min_range' => 0,
+                    'max_range' => 4294967294,
+                ],
+            ])
+            : false;
+
+        if ($versaoEsperada === false) {
+            throw ValidationException::withMessages([
+                'versao_edicao' => 'A versão da edição não é válida. Recarrega a página antes de continuar.',
+            ]);
+        }
+
         $dadosNormalizados = $this->normalizarDados(
             $dados,
         );
@@ -290,6 +309,7 @@ final class ServicoPersistenciaMetalThursday
                 $identificadorMetalThursday,
                 $dadosNormalizados,
                 $causador,
+                $versaoEsperada,
             ): MetalThursday {
                 $metalThursdayBloqueada = MetalThursday::query()
                     ->whereKey(
@@ -297,6 +317,12 @@ final class ServicoPersistenciaMetalThursday
                     )
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                if ($metalThursdayBloqueada->versao_edicao !== $versaoEsperada) {
+                    throw ValidationException::withMessages([
+                        'versao_edicao' => 'Esta MetalThursday já foi alterada. Recarrega a página antes de voltares a guardar.',
+                    ]);
+                }
 
                 // As menções que já aguardavam o aviso inicial não devem ser
                 // antecipadas por uma edição posterior à data de publicação.
@@ -378,6 +404,8 @@ final class ServicoPersistenciaMetalThursday
                     $metalThursdayBloqueada,
                     $dadosPersistencia,
                 );
+
+                $metalThursdayBloqueada->versao_edicao++;
 
                 $metalThursdayBloqueada->saveOrFail();
 

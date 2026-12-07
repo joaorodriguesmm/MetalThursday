@@ -34,6 +34,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function permite_criar_musica_nova_sem_alterar_titulo_ou_artista(): void
     {
         [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $url = route('metal-thursday.atualizar', $metalThursday);
 
@@ -43,6 +44,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
 
         $seccao = $metalThursday->seccoes()->firstOrFail();
 
+        $dados['versao_edicao'] = 1;
         $dados['seccoes'][0]['id'] = $seccao->id;
         $dados['seccoes'][0]['musica_id'] = null;
         $dados['seccoes'][0]['criar_musica_nova'] = '0';
@@ -52,6 +54,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
         self::assertSame($musica->id, $seccao->refresh()->musica_id);
         $this->assertDatabaseCount('musicas', 1);
 
+        $dados['versao_edicao'] = 2;
         $dados['seccoes'][0]['criar_musica_nova'] = '1';
 
         $this->patchJson($url, $dados)->assertOk();
@@ -70,6 +73,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function permite_regularizacao_explicita_de_seccao_historica(): void
     {
         [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $url = route('metal-thursday.atualizar', $metalThursday);
 
@@ -81,6 +85,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
         $seccao->musica()->dissociate();
         $seccao->saveOrFail();
 
+        $dados['versao_edicao'] = 1;
         $dados['seccoes'][0]['id'] = $seccao->id;
         $dados['seccoes'][0]['musica_id'] = null;
         $dados['seccoes'][0]['criar_musica_nova'] = true;
@@ -97,6 +102,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function rejeita_selecao_e_criacao_simultaneas(): void
     {
         [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $dados['seccoes'][0]['musica_id'] = $musica->id;
         $dados['seccoes'][0]['criar_musica_nova'] = true;
@@ -115,6 +121,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function rejeita_criacao_explicita_em_tipo_incompativel(): void
     {
         [$metalThursday, $dados] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $tipo = TipoSeccao::factory()->semDetalhes()->create();
 
@@ -137,6 +144,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function rejeita_intencao_de_criacao_malformada(): void
     {
         [$metalThursday, $dados] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $url = route('metal-thursday.atualizar', $metalThursday);
 
@@ -304,9 +312,213 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     }
 
     #[Test]
+    public function versionamento_preserva_versao_submetida_apos_conflito(): void
+    {
+        [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+
+        $urlEdicao = route('metal-thursday.editar', $metalThursday);
+        $urlAtualizacao = route('metal-thursday.atualizar', $metalThursday);
+
+        $dados['versao_edicao'] = '0';
+        $dados['seccoes'][0]['musica_id'] = $musica->id;
+
+        $resposta = $this->get($urlEdicao)->assertOk();
+
+        self::assertMatchesRegularExpression(
+            '/name="versao_edicao"\s+value="0"/',
+            (string) $resposta->getContent(),
+        );
+
+        $dados['nome'] = 'Primeira edição válida';
+
+        $this->patchJson($urlAtualizacao, $dados)->assertOk();
+
+        self::assertSame(
+            1,
+            $metalThursday->refresh()->versao_edicao,
+        );
+
+        $seccao = $metalThursday->seccoes()->sole();
+
+        $dados['seccoes'][0]['id'] = $seccao->id;
+        $dados['nome'] = 'Edição desatualizada';
+
+        $respostaConflito = $this->from($urlEdicao)
+            ->patch($urlAtualizacao, $dados)
+            ->assertRedirect($urlEdicao)
+            ->assertSessionHasErrors('versao_edicao')
+            ->assertSessionHas('_old_input.versao_edicao', '0');
+
+        // Reproduz a continuidade da sessão de um navegador real.
+        $cookieSessao = $respostaConflito->getCookie(
+            (string) config('session.cookie'),
+        );
+
+        self::assertNotNull($cookieSessao);
+
+        $this->withCookie(
+            $cookieSessao->getName(),
+            (string) $cookieSessao->getValue(),
+        );
+
+        $resposta = $this->get($urlEdicao)->assertOk();
+
+        self::assertTrue(
+            str_contains(
+                (string) $resposta->getContent(),
+                'Esta MetalThursday já foi alterada.',
+            ),
+            'A mensagem de conflito deve ser apresentada no formulário.',
+        );
+
+        self::assertMatchesRegularExpression(
+            '/name="versao_edicao"\s+value="0"/',
+            (string) $resposta->getContent(),
+        );
+
+        self::assertSame(
+            'Primeira edição válida',
+            $metalThursday->refresh()->nome,
+        );
+
+        self::assertSame(1, $metalThursday->versao_edicao);
+
+        // Uma abertura posterior, sem dados antigos, recebe a versão atual.
+        $resposta = $this->get($urlEdicao)->assertOk();
+
+        self::assertMatchesRegularExpression(
+            '/name="versao_edicao"\s+value="1"/',
+            (string) $resposta->getContent(),
+        );
+
+        $this->assertDatabaseCount('musicas', 1);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 1);
+    }
+
+    #[Test]
+    public function versionamento_rejeita_edicao_sem_versao(): void
+    {
+        [$metalThursday, $dados] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
+
+        unset($dados['versao_edicao']);
+
+        $this->patchJson(
+            route('metal-thursday.atualizar', $metalThursday),
+            $dados,
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors('versao_edicao');
+
+        self::assertSame(
+            0,
+            $metalThursday->refresh()->versao_edicao,
+        );
+
+        $this->assertDatabaseCount('musicas', 1);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+    }
+
+    #[Test]
+    public function versionamento_impede_repeticao_de_criacao_explicita(): void
+    {
+        [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
+
+        $url = route('metal-thursday.atualizar', $metalThursday);
+
+        $dados['versao_edicao'] = '0';
+        $dados['seccoes'][0]['musica_id'] = null;
+        $dados['seccoes'][0]['criar_musica_nova'] = true;
+
+        $this->patchJson($url, $dados)->assertOk();
+
+        self::assertSame(
+            1,
+            $metalThursday->refresh()->versao_edicao,
+        );
+
+        $seccao = $metalThursday->seccoes()->firstOrFail();
+        $identificadorCriado = $seccao->musica_id;
+
+        self::assertNotNull($identificadorCriado);
+        self::assertNotSame($musica->id, $identificadorCriado);
+
+        $this->assertDatabaseCount('musicas', 2);
+
+        // Repete exatamente o pedido original.
+        $this->patchJson($url, $dados)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('versao_edicao');
+
+        self::assertSame(
+            1,
+            $metalThursday->refresh()->versao_edicao,
+        );
+
+        self::assertSame(
+            $identificadorCriado,
+            $seccao->refresh()->musica_id,
+        );
+
+        $this->assertDatabaseCount('musicas', 2);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 1);
+
+        // Uma nova edição, com a versão atual, pode criar outra homónima.
+        $dados['versao_edicao'] = 1;
+        $dados['seccoes'][0]['id'] = $seccao->id;
+
+        $this->patchJson($url, $dados)->assertOk();
+
+        self::assertSame(
+            2,
+            $metalThursday->refresh()->versao_edicao,
+        );
+
+        self::assertNotSame(
+            $identificadorCriado,
+            $seccao->refresh()->musica_id,
+        );
+
+        $this->assertDatabaseCount('musicas', 3);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 1);
+    }
+
+    #[Test]
+    public function versionamento_reverte_incremento_quando_persistencia_falha(): void
+    {
+        [$metalThursday, $dados] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
+
+        $dados['versao_edicao'] = 0;
+        $dados['seccoes'][0]['musica_id'] = null;
+        $dados['seccoes'][0]['criar_musica_nova'] = true;
+
+        $dados['seccoes'][] = [
+            ...$dados['seccoes'][0],
+            'musica_id' => PHP_INT_MAX,
+            'criar_musica_nova' => false,
+        ];
+
+        $this->patchJson(
+            route('metal-thursday.atualizar', $metalThursday),
+            $dados,
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors('seccoes.1.musica_id');
+
+        self::assertSame(
+            0,
+            $metalThursday->refresh()->versao_edicao,
+        );
+
+        $this->assertDatabaseCount('musicas', 1);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+    }
+
+    #[Test]
     public function aceita_identificador_musical_enviado_pelo_formulario(): void
     {
         [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $dados['seccoes'][0]['musica_id'] = (string) $musica->id;
 
@@ -327,6 +539,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function rejeita_musica_incompativel_com_erro_de_validacao(): void
     {
         [$metalThursday, $dados] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $outroArtista = Artista::factory()->create();
         $outraMusica = Musica::factory()->create(['titulo' => 'Orion']);
@@ -348,6 +561,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function rejeita_identificadores_invalidos_e_inexistentes(): void
     {
         [$metalThursday, $dados] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         foreach ([-1, 0, 'invalido', PHP_INT_MAX] as $identificador) {
             $dados['seccoes'][0]['musica_id'] = $identificador;
@@ -367,6 +581,7 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
     public function rejeita_musica_num_tipo_sem_detalhes(): void
     {
         [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+        $dados['versao_edicao'] = $metalThursday->versao_edicao;
 
         $tipo = TipoSeccao::factory()->semDetalhes()->create();
 

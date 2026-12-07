@@ -315,6 +315,7 @@ final class PerfilArtistaMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'data' => '2026-01-15',
 
                 'nome' => $metalThursday->nome,
@@ -456,6 +457,7 @@ final class PerfilArtistaMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'data' => '2026-01-15',
 
                 'nome' => $metalThursday->nome,
@@ -623,6 +625,7 @@ final class PerfilArtistaMetalThursdayTest extends TestCase
                 $metalThursday,
             ),
             [
+                'versao_edicao' => $metalThursday->versao_edicao,
                 'data' => '2026-01-15',
 
                 'nome' => $metalThursday->nome,

@@ -63,7 +63,7 @@ final class ServicoPersistenciaMencoesMetalThursdayTest extends TestCase
         $publicacao = $this->servico()->criar($dados, $autor);
         $dados['seccoes'][0]['id'] = $publicacao->seccoes->sole()->id;
         unset($dados['seccoes'][0]['mencoes']);
-        $this->servico()->atualizar($publicacao, $dados, $autor);
+        $publicacao = $this->servico()->atualizar($publicacao, $dados, $autor);
         self::assertNull(MencaoSeccao::query()->sole()->removida_em);
 
         $dados['seccoes'][0]['descricao'] = 'Outro texto.';
@@ -80,7 +80,7 @@ final class ServicoPersistenciaMencoesMetalThursdayTest extends TestCase
         $dados['seccoes'][0]['id'] = $publicacao->seccoes->sole()->id;
         $dados['seccoes'][0]['descricao'] = 'Olá @Álvaro';
         $dados['seccoes'][0]['mencoes'][0]['inicio'] = 4;
-        $this->servico()->atualizar($publicacao, $dados, $autor);
+        $publicacao = $this->servico()->atualizar($publicacao, $dados, $autor);
         $mencao = MencaoSeccao::query()->sole();
         self::assertSame(4, $mencao->ocorrencias[0]['inicio']);
         $dados['seccoes'][0]['mencoes'] = [];
@@ -88,6 +88,60 @@ final class ServicoPersistenciaMencoesMetalThursdayTest extends TestCase
         $this->servico()->atualizar($publicacao, $dados, $autor);
         self::assertNotNull($mencao->refresh()->removida_em);
         self::assertSame([], $mencao->ocorrencias);
+        $this->assertDatabaseCount('mencoes_seccoes', 1);
+    }
+
+    #[Test]
+    public function rejeita_instancia_desatualizada_em_edicao_interna(): void
+    {
+        [$autor, $dados] = $this->contexto();
+
+        $publicacao = $this->servico()->criar($dados, $autor);
+
+        $dados['seccoes'][0]['id'] = $publicacao->seccoes->sole()->id;
+        $dados['nome'] = 'Primeira edição';
+
+        $atualizada = $this->servico()->atualizar(
+            $publicacao,
+            $dados,
+            $autor,
+        );
+
+        self::assertSame(0, $publicacao->versao_edicao);
+        self::assertSame(1, $atualizada->versao_edicao);
+
+        $dados['nome'] = 'Alteração desatualizada';
+
+        try {
+            $this->servico()->atualizar(
+                $publicacao,
+                $dados,
+                $autor,
+            );
+
+            self::fail('A edição desatualizada devia ter sido rejeitada.');
+        } catch (ValidationException $excecao) {
+            self::assertArrayHasKey(
+                'versao_edicao',
+                $excecao->errors(),
+            );
+        }
+
+        $atualizada->refresh();
+
+        self::assertSame('Primeira edição', $atualizada->nome);
+        self::assertSame(1, $atualizada->versao_edicao);
+
+        $dados['nome'] = 'Segunda edição legítima';
+
+        $atualizada = $this->servico()->atualizar(
+            $atualizada,
+            $dados,
+            $autor,
+        );
+
+        self::assertSame('Segunda edição legítima', $atualizada->nome);
+        self::assertSame(2, $atualizada->versao_edicao);
         $this->assertDatabaseCount('mencoes_seccoes', 1);
     }
 
@@ -121,7 +175,7 @@ final class ServicoPersistenciaMencoesMetalThursdayTest extends TestCase
         self::assertTrue(app(ServicoNotificacaoPublicacaoMetalThursday::class)->processar($publicacao));
         $dados['seccoes'][0]['id'] = $publicacao->seccoes->sole()->id;
 
-        $this->servico()->atualizar($publicacao, $dados, $autor);
+        $publicacao = $this->servico()->atualizar($publicacao, $dados, $autor);
         Notification::assertSentToTimes($destinatario, NotificacaoMencaoUtilizador::class, 1);
         $mencao = MencaoSeccao::query()->sole();
         self::assertNotNull($mencao->notificada_em);
@@ -143,7 +197,7 @@ final class ServicoPersistenciaMencoesMetalThursdayTest extends TestCase
             $iniciais['seccoes'][0]['mencoes'] = [];
             $publicacao = $this->servico()->criar($iniciais, $autor);
             $dados['seccoes'][0]['id'] = $publicacao->seccoes->sole()->id;
-            $this->servico()->atualizar($publicacao, $dados, $autor);
+            $publicacao = $this->servico()->atualizar($publicacao, $dados, $autor);
             self::assertNull(MencaoSeccao::query()->sole()->notificada_em);
             Notification::assertNothingSent();
 

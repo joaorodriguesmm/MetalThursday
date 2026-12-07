@@ -61,7 +61,10 @@ final class GuardarMetalThursdayRequestTest extends TestCase
                     'metal-thursday.atualizar',
                     $metalThursday,
                 ),
-                $this->dadosInvalidos(),
+                [
+                    ...$this->dadosInvalidos(),
+                    'versao_edicao' => $metalThursday->versao_edicao,
+                ],
             );
 
         $resposta->assertForbidden();
@@ -110,7 +113,10 @@ final class GuardarMetalThursdayRequestTest extends TestCase
                 'metal-thursday.atualizar',
                 $metalThursday,
             ),
-            $this->dadosInvalidos(),
+            [
+                ...$this->dadosInvalidos(),
+                'versao_edicao' => $metalThursday->versao_edicao,
+            ],
         );
 
         $resposta

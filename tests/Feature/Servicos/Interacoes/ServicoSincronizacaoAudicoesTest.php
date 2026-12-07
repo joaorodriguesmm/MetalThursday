@@ -564,7 +564,7 @@ final class ServicoSincronizacaoAudicoesTest extends TestCase
      */
     private function editarPublicacao(array $seccoes): void
     {
-        app(ServicoPersistenciaMetalThursday::class)->atualizar(
+        $this->publicacao = app(ServicoPersistenciaMetalThursday::class)->atualizar(
             $this->publicacao,
             [
                 'edicao_id' => $this->publicacao->edicao_id,

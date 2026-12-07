@@ -415,6 +415,7 @@ final class ElegibilidadeNomeacaoMetalThursdayTest extends TestCase
                     $metalThursday,
                 ),
                 [
+                    'versao_edicao' => $metalThursday->versao_edicao,
                     'edicao_id' => $edicao->getKey(),
 
                     'data' => $data->toDateString(),
