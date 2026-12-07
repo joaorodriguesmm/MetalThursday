@@ -71,7 +71,12 @@ final class ControladorPesquisaMusicaTest extends TestCase
         $resposta->assertOk()
             ->assertExactJson([
                 'resultados' => [
-                    ['id' => $musica->id, 'titulo' => 'Orion'],
+                    [
+                        'id' => $musica->id,
+                        'titulo' => 'Orion',
+                        'lancamentos' => [],
+                        'aparicoes' => [],
+                    ],
                 ],
             ]);
 
@@ -250,6 +255,7 @@ final class ControladorPesquisaMusicaTest extends TestCase
                     'metal_thursday_id' => $metalThursday->id,
                     'musica_id' => $musica->id,
                     'titulo' => 'Orion',
+                    'ano' => 1986,
                 ]);
         }
 
@@ -264,6 +270,14 @@ final class ControladorPesquisaMusicaTest extends TestCase
                     [
                         'id' => $musicaPublicada->id,
                         'titulo' => 'Orion',
+                        'lancamentos' => [],
+                        'aparicoes' => [
+                            [
+                                'metal_thursday_id' => $publicada->id,
+                                'data' => '2026-08-20',
+                                'ano' => 1986,
+                            ],
+                        ],
                     ],
                 ],
             ]);

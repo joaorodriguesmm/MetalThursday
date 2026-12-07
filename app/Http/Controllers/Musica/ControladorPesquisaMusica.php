@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Musica;
+use App\Servicos\Musica\ServicoContextoIdentidadeMusical;
 use App\Servicos\Musica\ServicoIdentidadeMusical;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,7 @@ final class ControladorPesquisaMusica extends Controller
 
     public function __construct(
         private readonly ServicoIdentidadeMusical $identidade,
+        private readonly ServicoContextoIdentidadeMusical $contexto,
     ) {}
 
     public function pesquisar(Request $pedido): JsonResponse
@@ -75,9 +77,10 @@ final class ControladorPesquisaMusica extends Controller
 
         $resultados = $this->identidade
             ->obterCandidatas($artista->id, $dados['titulo'])
-            ->map(static fn (Musica $musica): array => [
+            ->map(fn (Musica $musica): array => [
                 'id' => $musica->id,
                 'titulo' => $musica->titulo,
+                ...$this->contexto->obterContexto($musica, $artista->id),
             ])
             ->values()
             ->all();
