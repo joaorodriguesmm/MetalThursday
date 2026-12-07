@@ -7,6 +7,7 @@ namespace App\Servicos\Musica;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Musica;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -29,6 +30,55 @@ final class ServicoIdentidadeMusical
         int $identificadorArtista,
         string $titulo,
     ): Collection {
+        $consulta = $this->consultarCandidatas($identificadorArtista, $titulo);
+
+        if ($consulta === null) {
+            return new Collection;
+        }
+
+        return $consulta
+            ->orderBy('id')
+            ->limit(self::LIMITE_CANDIDATAS)
+            ->get();
+    }
+
+    /**
+     * Valida uma música específica sem aplicar o limite das sugestões.
+     *
+     * O chamador deve possuir uma transação ativa.
+     */
+    public function obterCandidataParaAssociacao(
+        int $identificadorArtista,
+        string $titulo,
+        int $identificadorMusica,
+    ): ?Musica {
+        if (DB::transactionLevel() < 1) {
+            throw new \LogicException('A associação exige uma transação ativa.');
+        }
+
+        if ($identificadorMusica < 1) {
+            return null;
+        }
+
+        $consulta = $this->consultarCandidatas($identificadorArtista, $titulo);
+
+        if ($consulta === null) {
+            return null;
+        }
+
+        return $consulta
+            ->whereKey($identificadorMusica)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    /**
+     * @return Builder<Musica>|null
+     */
+    private function consultarCandidatas(
+        int $identificadorArtista,
+        string $titulo,
+    ): ?Builder {
         $titulo = trim($titulo);
 
         if (
@@ -37,7 +87,7 @@ final class ServicoIdentidadeMusical
             || mb_strlen($titulo) > Musica::COMPRIMENTO_MAXIMO_TITULO
             || ! Artista::query()->whereKey($identificadorArtista)->exists()
         ) {
-            return new Collection;
+            return null;
         }
 
         $diretas = DB::table('artista_musica')
@@ -86,9 +136,6 @@ final class ServicoIdentidadeMusical
 
         return Musica::query()
             ->where('titulo', $titulo)
-            ->whereIn('id', $identificadores)
-            ->orderBy('id')
-            ->limit(self::LIMITE_CANDIDATAS)
-            ->get();
+            ->whereIn('id', $identificadores);
     }
 }
