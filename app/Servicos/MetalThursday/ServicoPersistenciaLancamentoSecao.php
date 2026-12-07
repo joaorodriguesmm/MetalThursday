@@ -9,6 +9,7 @@ use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\FaixaLancamento;
 use App\Models\Musica\Lancamento;
 use App\Models\Musica\Musica;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -428,10 +429,24 @@ final class ServicoPersistenciaLancamentoSecao
                 }
             }
 
-            $musica->titulo =
-                $dadosFaixa['titulo'];
+            if (
+                $musica->exists
+                && $musica->titulo !== $dadosFaixa['titulo']
+                && (
+                    $musica->trashed()
+                    || $this->musicaTemOutrasReferencias($musica, $faixa)
+                )
+            ) {
+                // A alteração pertence à ocorrência editada,
+                // não às restantes utilizações da música.
+                $musica = new Musica;
+            }
 
-            $musica->saveOrFail();
+            $musica->titulo = $dadosFaixa['titulo'];
+
+            if (! $musica->exists || $musica->isDirty()) {
+                $musica->saveOrFail();
+            }
 
             $faixa
                 ->musica()
@@ -467,6 +482,33 @@ final class ServicoPersistenciaLancamentoSecao
                 )
                 ->delete();
         }
+    }
+
+    /**
+     * Confirma se uma música possui referências independentes da faixa.
+     *
+     * Inclui secções eliminadas logicamente para preservar o histórico.
+     * A música deve estar previamente bloqueada pela transação.
+     */
+    private function musicaTemOutrasReferencias(
+        Musica $musica,
+        FaixaLancamento $faixa,
+    ): bool {
+        return DB::table('seccoes_metal_thursday')
+            ->where('musica_id', $musica->id)
+            ->lockForUpdate()
+            ->first(['id']) !== null
+
+            || DB::table('faixas_lancamento')
+                ->where('musica_id', $musica->id)
+                ->where('id', '<>', $faixa->id)
+                ->lockForUpdate()
+                ->first(['id']) !== null
+
+            || DB::table('artista_musica')
+                ->where('musica_id', $musica->id)
+                ->lockForUpdate()
+                ->first(['artista_id']) !== null;
     }
 
     /** Normaliza um identificador opcional positivo. */
