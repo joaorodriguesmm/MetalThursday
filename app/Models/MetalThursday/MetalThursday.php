@@ -38,6 +38,7 @@ use LogicException;
  * logicamente, conforme garantido pela base de dados.
  *
  * @property int $id
+ * @property int $versao_edicao
  * @property string|null $nome
  * @property CarbonImmutable $data
  * @property CarbonImmutable|null $publicacao_notificada_em
@@ -117,6 +118,11 @@ class MetalThursday extends Model
      */
     protected $table = 'metal_thursdays';
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'versao_edicao' => 0,
+    ];
+
     /**
      * Atributos permitidos em operações de atribuição em massa.
      *
@@ -149,6 +155,8 @@ class MetalThursday extends Model
     {
         return [
             'data' => 'immutable_date',
+
+            'versao_edicao' => 'integer',
 
             self::COLUNA_PUBLICACAO_NOTIFICADA_EM => 'immutable_datetime',
 
