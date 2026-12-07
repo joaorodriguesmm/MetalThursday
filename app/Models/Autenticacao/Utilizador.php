@@ -11,6 +11,7 @@ use App\Models\Comunicacao\PermissaoEmail;
 use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
 use App\Models\Interacoes\Comentario;
+use App\Models\Interacoes\ConteudoOuvirMaisTarde;
 use App\Models\Interacoes\Gosto;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
@@ -87,6 +88,7 @@ use SensitiveParameter;
  * @property-read Collection<int, Comentario> $comentarios
  * @property-read Collection<int, Gosto> $gostos
  * @property-read Collection<int, Audicao> $audicoes
+ * @property-read Collection<int, ConteudoOuvirMaisTarde> $conteudosOuvirMaisTarde
  * @property-read Collection<int, Avaliacao> $avaliacoes
  * @property-read Collection<int, MusicaFavoritaEdicao> $musicasFavoritasEdicao
  * @property-read Collection<int, MusicaFavoritaEdicao> $musicasFavoritasEdicaoRegistadas
@@ -1096,6 +1098,19 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(
             Audicao::class,
+            'utilizador_id',
+        );
+    }
+
+    /**
+     * Obtém os conteúdos guardados na lista pessoal de audição.
+     *
+     * @return HasMany<ConteudoOuvirMaisTarde, $this>
+     */
+    public function conteudosOuvirMaisTarde(): HasMany
+    {
+        return $this->hasMany(
+            ConteudoOuvirMaisTarde::class,
             'utilizador_id',
         );
     }
