@@ -86,6 +86,12 @@ final class ItemSeccaoFormulario extends Component
     /** Dados de menções para edição; null identifica metadados omitidos. */
     public readonly string $mencoesFormularioJson;
 
+    /** Identificador musical recuperado do modelo, rascunho ou submissão anterior. */
+    public readonly string $musicaFormulario;
+
+    /** Intenção explícita de criar uma identidade musical independente. */
+    public readonly bool $criarMusicaNovaFormulario;
+
     /**
      * Valores selecionados para os campos.
      *
@@ -124,6 +130,8 @@ final class ItemSeccaoFormulario extends Component
      * @var array{
      *     tipoSeccao: string,
      *     artista: string,
+     *     musica: string,
+     *     criarMusicaNova: string,
      *     titulo: string,
      *     ano: string,
      *     descricao: string
@@ -291,6 +299,10 @@ final class ItemSeccaoFormulario extends Component
 
             'artista' => "{$this->prefixoCampo}.artista_id",
 
+            'musica' => "{$this->prefixoCampo}.musica_id",
+
+            'criarMusicaNova' => "{$this->prefixoCampo}.criar_musica_nova",
+
             'titulo' => "{$this->prefixoCampo}.titulo",
 
             'ano' => "{$this->prefixoCampo}.ano",
@@ -358,6 +370,24 @@ final class ItemSeccaoFormulario extends Component
                 ),
             ),
         ];
+
+        $this->musicaFormulario = $this->normalizarTexto(
+            $this->obterValorCampo(
+                $pedido,
+                $seccao,
+                'musica_id',
+            ),
+        );
+
+        $this->criarMusicaNovaFormulario =
+            NormalizadorDadosMetalThursday::normalizarBooleano(
+                $this->obterValorCampo(
+                    $pedido,
+                    $seccao,
+                    'criar_musica_nova',
+                    false,
+                ),
+            ) === true;
 
         $mencoes = match (true) {
             $seccao instanceof SeccaoMetalThursday => $seccao->obterMencoesAtivas(),
@@ -784,6 +814,24 @@ final class ItemSeccaoFormulario extends Component
                 $campo,
                 $valorPredefinido,
             );
+
+        // Uma seleção musical explicitamente vazia não deve recuperar
+        // a identidade anteriormente persistida após um erro de validação.
+        if (
+            $pedido->hasSession()
+            && in_array($campo, ['musica_id', 'criar_musica_nova'], true)
+        ) {
+            $dadosAnteriores = $pedido->session()->getOldInput(
+                $this->prefixoCampo,
+            );
+
+            if (
+                is_array($dadosAnteriores)
+                && array_key_exists($campo, $dadosAnteriores)
+            ) {
+                return $dadosAnteriores[$campo];
+            }
+        }
 
         $chaveCampo =
             "{$this->prefixoCampo}.{$campo}";

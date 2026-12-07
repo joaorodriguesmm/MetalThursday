@@ -8,6 +8,7 @@ import GestorEdicaoMetalThursday from './GestorEdicaoMetalThursday';
 import GestorFormulariosModais from './GestorFormulariosModais';
 import GestorImportacaoLancamentoDiscogs
     from './GestorImportacaoLancamentoDiscogs';
+import GestorIdentidadeMusical from './GestorIdentidadeMusical';
 import GestorLigacoesSecao from './GestorLigacoesSecao';
 import GestorResumoValidacaoMetalThursday from './GestorResumoValidacaoMetalThursday';
 import GestorSeccoes from './GestorSeccoes';
@@ -2425,6 +2426,7 @@ function executarInicializacaoFormularioMetalThursday(
         );
 
     const integracaoMencoes = new IntegracaoMencoesSeccoes(formulario);
+    const gestorIdentidadeMusical = new GestorIdentidadeMusical(formulario);
 
     new GestorSeccoes(
         '#contentor-seccoes',
@@ -2439,6 +2441,7 @@ function executarInicializacaoFormularioMetalThursday(
             );
 
             integracaoMencoes.inicializar(novaSeccao);
+            gestorIdentidadeMusical.inicializar(novaSeccao);
 
             atualizarErroSeccoes(
                 elementoErroSeccoes,

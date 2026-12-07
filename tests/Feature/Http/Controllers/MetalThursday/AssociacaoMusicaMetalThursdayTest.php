@@ -15,6 +15,7 @@ use App\Models\Musica\Musica;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -184,6 +185,122 @@ final class AssociacaoMusicaMetalThursdayTest extends TestCase
 
         $this->assertDatabaseCount('musicas', 0);
         $this->assertDatabaseCount('metal_thursdays', 0);
+    }
+
+    #[Test]
+    public function finaliza_rascunho_com_reutilizacao_e_criacao_explicita(): void
+    {
+        $this->travelTo(
+            CarbonImmutable::parse(
+                '2026-08-27 12:00:00',
+                'Europe/Lisbon',
+            ),
+        );
+
+        Notification::fake();
+
+        $responsavel = Utilizador::factory()->create();
+        $proximoNomeado = Utilizador::factory()->create();
+
+        $data = CarbonImmutable::parse('2026-09-10');
+
+        Edicao::factory()->comPeriodo(
+            $data->startOfMonth(),
+            $data->endOfMonth(),
+        )->create();
+
+        $reserva = ReservaMetalThursday::factory()
+            ->comData($data)
+            ->comResponsavel($responsavel)
+            ->create();
+
+        $artista = Artista::factory()->create();
+
+        $tipo = TipoSeccao::factory()->comDetalhes()->create([
+            'identificador' => 'musica',
+        ]);
+
+        $musica = Musica::factory()->create([
+            'titulo' => 'Orion',
+        ]);
+
+        $musica->artistas()->attach($artista->id);
+
+        $seccao = [
+            'tipo_seccao_id' => $tipo->id,
+            'artista_id' => $artista->id,
+            'titulo' => 'Orion',
+            'descricao' => 'Descrição da música.',
+            'ano' => 1986,
+            'ligacoes' => [],
+        ];
+
+        $dados = [
+            'proximo_nomeado_id' => $proximoNomeado->id,
+            'seccoes' => [
+                [
+                    ...$seccao,
+                    'musica_id' => (string) $musica->id,
+                    'criar_musica_nova' => '0',
+                ],
+                [
+                    ...$seccao,
+                    'musica_id' => null,
+                    'criar_musica_nova' => '1',
+                ],
+            ],
+        ];
+
+        $this->actingAs($responsavel, 'sessao')
+            ->post(
+                route('metal-thursday.reservas.rascunho.guardar', $reserva),
+                $dados,
+            )
+            ->assertSessionHas('sucesso');
+
+        $this->assertDatabaseCount('musicas', 1);
+        $this->assertDatabaseCount('metal_thursdays', 0);
+
+        $resposta = $this->get(
+            route('metal-thursday.reservas.preparar', $reserva),
+        )->assertOk();
+
+        self::assertMatchesRegularExpression(
+            '/name="seccoes\[0\]\[musica_id\]"\s+value="'.$musica->id.'"/',
+            (string) $resposta->getContent(),
+        );
+
+        self::assertMatchesRegularExpression(
+            '/name="seccoes\[1\]\[criar_musica_nova\]"\s+value="1"/',
+            (string) $resposta->getContent(),
+        );
+
+        $this->post(
+            route('metal-thursday.reservas.guardar', $reserva),
+            $dados,
+        )->assertRedirect(route('inicio'))
+            ->assertSessionHas('sucesso');
+
+        $reserva->refresh();
+
+        self::assertTrue($reserva->estaCumprida());
+        self::assertNotNull($reserva->metal_thursday_id);
+
+        $metalThursday = MetalThursday::query()
+            ->findOrFail($reserva->metal_thursday_id);
+
+        $seccoes = $metalThursday->seccoes()
+            ->orderBy('ordem')
+            ->get();
+
+        self::assertCount(2, $seccoes);
+        self::assertSame($musica->id, $seccoes[0]->musica_id);
+        self::assertNotNull($seccoes[1]->musica_id);
+        self::assertNotSame($musica->id, $seccoes[1]->musica_id);
+
+        $this->assertDatabaseCount('musicas', 2);
+        $this->assertDatabaseCount('metal_thursdays', 1);
+        $this->assertDatabaseCount('rascunhos_metal_thursday', 0);
     }
 
     #[Test]

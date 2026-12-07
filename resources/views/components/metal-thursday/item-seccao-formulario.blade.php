@@ -416,6 +416,85 @@
     </div>
 
     <div
+        class="mb-3"
+        data-pesquisa-identidade-musical
+        data-endereco-pesquisa-musica="{{ route('musicas.pesquisar') }}"
+        @if (! $errors->has($chavesErro['musica']) && ! $errors->has($chavesErro['criarMusicaNova']))
+            hidden
+        @endif
+    >
+        <input
+            type="hidden"
+            name="{{ $nomeBaseCampo }}[musica_id]"
+            value="{{ $musicaFormulario }}"
+            data-campo-identidade-musical
+        >
+
+        <input
+            type="hidden"
+            name="{{ $nomeBaseCampo }}[criar_musica_nova]"
+            value="{{ $criarMusicaNovaFormulario ? '1' : '0' }}"
+            data-campo-criar-musica-nova
+        >
+
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+            <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-acao-pesquisar-musicas
+                hidden
+            >
+                <i class="bi bi-search me-1" aria-hidden="true"></i>
+                Pesquisar músicas existentes
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-success btn-sm"
+                data-acao-criar-musica-nova
+                hidden
+            >
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+                Criar nova música
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-acao-remover-selecao-musical
+                hidden
+            >
+                Cancelar criação explícita
+            </button>
+        </div>
+
+        <div
+            class="small text-muted"
+            data-estado-identidade-musical
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+        ></div>
+
+        <div
+            class="d-flex flex-column gap-2 mt-2"
+            data-resultados-identidade-musical
+        ></div>
+
+        @foreach ([$chavesErro['musica'], $chavesErro['criarMusicaNova']] as $chaveErroMusical)
+            @error($chaveErroMusical)
+                <div
+                    class="invalid-feedback d-block"
+                    data-erro-identidade-musical
+                    role="alert"
+                >
+                    {{ $message }}
+                </div>
+            @enderror
+        @endforeach
+    </div>
+
+    <div
         class="historico-artista-metal-thursday mb-3"
         hidden
     >

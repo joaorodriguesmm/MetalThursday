@@ -262,9 +262,10 @@ describe(
                 // A validação de secções e a proteção das alterações
                 // registam um listener por evento. A integração das menções
                 // acrescenta um listener para submit, reset e input.
+                // A identidade musical acrescenta um listener para reset.
                 const contagensEsperadas = {
                     submit: 3,
-                    reset: 3,
+                    reset: 4,
                     input: 3,
                     change: 2,
                 };
