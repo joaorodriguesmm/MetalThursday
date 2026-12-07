@@ -9,6 +9,7 @@ use App\Http\Controllers\Interacoes\ControladorComentario;
 use App\Http\Controllers\Interacoes\ControladorDenunciaComentario;
 use App\Http\Controllers\Interacoes\ControladorGosto;
 use App\Http\Controllers\Interacoes\ControladorModeracaoDenuncias;
+use App\Http\Controllers\Interacoes\ControladorOuvirMaisTarde;
 use App\Http\Controllers\MetalThursday\ControladorEdicao;
 use App\Http\Controllers\MetalThursday\ControladorMetalThursday;
 use App\Http\Controllers\Musica\ControladorArtista;
@@ -764,6 +765,21 @@ Route::middleware([
             ->name(
                 'audicoes.alternar',
             );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Ouvir mais tarde
+        |--------------------------------------------------------------------------
+        */
+
+        Route::post(
+            'ouvir-mais-tarde/{tipoOrigem}/{identificadorOrigem}',
+            [ControladorOuvirMaisTarde::class, 'definirEstado'],
+        )
+            ->whereIn('tipoOrigem', TipoEntidadeInteracao::obterSlugs())
+            ->whereNumber('identificadorOrigem')
+            ->middleware('throttle:interacoes-escrita')
+            ->name('ouvir-mais-tarde.definir-estado');
 
         /*
         |--------------------------------------------------------------------------
