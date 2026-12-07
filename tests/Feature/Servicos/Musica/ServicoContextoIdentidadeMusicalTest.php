@@ -221,7 +221,7 @@ final class ServicoContextoIdentidadeMusicalTest extends TestCase
     }
 
     #[Test]
-    public function mantem_limite_de_consultas_para_vinte_candidatas(): void
+    public function obtem_contexto_de_vinte_candidatas_em_duas_consultas(): void
     {
         [$artista, $tipoMusica, , $publicada] = $this->contexto();
 
@@ -261,15 +261,14 @@ final class ServicoContextoIdentidadeMusicalTest extends TestCase
         DB::enableQueryLog();
 
         try {
-            foreach ($candidatas as $musica) {
-                $contexto = $servico->obterContexto(
-                    $musica,
-                    $artista->id,
-                );
-
-                self::assertCount(1, $contexto['lancamentos']);
-                self::assertCount(1, $contexto['aparicoes']);
-            }
+            $contextos = $servico->obterContextos(
+                array_values(
+                    $candidatas->map(
+                        static fn (Musica $musica): int => $musica->id,
+                    )->all(),
+                ),
+                $artista->id,
+            );
 
             $consultas = count(DB::getQueryLog());
         } finally {
@@ -277,13 +276,41 @@ final class ServicoContextoIdentidadeMusicalTest extends TestCase
             DB::flushQueryLog();
         }
 
-        self::assertGreaterThan(0, $consultas);
+        self::assertSame(2, $consultas);
+        self::assertCount(20, $contextos);
 
-        self::assertLessThanOrEqual(
-            60,
-            $consultas,
-            'O contexto musical excedeu o limite de consultas previsto.',
-        );
+        foreach ($candidatas as $indice => $musica) {
+            $contexto = $contextos[$musica->id];
+
+            self::assertCount(1, $contexto['lancamentos']);
+            self::assertCount(1, $contexto['aparicoes']);
+            self::assertSame(
+                'Álbum '.$indice,
+                $contexto['lancamentos'][0]['titulo'],
+            );
+        }
+    }
+
+    #[Test]
+    public function pesquisa_sem_candidatas_nao_executa_consultas_de_contexto(): void
+    {
+        $artista = Artista::factory()->create();
+        $servico = app(ServicoContextoIdentidadeMusical::class);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            self::assertSame(
+                [],
+                $servico->obterContextos([], $artista->id),
+            );
+
+            self::assertCount(0, DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 
     private function criarLancamento(

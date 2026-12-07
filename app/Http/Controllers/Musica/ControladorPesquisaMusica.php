@@ -75,12 +75,23 @@ final class ControladorPesquisaMusica extends Controller
 
         $this->authorize('view', $artista);
 
-        $resultados = $this->identidade
-            ->obterCandidatas($artista->id, $dados['titulo'])
-            ->map(fn (Musica $musica): array => [
+        $candidatas = $this->identidade
+            ->obterCandidatas($artista->id, $dados['titulo']);
+
+        $contextos = $this->contexto->obterContextos(
+            array_values(
+                $candidatas->map(
+                    static fn (Musica $musica): int => $musica->id,
+                )->all(),
+            ),
+            $artista->id,
+        );
+
+        $resultados = $candidatas
+            ->map(static fn (Musica $musica): array => [
                 'id' => $musica->id,
                 'titulo' => $musica->titulo,
-                ...$this->contexto->obterContexto($musica, $artista->id),
+                ...$contextos[$musica->id],
             ])
             ->values()
             ->all();
