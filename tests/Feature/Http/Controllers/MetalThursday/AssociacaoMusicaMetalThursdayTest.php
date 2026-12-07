@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Http\Controllers\MetalThursday;
+
+use App\Models\Autenticacao\Utilizador;
+use App\Models\MetalThursday\Edicao;
+use App\Models\MetalThursday\MetalThursday;
+use App\Models\MetalThursday\RascunhoMetalThursday;
+use App\Models\MetalThursday\ReservaMetalThursday;
+use App\Models\MetalThursday\TipoSeccao;
+use App\Models\Musica\Artista;
+use App\Models\Musica\Musica;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+final class AssociacaoMusicaMetalThursdayTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function beforeRefreshingDatabase(): void
+    {
+        self::assertTrue(app()->environment('testing'));
+        self::assertSame('metalthursday_testes', DB::connection()->getDatabaseName());
+        self::assertSame('metalthursday_testes', DB::selectOne('SELECT DATABASE() AS nome')->nome);
+    }
+
+    #[Test]
+    public function aceita_identificador_musical_enviado_pelo_formulario(): void
+    {
+        [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+
+        $dados['seccoes'][0]['musica_id'] = (string) $musica->id;
+
+        $this->patchJson(
+            route('metal-thursday.atualizar', $metalThursday),
+            $dados,
+        )->assertOk();
+
+        $this->assertDatabaseHas('seccoes_metal_thursday', [
+            'metal_thursday_id' => $metalThursday->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        $this->assertDatabaseCount('musicas', 1);
+    }
+
+    #[Test]
+    public function rejeita_musica_incompativel_com_erro_de_validacao(): void
+    {
+        [$metalThursday, $dados] = $this->contextoEdicao();
+
+        $outroArtista = Artista::factory()->create();
+        $outraMusica = Musica::factory()->create(['titulo' => 'Orion']);
+        $outraMusica->artistas()->attach($outroArtista->id);
+
+        $dados['seccoes'][0]['musica_id'] = $outraMusica->id;
+
+        $this->patchJson(
+            route('metal-thursday.atualizar', $metalThursday),
+            $dados,
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors('seccoes.0.musica_id');
+
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+        $this->assertDatabaseCount('musicas', 2);
+    }
+
+    #[Test]
+    public function rejeita_identificadores_invalidos_e_inexistentes(): void
+    {
+        [$metalThursday, $dados] = $this->contextoEdicao();
+
+        foreach ([-1, 0, 'invalido', PHP_INT_MAX] as $identificador) {
+            $dados['seccoes'][0]['musica_id'] = $identificador;
+
+            $this->patchJson(
+                route('metal-thursday.atualizar', $metalThursday),
+                $dados,
+            )->assertUnprocessable()
+                ->assertJsonValidationErrors('seccoes.0.musica_id');
+        }
+
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+        $this->assertDatabaseCount('musicas', 1);
+    }
+
+    #[Test]
+    public function rejeita_musica_num_tipo_sem_detalhes(): void
+    {
+        [$metalThursday, $dados, $musica] = $this->contextoEdicao();
+
+        $tipo = TipoSeccao::factory()->semDetalhes()->create();
+
+        $dados['seccoes'][0] = [
+            'tipo_seccao_id' => $tipo->id,
+            'descricao' => 'Secção sem detalhes.',
+            'musica_id' => $musica->id,
+        ];
+
+        $this->patchJson(
+            route('metal-thursday.atualizar', $metalThursday),
+            $dados,
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors('seccoes.0.musica_id');
+
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+    }
+
+    #[Test]
+    public function guarda_e_recupera_musica_no_rascunho_sem_publicar(): void
+    {
+        $responsavel = Utilizador::factory()->create();
+        $reserva = ReservaMetalThursday::factory()
+            ->comResponsavel($responsavel)
+            ->create();
+
+        $musica = Musica::factory()->create(['titulo' => 'Orion']);
+
+        $url = route('metal-thursday.reservas.rascunho.guardar', $reserva);
+
+        $this->actingAs($responsavel, 'sessao')->post($url, [
+            'seccoes' => [[
+                'titulo' => 'Orion',
+                'descricao' => 'Preparação da secção.',
+                'musica_id' => (string) $musica->id,
+            ]],
+        ])->assertSessionHas('sucesso');
+
+        $rascunho = RascunhoMetalThursday::query()->firstOrFail();
+
+        self::assertSame(
+            $musica->id,
+            $rascunho->dados['seccoes'][0]['musica_id'],
+        );
+
+        $this->get(route('metal-thursday.reservas.preparar', $reserva))
+            ->assertOk()
+            ->assertViewHas(
+                'seccoesFormulario',
+                static fn (array $seccoes): bool => $seccoes[0]['musica_id'] === $musica->id,
+            );
+
+        $this->postJson($url, [
+            'seccoes' => [['musica_id' => -1]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('seccoes.0.musica_id');
+
+        self::assertSame(
+            $musica->id,
+            $rascunho->refresh()->dados['seccoes'][0]['musica_id'],
+        );
+
+        $this->assertDatabaseCount('metal_thursdays', 0);
+        $this->assertDatabaseCount('seccoes_metal_thursday', 0);
+        $this->assertDatabaseCount('musicas', 1);
+        $this->assertDatabaseCount('artista_musica', 0);
+    }
+
+    /** @return array{MetalThursday, array<string, mixed>, Musica} */
+    private function contextoEdicao(): array
+    {
+        $autor = Utilizador::factory()->create();
+
+        $this->actingAs($autor, 'sessao');
+
+        $edicao = Edicao::factory()->comPeriodo(
+            CarbonImmutable::parse('2026-01-01'),
+            CarbonImmutable::parse('2026-01-31'),
+        )->create();
+
+        $metalThursday = MetalThursday::factory()
+            ->comAutor($autor)
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-08'))
+            ->create(['proximo_nomeado_id' => null]);
+
+        $tipo = TipoSeccao::factory()->comDetalhes()->create([
+            'identificador' => 'musica',
+        ]);
+
+        $artista = Artista::factory()->create();
+
+        $musica = Musica::factory()->create(['titulo' => 'Orion']);
+        $musica->artistas()->attach($artista->id);
+
+        return [
+            $metalThursday,
+            [
+                'data' => '2026-01-08',
+                'nome' => null,
+                'autor_id' => $autor->id,
+                'proximo_nomeado_id' => null,
+                'seccoes' => [[
+                    'tipo_seccao_id' => $tipo->id,
+                    'artista_id' => $artista->id,
+                    'titulo' => 'Orion',
+                    'descricao' => 'Descrição da música.',
+                    'ano' => 1986,
+                    'ligacoes' => [],
+                ]],
+            ],
+            $musica,
+        ];
+    }
+}

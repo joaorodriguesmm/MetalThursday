@@ -16,6 +16,7 @@ use App\Resultados\MetalThursday\MetalThursdayCriada;
 use App\Servicos\Interacoes\ServicoDesativacaoMencoes;
 use App\Servicos\Interacoes\ServicoMencoesUtilizadores;
 use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
+use App\Servicos\Musica\ServicoIdentidadeMusical;
 use App\Servicos\Notificacoes\NotificadorMencoesPublicacao;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -50,6 +51,7 @@ use Throwable;
  *     tipo_seccao_id: int,
  *     artista_id: int|null,
  *     lancamento_id: int|null,
+ *     musica_id: int|null,
  *     lancamento: DadosLancamentoNormalizados|null,
  *     titulo: string|null,
  *     ligacoes: list<array{
@@ -97,6 +99,7 @@ final class ServicoPersistenciaMetalThursday
         private readonly ServicoLigacoesSecaoMetalThursday $servicoLigacoes = new ServicoLigacoesSecaoMetalThursday,
         private readonly ServicoMencoesUtilizadores $servicoMencoes = new ServicoMencoesUtilizadores,
         private readonly ServicoSincronizacaoAudicoes $servicoSincronizacaoAudicoes = new ServicoSincronizacaoAudicoes,
+        private readonly ServicoPersistenciaMusicaSecao $servicoMusicas = new ServicoPersistenciaMusicaSecao(new ServicoIdentidadeMusical),
     ) {}
 
     /**
@@ -565,6 +568,10 @@ final class ServicoPersistenciaMetalThursday
                         ?? null,
                     $prefixoCampo.'.lancamento_id',
                 ),
+                'musica_id' => $this->normalizarIdentificadorOpcional(
+                    $dadosSeccao['musica_id'] ?? null,
+                    $prefixoCampo.'.musica_id',
+                ),
                 'lancamento' => $this->servicoLancamentos->normalizarDados(
                     $dadosSeccao['lancamento']
                         ?? null,
@@ -794,6 +801,19 @@ final class ServicoPersistenciaMetalThursday
         $seccao->descricao =
             $dados['descricao'];
 
+        if (
+            ! $tipoSeccao->exige_detalhes
+            || $tipoSeccao->identificador !== 'musica'
+        ) {
+            if ($dados['musica_id'] !== null) {
+                throw new InvalidArgumentException(
+                    'O tipo selecionado não permite associar uma música.',
+                );
+            }
+
+            $seccao->musica()->dissociate();
+        }
+
         if (! $tipoSeccao->exige_detalhes) {
             $this->garantirAusenciaDetalhes(
                 $dados,
@@ -818,6 +838,40 @@ final class ServicoPersistenciaMetalThursday
             $dados,
             $tipoSeccao,
         );
+
+        if ($tipoSeccao->identificador === 'musica') {
+            if ($dados['artista_id'] === null || $dados['titulo'] === null) {
+                throw new InvalidArgumentException(
+                    'O artista e o título da música são obrigatórios.',
+                );
+            }
+
+            // Uma edição sem alteração da identidade musical não deve
+            // regularizar implicitamente uma secção histórica.
+            $preservarHistorico = $seccao->exists
+                && ! $seccao->isDirty('tipo_seccao_id')
+                && $seccao->musica_id === null
+                && $dados['musica_id'] === null
+                && $seccao->artista_id === $dados['artista_id']
+                && $seccao->titulo === $dados['titulo'];
+
+            if (! $preservarHistorico) {
+                try {
+                    $musica = $this->servicoMusicas->obterMusica(
+                        $seccao,
+                        $dados['artista_id'],
+                        $dados['titulo'],
+                        $dados['musica_id'],
+                    );
+                } catch (InvalidArgumentException $erro) {
+                    throw ValidationException::withMessages([
+                        'seccoes.'.($ordem - SeccaoMetalThursday::ORDEM_MINIMA).'.musica_id' => $erro->getMessage(),
+                    ]);
+                }
+
+                $seccao->musica()->associate($musica);
+            }
+        }
 
         $seccao
             ->artista()
@@ -1080,6 +1134,7 @@ final class ServicoPersistenciaMetalThursday
                 'titulo',
                 'artista_id',
                 'lancamento_id',
+                'musica_id',
                 'lancamento',
                 'ano',
             ] as $campo

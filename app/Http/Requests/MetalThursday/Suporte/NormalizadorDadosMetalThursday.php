@@ -80,6 +80,12 @@ final class NormalizadorDadosMetalThursday
                     ?? null,
             );
 
+            if (array_key_exists('musica_id', $seccao)) {
+                $seccao['musica_id'] = self::normalizarIdentificador(
+                    $seccao['musica_id'],
+                );
+            }
+
             if (array_key_exists('ligacoes', $seccao)) {
                 $seccao['ligacoes'] = self::normalizarLigacoes(
                     $seccao['ligacoes'],

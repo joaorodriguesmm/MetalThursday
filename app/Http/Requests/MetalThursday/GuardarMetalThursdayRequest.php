@@ -316,7 +316,7 @@ final class GuardarMetalThursdayRequest extends FormRequest
             'seccoes.*' => [
                 'bail',
                 'required',
-                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,lancamento,ligacoes,ano,mencoes',
+                'array:id,tipo_seccao_id,titulo,descricao,artista_id,lancamento_id,musica_id,lancamento,ligacoes,ano,mencoes',
             ],
             ...RegrasMencoesSecao::obter(),
             'seccoes.*.id' => $regrasIdentificadorSeccao,
@@ -354,6 +354,12 @@ final class GuardarMetalThursdayRequest extends FormRequest
                 'nullable',
                 'integer',
                 $this->criarRegraArtistaSecao(),
+            ],
+            'seccoes.*.musica_id' => [
+                'bail',
+                'nullable',
+                'integer',
+                'min:1',
             ],
             'seccoes.*.lancamento_id' => [
                 'bail',
@@ -639,6 +645,7 @@ final class GuardarMetalThursdayRequest extends FormRequest
             'seccoes.*.titulo' => 'título da secção',
             'seccoes.*.descricao' => 'descrição da secção',
             'seccoes.*.artista_id' => 'artista da secção',
+            'seccoes.*.musica_id' => 'música da secção',
             'seccoes.*.lancamento_id' => 'lançamento da secção',
             'seccoes.*.lancamento' => 'dados do lançamento',
             'seccoes.*.lancamento.titulo' => 'título do lançamento',
@@ -1232,6 +1239,16 @@ final class GuardarMetalThursdayRequest extends FormRequest
             if (! $tipo instanceof TipoSeccao) {
                 continue;
             }
+            if (
+                (! $tipo->exige_detalhes || $tipo->identificador !== 'musica')
+                && ! $this->valorEstaVazio($seccao['musica_id'] ?? null)
+            ) {
+                $validador->errors()->add(
+                    $prefixo.'.musica_id',
+                    'O tipo selecionado não permite associar uma música.',
+                );
+            }
+
             if ($tipo->exige_detalhes) {
                 if ($tipo->identificador === 'lancamento') {
                     $this->validarDetalhesObrigatoriosLancamento(
