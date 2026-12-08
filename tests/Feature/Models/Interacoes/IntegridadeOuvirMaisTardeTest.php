@@ -416,4 +416,51 @@ final class IntegridadeOuvirMaisTardeTest extends TestCase
             'musica_id' => Musica::factory()->create()->id,
         };
     }
+
+    public function test_regras_referenciais_compativeis_com_check(): void
+    {
+        $restricoes = DB::select(<<<'SQL'
+            SELECT
+                k.COLUMN_NAME AS coluna,
+                r.UPDATE_RULE AS regra_atualizacao,
+                r.DELETE_RULE AS regra_eliminacao
+            FROM information_schema.REFERENTIAL_CONSTRAINTS AS r
+            INNER JOIN information_schema.KEY_COLUMN_USAGE AS k
+                ON k.CONSTRAINT_SCHEMA = r.CONSTRAINT_SCHEMA
+                AND k.CONSTRAINT_NAME = r.CONSTRAINT_NAME
+                AND k.TABLE_NAME = r.TABLE_NAME
+            WHERE r.CONSTRAINT_SCHEMA = DATABASE()
+                AND r.TABLE_NAME = 'conteudos_ouvir_mais_tarde'
+            ORDER BY k.COLUMN_NAME
+            SQL);
+
+        self::assertCount(4, $restricoes);
+
+        $regras = [];
+
+        foreach ($restricoes as $restricao) {
+            $regras[$restricao->coluna] = [
+                $restricao->regra_atualizacao,
+                $restricao->regra_eliminacao,
+            ];
+        }
+
+        self::assertSame([
+            'lancamento_id' => ['RESTRICT', 'CASCADE'],
+            'metal_thursday_id' => ['RESTRICT', 'CASCADE'],
+            'musica_id' => ['RESTRICT', 'CASCADE'],
+            'utilizador_id' => ['CASCADE', 'CASCADE'],
+        ], $regras);
+
+        $check = DB::selectOne(<<<'SQL'
+            SELECT COUNT(*) AS quantidade
+            FROM information_schema.TABLE_CONSTRAINTS
+            WHERE CONSTRAINT_SCHEMA = DATABASE()
+                AND TABLE_NAME = 'conteudos_ouvir_mais_tarde'
+                AND CONSTRAINT_NAME = 'ouvir_mais_tarde_conteudo_unico_check'
+                AND CONSTRAINT_TYPE = 'CHECK'
+            SQL);
+
+        self::assertSame(1, (int) $check->quantidade);
+    }
 }

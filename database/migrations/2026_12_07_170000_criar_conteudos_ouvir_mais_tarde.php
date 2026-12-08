@@ -35,21 +35,21 @@ return new class extends Migration
                     ->nullable()
                     ->constrained('metal_thursdays')
                     ->cascadeOnDelete()
-                    ->cascadeOnUpdate();
+                    ->restrictOnUpdate();
 
                 $tabela
                     ->foreignId('lancamento_id')
                     ->nullable()
                     ->constrained('lancamentos')
                     ->cascadeOnDelete()
-                    ->cascadeOnUpdate();
+                    ->restrictOnUpdate();
 
                 $tabela
                     ->foreignId('musica_id')
                     ->nullable()
                     ->constrained('musicas')
                     ->cascadeOnDelete()
-                    ->cascadeOnUpdate();
+                    ->restrictOnUpdate();
 
                 $tabela->timestamps();
 
