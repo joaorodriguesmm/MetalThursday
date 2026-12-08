@@ -93,6 +93,7 @@ use SensitiveParameter;
  * @property-read Collection<int, MusicaFavoritaEdicao> $musicasFavoritasEdicao
  * @property-read Collection<int, MusicaFavoritaEdicao> $musicasFavoritasEdicaoRegistadas
  * @property bool $disponivel_para_nomeacao
+ * @property bool $remover_guardados_ao_ouvir
  * @property array<string, string>|null $preferencias_visualizacao_ligacoes
  * @property-read Collection<int, ReservaMetalThursday> $reservasMetalThursday
  *
@@ -139,6 +140,13 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
     protected $table = 'utilizadores';
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'remover_guardados_ao_ouvir' => true,
+    ];
+
+    /**
      * Atributos permitidos em operações de atribuição em massa.
      *
      * O papel e os campos administrativos de suspensão não são preenchíveis
@@ -168,6 +176,7 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'remover_guardados_ao_ouvir',
         'suspenso_em',
         'motivo_suspensao',
         'suspenso_por_id',
@@ -207,6 +216,8 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
             'suspenso_por_id' => 'integer',
 
             'disponivel_para_nomeacao' => 'boolean',
+
+            'remover_guardados_ao_ouvir' => 'boolean',
 
             'preferencias_visualizacao_ligacoes' => 'array',
         ];
