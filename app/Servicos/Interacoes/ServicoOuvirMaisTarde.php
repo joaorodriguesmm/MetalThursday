@@ -123,4 +123,39 @@ final class ServicoOuvirMaisTarde
             self::TENTATIVAS_TRANSACAO,
         );
     }
+
+    /**
+     * Remove um registo da lista pessoal sem depender da origem musical.
+     *
+     * Não distingue registos inexistentes de registos de terceiros.
+     */
+    public function removerRegisto(
+        int $identificadorRegisto,
+        int $identificadorUtilizador,
+    ): void {
+        if (
+            $identificadorRegisto < 1
+            || $identificadorUtilizador < 1
+        ) {
+            throw new NotFoundHttpException;
+        }
+
+        DB::transaction(
+            function () use (
+                $identificadorRegisto,
+                $identificadorUtilizador,
+            ): void {
+                $this->acesso
+                    ->garantirAcessoAtivoComBloqueio(
+                        $identificadorUtilizador,
+                    );
+
+                ConteudoOuvirMaisTarde::query()
+                    ->where('utilizador_id', $identificadorUtilizador)
+                    ->whereKey($identificadorRegisto)
+                    ->delete();
+            },
+            self::TENTATIVAS_TRANSACAO,
+        );
+    }
 }

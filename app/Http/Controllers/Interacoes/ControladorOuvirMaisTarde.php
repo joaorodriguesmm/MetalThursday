@@ -11,6 +11,7 @@ use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -27,6 +28,41 @@ final class ControladorOuvirMaisTarde extends Controller
     public function __construct(
         private readonly ServicoOuvirMaisTarde $servico,
     ) {}
+
+    /**
+     * Remove exclusivamente um registo pertencente ao utilizador autenticado.
+     */
+    public function removerRegisto(
+        string $identificadorRegisto,
+    ): Response {
+        $utilizador = Auth::guard('sessao')->user();
+
+        if (! $utilizador instanceof Utilizador) {
+            throw new AuthenticationException;
+        }
+
+        $identificador = filter_var(
+            $identificadorRegisto,
+            FILTER_VALIDATE_INT,
+            [
+                'options' => [
+                    'min_range' => 1,
+                ],
+            ],
+        );
+
+        if ($identificador === false) {
+            throw new NotFoundHttpException;
+        }
+
+        $this->servico->removerRegisto(
+            $identificador,
+            $utilizador->id,
+        );
+
+        return response()->noContent()
+            ->header('Cache-Control', 'private, no-store');
+    }
 
     public function definirEstado(
         Request $pedido,

@@ -781,6 +781,14 @@ Route::middleware([
             ->middleware('throttle:interacoes-escrita')
             ->name('ouvir-mais-tarde.definir-estado');
 
+        Route::delete(
+            'ouvir-mais-tarde/{identificadorRegisto}',
+            [ControladorOuvirMaisTarde::class, 'removerRegisto'],
+        )
+            ->whereNumber('identificadorRegisto')
+            ->middleware('throttle:interacoes-escrita')
+            ->name('ouvir-mais-tarde.remover');
+
         /*
         |--------------------------------------------------------------------------
         | Notificações
