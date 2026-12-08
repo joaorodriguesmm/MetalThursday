@@ -3,14 +3,18 @@
 declare(strict_types=1);
 
 use App\Models\MetalThursday\SeccaoMetalThursday;
+use App\Servicos\Interacoes\ServicoAcessoInteracoes;
+use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
 use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
+use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 
 try {
     if (
         PHP_SAPI !== 'cli'
-        || count($argv) !== 5
+        || ! in_array(count($argv), [5, 6], true)
+        || (count($argv) === 6 && $argv[5] !== 'audicao')
         || ! in_array($argv[4], ['0', '1'], true)
     ) {
         throw new RuntimeException('Argumentos inválidos.');
@@ -78,14 +82,49 @@ try {
         },
     );
 
-    $estado = app(ServicoOuvirMaisTarde::class)
-        ->definirEstado(
+    if (($argv[5] ?? null) === 'audicao') {
+        $estado = DB::transaction(static function () use (
             $origem,
             $identificadorUtilizador,
-            $guardar,
-            'musica',
             $identificadorMusica,
-        );
+            $guardar,
+        ): bool {
+            $publicacao = app(ServicoDisponibilidadeInteracoes::class)
+                ->obterMetalThursdayPublicadaComBloqueio($origem);
+
+            $seccao = SeccaoMetalThursday::query()
+                ->whereKey($origem->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                $seccao->metal_thursday_id !== $publicacao->id
+                || $seccao->musica_id !== $identificadorMusica
+            ) {
+                throw new RuntimeException('Identidade musical alterada.');
+            }
+
+            app(ServicoAcessoInteracoes::class)
+                ->garantirAcessoAtivoComBloqueio($identificadorUtilizador);
+
+            return app(ServicoSincronizacaoAudicoes::class)
+                ->alternar(
+                    $publicacao,
+                    $seccao,
+                    $identificadorUtilizador,
+                    $guardar,
+                );
+        }, 3);
+    } else {
+        $estado = app(ServicoOuvirMaisTarde::class)
+            ->definirEstado(
+                $origem,
+                $identificadorUtilizador,
+                $guardar,
+                'musica',
+                $identificadorMusica,
+            );
+    }
 
     fwrite(
         STDOUT,

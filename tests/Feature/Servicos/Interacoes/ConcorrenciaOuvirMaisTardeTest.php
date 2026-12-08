@@ -488,11 +488,236 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
         );
     }
 
+    public function test_audicao_e_guardado_concorrentes_respeitam_ordem_e_preferencia(): void
+    {
+        self::assertSame(0, DB::transactionLevel());
+
+        $utilizador = Utilizador::factory()->create();
+        $musica = Musica::factory()->create();
+
+        $tipo = TipoSeccao::factory()
+            ->comDetalhes()
+            ->create(['identificador' => 'musica']);
+
+        $edicao = Edicao::factory()
+            ->comPeriodo(
+                CarbonImmutable::parse('2026-01-01'),
+                CarbonImmutable::parse('2026-01-31'),
+            )
+            ->create();
+
+        $primeiraPublicacao = MetalThursday::factory()
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-08'))
+            ->create();
+
+        $segundaPublicacao = MetalThursday::factory()
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-15'))
+            ->create();
+
+        $primeira = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->paraMetalThursday($primeiraPublicacao)
+            ->create([
+                'musica_id' => $musica->id,
+                'titulo' => $musica->titulo,
+            ]);
+
+        $segunda = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->paraMetalThursday($segundaPublicacao)
+            ->create([
+                'musica_id' => $musica->id,
+                'titulo' => $musica->titulo,
+            ]);
+
+        self::assertTrue($primeiraPublicacao->estaPublicada());
+        self::assertTrue($segundaPublicacao->estaPublicada());
+
+        // O guardado termina primeiro e a audição remove-o.
+        $this->executarAudicaoEGuardado(
+            $primeira,
+            $segunda,
+            $utilizador->id,
+            $musica->id,
+            true,
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+        $this->assertDatabaseCount('audicoes', 2);
+
+        // Repõe o estado não ouvido sem recriar guardados.
+        $processo = $this->criarProcesso(
+            $primeira->id,
+            $utilizador->id,
+            $musica->id,
+            false,
+            true,
+        );
+
+        $processo->start();
+
+        $this->confirmarResultadoProcesso($processo, false);
+
+        $this->assertDatabaseCount('audicoes', 0);
+        $this->assertDatabaseCount(self::TABELA, 0);
+
+        // A audição termina primeiro e o novo guardado permanece.
+        $this->executarAudicaoEGuardado(
+            $primeira,
+            $segunda,
+            $utilizador->id,
+            $musica->id,
+            false,
+        );
+
+        $this->assertDatabaseCount('audicoes', 2);
+        $this->assertDatabaseCount(self::TABELA, 1);
+
+        $antes = DB::table(self::TABELA)->sole();
+
+        self::assertSame($utilizador->id, (int) $antes->utilizador_id);
+        self::assertSame($musica->id, (int) $antes->musica_id);
+
+        // Repetir uma audição não pode remover um novo guardado.
+        $this->executarAudicaoEGuardado(
+            $primeira,
+            $segunda,
+            $utilizador->id,
+            $musica->id,
+            true,
+        );
+
+        self::assertEquals(
+            $antes,
+            DB::table(self::TABELA)->sole(),
+        );
+
+        // Uma nova transição para ouvido respeita a preferência atual.
+        $processo = $this->criarProcesso(
+            $primeira->id,
+            $utilizador->id,
+            $musica->id,
+            false,
+            true,
+        );
+
+        $processo->start();
+
+        $this->confirmarResultadoProcesso($processo, false);
+
+        $utilizador->remover_guardados_ao_ouvir = false;
+        $utilizador->saveOrFail();
+
+        $this->executarAudicaoEGuardado(
+            $primeira,
+            $segunda,
+            $utilizador->id,
+            $musica->id,
+            true,
+        );
+
+        self::assertEquals(
+            $antes,
+            DB::table(self::TABELA)->sole(),
+        );
+
+        $this->assertDatabaseCount('audicoes', 2);
+        $this->assertDatabaseCount('avaliacoes', 0);
+        $this->assertDatabaseCount('notificacoes', 0);
+        $this->assertDatabaseCount('trabalhos_fila', 0);
+        $this->assertDatabaseCount('trabalhos_fila_falhados', 0);
+    }
+
+    private function executarAudicaoEGuardado(
+        SeccaoMetalThursday $origemAudicao,
+        SeccaoMetalThursday $origemGuardado,
+        int $utilizador,
+        int $musica,
+        bool $audicaoPorUltimo,
+    ): void {
+        $audicao = $this->criarProcesso(
+            $origemAudicao->id,
+            $utilizador,
+            $musica,
+            true,
+            true,
+        );
+
+        $guardado = $this->criarProcesso(
+            $origemGuardado->id,
+            $utilizador,
+            $musica,
+            true,
+        );
+
+        $origemBloqueada = $audicaoPorUltimo
+            ? $origemAudicao
+            : $origemGuardado;
+
+        $processoBloqueado = $audicaoPorUltimo
+            ? $audicao
+            : $guardado;
+
+        $processoLivre = $audicaoPorUltimo
+            ? $guardado
+            : $audicao;
+
+        try {
+            $this->executarComOrigemBloqueada(
+                $origemBloqueada,
+                $processoBloqueado,
+                true,
+                function () use ($processoLivre): void {
+                    $processoLivre->start();
+
+                    $this->confirmarResultadoProcesso(
+                        $processoLivre,
+                        true,
+                    );
+                },
+            );
+
+            $ligacoes = [
+                (int) DB::selectOne(
+                    'SELECT CONNECTION_ID() AS identificador',
+                )->identificador,
+            ];
+
+            foreach ([$audicao, $guardado] as $processo) {
+                self::assertSame(
+                    1,
+                    preg_match(
+                        '/^LIGACAO:(\d+)\r?$/m',
+                        $processo->getOutput(),
+                        $capturas,
+                    ),
+                );
+
+                $ligacoes[] = (int) $capturas[1];
+            }
+
+            self::assertCount(3, array_unique($ligacoes));
+        } finally {
+            foreach ([$audicao, $guardado] as $processo) {
+                if ($processo->isRunning()) {
+                    $processo->stop(1);
+                }
+            }
+        }
+
+        self::assertSame(0, DB::transactionLevel());
+    }
+
     private function criarProcesso(
         int $seccao,
         int $utilizador,
         int $musica,
         bool $guardar,
+        bool $audicao = false,
     ): Process {
         return new Process(
             [
@@ -502,6 +727,7 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
                 (string) $utilizador,
                 (string) $musica,
                 $guardar ? '1' : '0',
+                ...($audicao ? ['audicao'] : []),
             ],
             base_path(),
             [
