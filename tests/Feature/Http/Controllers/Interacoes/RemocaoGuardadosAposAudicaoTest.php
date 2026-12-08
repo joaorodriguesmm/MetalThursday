@@ -12,8 +12,10 @@ use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Lancamento;
 use App\Models\Musica\Musica;
 use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
+use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 final class RemocaoGuardadosAposAudicaoTest extends TestCase
@@ -266,6 +268,173 @@ final class RemocaoGuardadosAposAudicaoTest extends TestCase
         self::assertSame(
             0,
             $this->utilizador->conteudosOuvirMaisTarde()->count(),
+        );
+    }
+
+    public function test_falha_na_remocao_reverte_audicoes_e_guardados(): void
+    {
+        $this->guardarTodos();
+
+        $antes = DB::table(self::TABELA)
+            ->orderBy('id')
+            ->get()
+            ->all();
+
+        $falhaAtiva = true;
+        $tentativasRemocao = 0;
+
+        DB::connection()->beforeExecuting(
+            static function (string $sql) use (
+                &$falhaAtiva,
+                &$tentativasRemocao,
+            ): void {
+                $sql = strtolower($sql);
+
+                if (
+                    ! $falhaAtiva
+                    || ! str_contains($sql, 'delete from')
+                    || ! str_contains($sql, 'conteudos_ouvir_mais_tarde')
+                ) {
+                    return;
+                }
+
+                $tentativasRemocao++;
+
+                if (str_contains($sql, 'musica_id')) {
+                    $falhaAtiva = false;
+
+                    throw new RuntimeException(
+                        'Falha simulada na remocao da musica.',
+                    );
+                }
+            },
+        );
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->alternar($this->publicacao, true);
+
+            self::fail('A operacao deveria ter falhado.');
+        } catch (RuntimeException $erro) {
+            self::assertSame(
+                'Falha simulada na remocao da musica.',
+                $erro->getMessage(),
+            );
+        }
+
+        self::assertFalse($falhaAtiva);
+        self::assertSame(3, $tentativasRemocao);
+
+        $this->assertDatabaseCount('audicoes', 0);
+
+        self::assertEquals(
+            $antes,
+            DB::table(self::TABELA)
+                ->orderBy('id')
+                ->get()
+                ->all(),
+        );
+
+        // Confirma que um novo pedido pode concluir normalmente.
+        $this->alternar($this->publicacao, true);
+
+        $this->assertDatabaseCount('audicoes', 3);
+        $this->assertDatabaseCount(self::TABELA, 0);
+    }
+
+    public function test_regularizacao_historica_preserva_guardados(): void
+    {
+        $this->guardarTodos();
+
+        foreach ([
+            $this->seccaoMusica,
+            $this->seccaoLancamento,
+        ] as $seccao) {
+            $seccao->audicoes()->create([
+                'utilizador_id' => $this->utilizador->id,
+            ]);
+        }
+
+        $antes = DB::table(self::TABELA)
+            ->orderBy('id')
+            ->get()
+            ->all();
+
+        $resultado = DB::transaction(function (): array {
+            $publicacao = MetalThursday::query()
+                ->whereKey($this->publicacao->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            return app(ServicoSincronizacaoAudicoes::class)
+                ->regularizarHistorico($publicacao, true);
+        });
+
+        self::assertSame(
+            ['globais' => 1, 'individuais' => 0],
+            $resultado,
+        );
+
+        $this->assertDatabaseCount('audicoes', 3);
+
+        self::assertEquals(
+            $antes,
+            DB::table(self::TABELA)
+                ->orderBy('id')
+                ->get()
+                ->all(),
+        );
+    }
+
+    public function test_recalculo_apos_edicao_preserva_guardados(): void
+    {
+        $this->guardarTodos();
+
+        $this->seccaoMusica->audicoes()->create([
+            'utilizador_id' => $this->utilizador->id,
+        ]);
+
+        $antes = DB::table(self::TABELA)
+            ->orderBy('id')
+            ->get()
+            ->all();
+
+        DB::transaction(function (): void {
+            $publicacao = MetalThursday::query()
+                ->whereKey($this->publicacao->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $servico = app(ServicoSincronizacaoAudicoes::class);
+
+            $seccoesAnteriores = $servico
+                ->obterSeccoesMusicais($publicacao);
+
+            self::assertCount(2, $seccoesAnteriores);
+
+            $this->seccaoLancamento->deleteOrFail();
+
+            $servico->recalcularAposEdicao(
+                $publicacao,
+                $seccoesAnteriores,
+            );
+        });
+
+        $this->assertDatabaseCount('audicoes', 2);
+
+        $this->assertDatabaseHas('audicoes', [
+            'utilizador_id' => $this->utilizador->id,
+            'tipo_audivel' => $this->publicacao->getMorphClass(),
+            'audivel_id' => $this->publicacao->id,
+        ]);
+
+        self::assertEquals(
+            $antes,
+            DB::table(self::TABELA)
+                ->orderBy('id')
+                ->get()
+                ->all(),
         );
     }
 
