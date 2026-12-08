@@ -14,6 +14,7 @@ use App\Models\Musica\Musica;
 use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -52,7 +53,17 @@ final class EstadosOuvirMaisTardeApresentacaoTest extends TestCase
         $this->utilizador = Utilizador::factory()->create();
         $outro = Utilizador::factory()->create();
 
-        $this->publicacao = MetalThursday::factory()->create();
+        $edicao = Edicao::factory()
+            ->comPeriodo(
+                CarbonImmutable::parse('2026-01-01'),
+                CarbonImmutable::parse('2026-02-28'),
+            )
+            ->create();
+
+        $this->publicacao = MetalThursday::factory()
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-08'))
+            ->create();
         $this->musica = Musica::factory()->create();
         $this->lancamento = Lancamento::factory()->create();
 
@@ -147,6 +158,286 @@ final class EstadosOuvirMaisTardeApresentacaoTest extends TestCase
                 'estadosOuvirMaisTarde',
                 $this->obterEstadosEsperados(),
             );
+    }
+
+    public function test_vista_completa_respeita_paginacao_e_limite_de_consultas(): void
+    {
+        $publicacoes = [$this->publicacao->id];
+        $estados = $this->obterEstadosEsperados();
+
+        foreach ([
+            '2026-01-15',
+            '2026-01-22',
+            '2026-01-29',
+            '2026-02-05',
+            '2026-02-12',
+        ] as $data) {
+            $publicacao = MetalThursday::factory()
+                ->comEdicao($this->publicacao->edicao)
+                ->comData(CarbonImmutable::parse($data))
+                ->create();
+
+            $seccao = SeccaoMetalThursday::factory()
+                ->comDetalhes()
+                ->doTipo($this->seccaoMusica->tipoSeccao)
+                ->paraMetalThursday($publicacao)
+                ->create([
+                    'musica_id' => $this->musica->id,
+                    'titulo' => $this->musica->titulo,
+                ]);
+
+            $publicacoes[] = $publicacao->id;
+
+            $estados['metal-thursday'][$publicacao->id] = [
+                'tipo_conteudo' => 'metal_thursday',
+                'identificador_conteudo' => $publicacao->id,
+                'guardado_para_ouvir_mais_tarde' => false,
+            ];
+
+            $estados['seccao-metal-thursday'][$seccao->id] = [
+                'tipo_conteudo' => 'musica',
+                'identificador_conteudo' => $this->musica->id,
+                'guardado_para_ouvir_mais_tarde' => true,
+            ];
+        }
+
+        $apresentadas = [];
+        $seccoesApresentadas = [];
+
+        foreach ([1 => 5, 2 => 1, 3 => 0] as $pagina => $quantidade) {
+            $this->validarConsultasGuardados(
+                $quantidade === 0 ? 0 : 3,
+                function () use (
+                    $pagina,
+                    $quantidade,
+                    $estados,
+                    &$apresentadas,
+                    &$seccoesApresentadas,
+                ): void {
+                    $resposta = $this->get(route('inicio', [
+                        'vista' => 'completa',
+                        'por_pagina' => 5,
+                        'page' => $pagina,
+                    ]))->assertOk();
+
+                    /** @var LengthAwarePaginator<int, MetalThursday> $paginador */
+                    $paginador = $resposta->viewData(
+                        'registosMetalThursday',
+                    );
+
+                    self::assertCount($quantidade, $paginador);
+                    self::assertSame(6, $paginador->total());
+
+                    $idsPublicacoes = [];
+                    $idsSeccoes = [];
+
+                    foreach ($paginador as $publicacao) {
+                        $idsPublicacoes[] = $publicacao->id;
+
+                        foreach ($publicacao->seccoes as $seccao) {
+                            $idsSeccoes[] = $seccao->id;
+                        }
+                    }
+
+                    $esperados = [
+                        'metal-thursday' => array_intersect_key(
+                            $estados['metal-thursday'],
+                            array_flip($idsPublicacoes),
+                        ),
+                        'seccao-metal-thursday' => array_intersect_key(
+                            $estados['seccao-metal-thursday'],
+                            array_flip($idsSeccoes),
+                        ),
+                    ];
+
+                    $resposta->assertViewHas(
+                        'estadosOuvirMaisTarde',
+                        static function (array $dados) use ($esperados): bool {
+                            self::assertEquals($esperados, $dados);
+
+                            return true;
+                        },
+                    );
+
+                    $apresentadas = [
+                        ...$apresentadas,
+                        ...$idsPublicacoes,
+                    ];
+
+                    $seccoesApresentadas = [
+                        ...$seccoesApresentadas,
+                        ...array_keys($esperados['seccao-metal-thursday']),
+                    ];
+                },
+            );
+        }
+
+        self::assertEqualsCanonicalizing(
+            $publicacoes,
+            $apresentadas,
+        );
+
+        self::assertEqualsCanonicalizing(
+            array_keys($estados['seccao-metal-thursday']),
+            $seccoesApresentadas,
+        );
+    }
+
+    public function test_vista_simplificada_respeita_paginacao_e_limite_de_consultas(): void
+    {
+        $estados = $this->obterEstadosEsperados();
+
+        foreach (range(4, 9) as $ordem) {
+            $seccao = SeccaoMetalThursday::factory()
+                ->comDetalhes()
+                ->doTipo($this->seccaoMusica->tipoSeccao)
+                ->paraMetalThursday($this->publicacao)
+                ->naOrdem($ordem)
+                ->create([
+                    'musica_id' => $this->musica->id,
+                    'titulo' => $this->musica->titulo,
+                ]);
+
+            $estados['seccao-metal-thursday'][$seccao->id] = [
+                'tipo_conteudo' => 'musica',
+                'identificador_conteudo' => $this->musica->id,
+                'guardado_para_ouvir_mais_tarde' => true,
+            ];
+        }
+
+        $apresentadas = [];
+
+        foreach ([1 => 5, 2 => 3, 3 => 0] as $pagina => $quantidade) {
+            $this->validarConsultasGuardados(
+                $quantidade === 0 ? 0 : 2,
+                function () use (
+                    $pagina,
+                    $quantidade,
+                    $estados,
+                    &$apresentadas,
+                ): void {
+                    $resposta = $this->get(route('inicio', [
+                        'vista' => 'simplificada',
+                        'por_pagina' => 5,
+                        'page' => $pagina,
+                    ]))->assertOk();
+
+                    /** @var LengthAwarePaginator<int, SeccaoMetalThursday> $paginador */
+                    $paginador = $resposta->viewData(
+                        'seccoesSimplificadas',
+                    );
+
+                    self::assertCount($quantidade, $paginador);
+                    self::assertSame(8, $paginador->total());
+
+                    $ids = [];
+
+                    foreach ($paginador as $seccao) {
+                        $ids[] = $seccao->id;
+                    }
+
+                    $esperados = [
+                        'metal-thursday' => [],
+                        'seccao-metal-thursday' => array_intersect_key(
+                            $estados['seccao-metal-thursday'],
+                            array_flip($ids),
+                        ),
+                    ];
+
+                    $resposta->assertViewHas(
+                        'estadosOuvirMaisTarde',
+                        static function (array $dados) use ($esperados): bool {
+                            self::assertEquals($esperados, $dados);
+
+                            return true;
+                        },
+                    );
+
+                    $apresentadas = [
+                        ...$apresentadas,
+                        ...$ids,
+                    ];
+                },
+            );
+        }
+
+        self::assertEqualsCanonicalizing(
+            array_keys($estados['seccao-metal-thursday']),
+            $apresentadas,
+        );
+    }
+
+    public function test_detalhes_mantem_limite_de_consultas_com_varias_seccoes(): void
+    {
+        $esperados = $this->obterEstadosEsperados();
+
+        foreach (range(4, 13) as $ordem) {
+            $seccao = SeccaoMetalThursday::factory()
+                ->comDetalhes()
+                ->doTipo($this->seccaoMusica->tipoSeccao)
+                ->paraMetalThursday($this->publicacao)
+                ->naOrdem($ordem)
+                ->create([
+                    'musica_id' => $this->musica->id,
+                    'titulo' => $this->musica->titulo,
+                ]);
+
+            $esperados['seccao-metal-thursday'][$seccao->id] = [
+                'tipo_conteudo' => 'musica',
+                'identificador_conteudo' => $this->musica->id,
+                'guardado_para_ouvir_mais_tarde' => true,
+            ];
+        }
+
+        $this->validarConsultasGuardados(
+            3,
+            function () use ($esperados): void {
+                $this->get(
+                    route('metal-thursday.detalhes', $this->publicacao),
+                )
+                    ->assertOk()
+                    ->assertViewHas(
+                        'estadosOuvirMaisTarde',
+                        static function (array $dados) use ($esperados): bool {
+                            self::assertEquals($esperados, $dados);
+
+                            return true;
+                        },
+                    );
+            },
+        );
+    }
+
+    /**
+     * @param  callable(): void  $operacao
+     */
+    private function validarConsultasGuardados(
+        int $quantidadeEsperada,
+        callable $operacao,
+    ): void {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $operacao();
+
+            $consultas = array_filter(
+                DB::getQueryLog(),
+                static fn (array $consulta): bool => str_contains(
+                    strtolower($consulta['query']),
+                    'conteudos_ouvir_mais_tarde',
+                ),
+            );
+
+            self::assertCount(
+                $quantidadeEsperada,
+                $consultas,
+                'Numero inesperado de consultas aos guardados.',
+            );
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 
     public function test_publicacao_preparada_nao_carrega_estados(): void
