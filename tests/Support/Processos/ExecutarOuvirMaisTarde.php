@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\MetalThursday\SeccaoMetalThursday;
+use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+
+try {
+    if (
+        PHP_SAPI !== 'cli'
+        || count($argv) !== 5
+        || ! in_array($argv[4], ['0', '1'], true)
+    ) {
+        throw new RuntimeException('Argumentos inválidos.');
+    }
+
+    $raiz = dirname(__DIR__, 3);
+
+    require $raiz.'/vendor/autoload.php';
+
+    if (is_file($raiz.'/bootstrap/cache/config.php')) {
+        throw new RuntimeException('Configuração em cache.');
+    }
+
+    $app = require $raiz.'/bootstrap/app.php';
+
+    $app->make(Kernel::class)->bootstrap();
+
+    if (
+        ! $app->environment('testing')
+        || config('database.default') !== 'mariadb'
+        || DB::selectOne('SELECT DATABASE() AS nome')->nome !== 'metalthursday_testes'
+        || config('queue.default') !== 'sync'
+        || config('mail.default') !== 'memoria'
+        || config('cache.default') !== 'array'
+        || config('session.driver') !== 'array'
+    ) {
+        throw new RuntimeException('Ambiente de testes incorreto.');
+    }
+
+    $identificadorSeccao = (int) $argv[1];
+    $identificadorUtilizador = (int) $argv[2];
+    $identificadorMusica = (int) $argv[3];
+    $guardar = $argv[4] === '1';
+
+    $origem = SeccaoMetalThursday::query()
+        ->findOrFail($identificadorSeccao);
+
+    $ligacao = DB::selectOne(
+        'SELECT CONNECTION_ID() AS identificador',
+    );
+
+    fwrite(
+        STDOUT,
+        'LIGACAO:'.$ligacao->identificador.PHP_EOL,
+    );
+
+    fflush(STDOUT);
+
+    $sinalEmitido = false;
+
+    DB::connection()->beforeExecuting(
+        static function (string $sql) use (&$sinalEmitido): void {
+            $sql = strtolower($sql);
+
+            if (
+                ! $sinalEmitido
+                && str_contains($sql, 'metal_thursdays')
+                && str_contains($sql, 'for update')
+            ) {
+                $sinalEmitido = true;
+
+                fwrite(STDOUT, "A_TENTAR_BLOQUEIO\n");
+                fflush(STDOUT);
+            }
+        },
+    );
+
+    $estado = app(ServicoOuvirMaisTarde::class)
+        ->definirEstado(
+            $origem,
+            $identificadorUtilizador,
+            $guardar,
+            'musica',
+            $identificadorMusica,
+        );
+
+    fwrite(
+        STDOUT,
+        'RESULTADO:'.($estado ? '1' : '0').PHP_EOL,
+    );
+
+    fflush(STDOUT);
+
+    exit(0);
+
+} catch (Throwable $erro) {
+    fwrite(
+        STDERR,
+        get_class($erro).': '.$erro->getMessage().PHP_EOL,
+    );
+
+    exit(1);
+}
