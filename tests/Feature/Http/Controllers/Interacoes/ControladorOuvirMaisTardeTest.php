@@ -289,6 +289,102 @@ final class ControladorOuvirMaisTardeTest extends TestCase
         $this->assertDatabaseCount(self::TABELA, 0);
     }
 
+    #[Test]
+    public function partilha_limite_entre_guardar_e_remover(): void
+    {
+        config([
+            'interacoes.limites_pedidos_http.escritas_por_minuto' => 2,
+        ]);
+
+        [$endereco, $dados] = $this->criarPedido('musica');
+
+        $utilizador = Utilizador::factory()->create();
+
+        $this->actingAs($utilizador, 'sessao');
+
+        $this->postJson($endereco, $dados)
+            ->assertOk();
+
+        $guardado = $utilizador
+            ->conteudosOuvirMaisTarde()
+            ->sole();
+
+        $this->postJson($endereco, $dados)
+            ->assertOk();
+
+        $enderecoRemocao = route('ouvir-mais-tarde.remover', [
+            'identificadorRegisto' => $guardado->id,
+        ]);
+
+        $resposta = $this->deleteJson($enderecoRemocao)
+            ->assertStatus(429);
+
+        $resposta->assertHeader('Retry-After');
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $guardado->id,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $dados['identificador_conteudo'],
+        ]);
+
+        $this->travel(61)->seconds();
+
+        $this->deleteJson($enderecoRemocao)
+            ->assertNoContent();
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+    }
+
+    #[Test]
+    public function limite_de_escrita_e_independente_por_utilizador(): void
+    {
+        config([
+            'interacoes.limites_pedidos_http.escritas_por_minuto' => 2,
+        ]);
+
+        [$endereco, $dados] = $this->criarPedido('musica');
+
+        $primeiro = Utilizador::factory()->create();
+        $segundo = Utilizador::factory()->create();
+
+        $this->actingAs($primeiro, 'sessao');
+
+        $this->postJson($endereco, $dados)
+            ->assertOk();
+
+        $guardado = $primeiro
+            ->conteudosOuvirMaisTarde()
+            ->sole();
+
+        $this->deleteJson(route('ouvir-mais-tarde.remover', [
+            'identificadorRegisto' => $guardado->id,
+        ]))->assertNoContent();
+
+        $this->postJson($endereco, $dados)
+            ->assertStatus(429);
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+
+        $this->actingAs($segundo, 'sessao');
+
+        $this->postJson($endereco, $dados)
+            ->assertOk();
+
+        $this->assertDatabaseCount(self::TABELA, 1);
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'utilizador_id' => $segundo->id,
+            'musica_id' => $dados['identificador_conteudo'],
+        ]);
+
+        $this->actingAs($primeiro, 'sessao');
+
+        $this->postJson($endereco, $dados)
+            ->assertStatus(429);
+
+        $this->assertDatabaseCount(self::TABELA, 1);
+    }
+
     /**
      * @return array{string, array<string, mixed>}
      */
