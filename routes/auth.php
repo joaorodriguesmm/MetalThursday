@@ -11,6 +11,7 @@ use App\Http\Controllers\Autenticacao\ControladorVerificacaoEmail;
 use App\Http\Controllers\Utilizadores\ControladorPalavraPasse;
 use App\Http\Controllers\Utilizadores\ControladorPerfil;
 use App\Http\Controllers\Utilizadores\ControladorPermissoesEmail;
+use App\Http\Controllers\Utilizadores\ControladorPreferenciasAudicao;
 use App\Http\Controllers\Utilizadores\ControladorPreferenciasVisualizacao;
 use App\Models\Autenticacao\Convite;
 use Illuminate\Support\Facades\Route;
@@ -289,6 +290,16 @@ Route::middleware([
                         ],
                     )->name(
                         'visualizacao.atualizar',
+                    );
+
+                    Route::patch(
+                        'preferencias-audicao',
+                        [
+                            ControladorPreferenciasAudicao::class,
+                            'atualizar',
+                        ],
+                    )->name(
+                        'audicao.atualizar',
                     );
 
                     Route::put(

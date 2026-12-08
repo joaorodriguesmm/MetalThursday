@@ -37,6 +37,10 @@
             )
 
             @include(
+                'utilizadores.perfil.parciais._preferencias-audicao'
+            )
+
+            @include(
                 'utilizadores.perfil.parciais._palavra-passe'
             )
         </div>
