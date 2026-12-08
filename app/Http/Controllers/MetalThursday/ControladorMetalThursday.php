@@ -21,6 +21,7 @@ use App\Models\Musica\Artista;
 use App\Notifications\NotificacaoUtilizadorNomeado;
 use App\Resultados\MetalThursday\MetalThursdayCriada;
 use App\Servicos\Interacoes\ServicoDesativacaoMencoes;
+use App\Servicos\Interacoes\ServicoEstadosOuvirMaisTarde;
 use App\Servicos\MetalThursday\ServicoConfiguracaoInterfaceMetalThursday;
 use App\Servicos\MetalThursday\ServicoControlosListagemMetalThursday;
 use App\Servicos\MetalThursday\ServicoInteracoesListagemMetalThursday;
@@ -167,6 +168,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         ServicoControlosListagemMetalThursday $servicoControlosListagem,
         ServicoPaginacaoListagemMetalThursday $servicoPaginacaoListagem,
         ServicoInteracoesListagemMetalThursday $servicoInteracoesListagem,
+        ServicoEstadosOuvirMaisTarde $servicoEstadosOuvirMaisTarde,
     ): View {
         $this->authorize(
             'viewAny',
@@ -196,6 +198,12 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         $registosMetalThursday = null;
         $seccoesSimplificadas = null;
         $dadosInteracoesListagem = [];
+
+        /** @var list<int> $identificadoresMetalThursdays */
+        $identificadoresMetalThursdays = [];
+
+        /** @var list<int> $identificadoresSeccoes */
+        $identificadoresSeccoes = [];
 
         if (
             $tipoVista
@@ -234,12 +242,6 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'comentariosComConteudo as comentarios_count',
             ]);
 
-            /** @var list<int> $identificadoresMetalThursdays */
-            $identificadoresMetalThursdays = [];
-
-            /** @var list<int> $identificadoresSeccoes */
-            $identificadoresSeccoes = [];
-
             foreach ($registosPagina as $metalThursday) {
                 $identificadoresMetalThursdays[] =
                     $metalThursday->id;
@@ -268,6 +270,21 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             );
         }
 
+        if ($seccoesSimplificadas !== null) {
+            /** @var Collection<int, SeccaoMetalThursday> $seccoesPagina */
+            $seccoesPagina = $seccoesSimplificadas->getCollection();
+
+            foreach ($seccoesPagina as $seccao) {
+                $identificadoresSeccoes[] = $seccao->id;
+            }
+        }
+
+        $estadosOuvirMaisTarde = $servicoEstadosOuvirMaisTarde->obter(
+            $identificadoresMetalThursdays,
+            $identificadoresSeccoes,
+            $identificadorUtilizador,
+        );
+
         return view(
             'metal-thursday.indice',
             [
@@ -278,6 +295,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'seccoesSimplificadas' => $seccoesSimplificadas,
 
                 'dadosInteracoesListagem' => $dadosInteracoesListagem,
+
+                'estadosOuvirMaisTarde' => $estadosOuvirMaisTarde,
 
                 'configuracaoListagemMetalThursday' => $this
                     ->servicoConfiguracaoInterface
@@ -642,6 +661,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
      */
     public function detalhes(
         MetalThursday $metalThursday,
+        ServicoEstadosOuvirMaisTarde $servicoEstadosOuvirMaisTarde,
     ): View {
         $utilizador =
             $this->obterUtilizadorAutenticado();
@@ -664,10 +684,37 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             $this->obterIdentificadorUtilizadorAutenticado(),
         );
 
+        $estadosOuvirMaisTarde = [
+            'metal-thursday' => [],
+            'seccao-metal-thursday' => [],
+        ];
+
+        if ($metalThursday->estaPublicada()) {
+            $identificadoresSeccoes = [];
+
+            foreach ($metalThursday->seccoes as $seccao) {
+                if (! $seccao instanceof SeccaoMetalThursday) {
+                    throw new LogicException(
+                        'A relação "seccoes" contém um modelo inesperado.',
+                    );
+                }
+
+                $identificadoresSeccoes[] = $seccao->id;
+            }
+
+            $estadosOuvirMaisTarde = $servicoEstadosOuvirMaisTarde->obter(
+                [$metalThursday->id],
+                $identificadoresSeccoes,
+                $utilizador->id,
+            );
+        }
+
         return view(
             'metal-thursday.detalhes',
             [
                 'metalThursday' => $metalThursday,
+
+                'estadosOuvirMaisTarde' => $estadosOuvirMaisTarde,
 
                 ...$this->obterDadosAvaliacao(),
             ],
