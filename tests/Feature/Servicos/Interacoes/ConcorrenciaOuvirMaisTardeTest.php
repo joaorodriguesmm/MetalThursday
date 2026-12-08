@@ -10,6 +10,7 @@ use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Musica;
+use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
@@ -131,11 +132,223 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
             }
         }
 
+        // A música está guardada. A remoção termina antes do novo pedido
+        // para guardar, que se encontra bloqueado na primeira publicação.
+        $this->executarEstadosOpostos(
+            $primeira,
+            $segunda,
+            $utilizador->id,
+            $musica->id,
+            true,
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 1);
+
+        $registoAntigo = $utilizador
+            ->conteudosOuvirMaisTarde()
+            ->sole();
+
+        $processo = $this->criarProcesso(
+            $primeira->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+        );
+
+        $servico = app(ServicoOuvirMaisTarde::class);
+
+        // A remoção direta termina antes de o pedido concorrente
+        // voltar a guardar a mesma identidade musical.
+        $this->executarComOrigemBloqueada(
+            $primeira,
+            $processo,
+            true,
+            function () use (
+                $servico,
+                $registoAntigo,
+                $utilizador,
+            ): void {
+                $servico->removerRegisto(
+                    $registoAntigo->id,
+                    $utilizador->id,
+                );
+
+                $this->assertDatabaseCount(self::TABELA, 0);
+            },
+        );
+
+        $registoNovo = $utilizador
+            ->conteudosOuvirMaisTarde()
+            ->sole();
+
+        self::assertNotSame(
+            $registoAntigo->id,
+            $registoNovo->id,
+        );
+
+        self::assertSame(
+            $musica->id,
+            $registoNovo->musica_id,
+        );
+
+        // Um pedido antigo de remoção não pode remover o novo registo.
+        $servico->removerRegisto(
+            $registoAntigo->id,
+            $utilizador->id,
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 1);
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $registoNovo->id,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        $servico->removerRegisto(
+            $registoNovo->id,
+            $utilizador->id,
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+
+        // Agora a música não está guardada. O pedido para guardar
+        // termina antes do pedido concorrente para remover.
+        $this->executarEstadosOpostos(
+            $primeira,
+            $segunda,
+            $utilizador->id,
+            $musica->id,
+            false,
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+
         $this->assertDatabaseCount('audicoes', 0);
         $this->assertDatabaseCount('avaliacoes', 0);
         $this->assertDatabaseCount('notificacoes', 0);
         $this->assertDatabaseCount('trabalhos_fila', 0);
         $this->assertDatabaseCount('trabalhos_fila_falhados', 0);
+    }
+
+    /**
+     * Executa operações opostas, controlando a sua ordem de conclusão.
+     */
+    private function executarEstadosOpostos(
+        SeccaoMetalThursday $primeira,
+        SeccaoMetalThursday $segunda,
+        int $utilizador,
+        int $musica,
+        bool $guardarPorUltimo,
+    ): void {
+        $primeiroProcesso = $this->criarProcesso(
+            $primeira->id,
+            $utilizador,
+            $musica,
+            $guardarPorUltimo,
+        );
+
+        $segundoProcesso = $this->criarProcesso(
+            $segunda->id,
+            $utilizador,
+            $musica,
+            ! $guardarPorUltimo,
+        );
+
+        try {
+            $this->executarComOrigemBloqueada(
+                $primeira,
+                $primeiroProcesso,
+                $guardarPorUltimo,
+                function () use (
+                    $segundoProcesso,
+                    $guardarPorUltimo,
+                ): void {
+                    $segundoProcesso->start();
+
+                    $this->confirmarResultadoProcesso(
+                        $segundoProcesso,
+                        ! $guardarPorUltimo,
+                    );
+                },
+            );
+        } finally {
+            if ($segundoProcesso->isRunning()) {
+                $segundoProcesso->stop(1);
+            }
+        }
+    }
+
+    /**
+     * Mantém um pedido bloqueado enquanto outra operação é executada.
+     *
+     * @param  callable(): void  $operacao
+     */
+    private function executarComOrigemBloqueada(
+        SeccaoMetalThursday $seccao,
+        Process $processo,
+        bool $estadoEsperado,
+        callable $operacao,
+    ): void {
+        try {
+            DB::transaction(function () use (
+                $seccao,
+                $processo,
+                $operacao,
+            ): void {
+                MetalThursday::query()
+                    ->whereKey($seccao->metal_thursday_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $processo->start();
+
+                $this->aguardarTentativasBloqueio([$processo]);
+
+                $operacao();
+
+                self::assertTrue(
+                    $processo->isRunning(),
+                    'O primeiro processo deveria continuar bloqueado.',
+                );
+
+                self::assertStringNotContainsString(
+                    'RESULTADO:',
+                    $processo->getOutput(),
+                );
+            });
+
+            $this->confirmarResultadoProcesso(
+                $processo,
+                $estadoEsperado,
+            );
+        } finally {
+            if ($processo->isRunning()) {
+                $processo->stop(1);
+            }
+        }
+
+        self::assertSame(0, DB::transactionLevel());
+    }
+
+    private function confirmarResultadoProcesso(
+        Process $processo,
+        bool $estadoEsperado,
+    ): void {
+        $codigo = $processo->wait();
+
+        self::assertSame(
+            0,
+            $codigo,
+            $processo->getOutput().
+                PHP_EOL.
+                $processo->getErrorOutput(),
+        );
+
+        self::assertStringContainsString(
+            'RESULTADO:'.($estadoEsperado ? '1' : '0'),
+            $processo->getOutput(),
+        );
     }
 
     private function executarSimultaneamente(
