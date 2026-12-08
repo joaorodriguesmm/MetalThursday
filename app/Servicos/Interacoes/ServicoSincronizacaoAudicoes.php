@@ -20,6 +20,10 @@ use LogicException;
  */
 final class ServicoSincronizacaoAudicoes
 {
+    public function __construct(
+        private readonly ServicoRemocaoAutomaticaOuvirMaisTarde $remocaoAutomatica = new ServicoRemocaoAutomaticaOuvirMaisTarde,
+    ) {}
+
     public function alternar(
         MetalThursday $publicacao,
         MetalThursday|SeccaoMetalThursday $audivel,
@@ -114,6 +118,13 @@ final class ServicoSincronizacaoAudicoes
             $identificadorUtilizador,
             $audicaoGlobal,
             $estadoGlobal,
+        );
+
+        $this->remocaoAutomatica->removerAposAudicao(
+            $publicacao,
+            $identificadorUtilizador,
+            array_values(array_diff($pretendidas, $ouvidas)),
+            $estadoGlobal && $audicaoGlobal === null,
         );
 
         return $estado;
