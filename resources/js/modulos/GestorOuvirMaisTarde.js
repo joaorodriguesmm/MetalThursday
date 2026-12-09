@@ -50,6 +50,17 @@ export default class GestorOuvirMaisTarde {
             this.tratadorClique,
         );
 
+        this.tratadorSincronizacao = (evento) => {
+            if (evento instanceof CustomEvent) {
+                this.sincronizarAposAudicao(evento.detail);
+            }
+        };
+
+        document.addEventListener(
+            'metalthursday:guardados-sincronizados',
+            this.tratadorSincronizacao,
+        );
+
         this.observador = new MutationObserver((alteracoes) => {
             for (const alteracao of alteracoes) {
                 for (const elemento of alteracao.addedNodes) {
@@ -380,7 +391,7 @@ export default class GestorOuvirMaisTarde {
             let existemEstadosIncertos = false;
 
             for (const elemento of atuais) {
-                if (confirmado && pedido.botoes.has(elemento)) {
+                if (confirmado && !pedido.invalidado && pedido.botoes.has(elemento)) {
                     this.apresentarEstado(elemento, guardar);
                 } else {
                     this.apresentarEstadoIncerto(elemento);
@@ -411,12 +422,105 @@ export default class GestorOuvirMaisTarde {
     }
 
     /**
+     * Valida integralmente os estados antes de alterar os botoes.
+     */
+    validarEstadosSincronizados(estados) {
+        if (!Array.isArray(estados)) {
+            return null;
+        }
+
+        const chaves = new Set();
+
+        for (const estado of estados) {
+            if (
+                estado === null
+                || typeof estado !== 'object'
+                || Array.isArray(estado)
+                || !TIPOS_CONTEUDO.includes(estado.tipo_conteudo)
+                || !Number.isSafeInteger(estado.identificador_conteudo)
+                || estado.identificador_conteudo < 1
+                || estado.guardado_para_ouvir_mais_tarde !== false
+            ) {
+                return null;
+            }
+
+            const chave = `${estado.tipo_conteudo}:${estado.identificador_conteudo}`;
+
+            if (chaves.has(chave)) {
+                return null;
+            }
+
+            chaves.add(chave);
+        }
+
+        return chaves;
+    }
+
+    /**
+     * Sincroniza as identidades canonicas confirmadas pela audicao.
+     */
+    sincronizarAposAudicao(detalhes) {
+        if (!this.ativo) {
+            return;
+        }
+
+        const chaves = this.validarEstadosSincronizados(
+            detalhes?.estados,
+        );
+
+        const respostaValida = chaves !== null
+            && detalhes?.falha === false;
+
+        let existemEstadosIncertos = false;
+
+        for (const botao of this.obterBotoes()) {
+            const dados = this.obterDados(botao);
+
+            if (dados === null) {
+                continue;
+            }
+
+            if (respostaValida && !chaves.has(dados.chave)) {
+                continue;
+            }
+
+            const pendente = this.pedidos.get(dados.chave);
+
+            if (pendente !== undefined) {
+                pendente.invalidado = true;
+                existemEstadosIncertos = true;
+
+                continue;
+            }
+
+            if (respostaValida) {
+                this.apresentarEstado(botao, false);
+            } else {
+                this.apresentarEstadoIncerto(botao);
+                existemEstadosIncertos = true;
+            }
+        }
+
+        if (existemEstadosIncertos && detalhes?.falha !== true) {
+            void GestorAlertas.mostrarAviso(
+                MENSAGEM_ESTADO_INCERTO,
+            );
+        }
+    }
+
+
+    /**
      * Desativa o gestor sem assumir o cancelamento de escritas remotas.
      */
     destruir() {
         this.ativo = false;
 
         this.observador.disconnect();
+
+        document.removeEventListener(
+            'metalthursday:guardados-sincronizados',
+            this.tratadorSincronizacao,
+        );
 
         this.contentor.removeEventListener(
             'click',

@@ -211,6 +211,7 @@ describe('GestorOuvirMaisTarde', () => {
             data: {
                 marcado_como_ouvido: true,
                 numero_audicoes: 1,
+                guardados_sincronizados: [],
             },
         });
 
@@ -252,6 +253,7 @@ describe('GestorOuvirMaisTarde', () => {
             data: {
                 marcado_como_ouvido: true,
                 numero_audicoes: 1,
+                guardados_sincronizados: [],
             },
         });
 
@@ -317,6 +319,7 @@ describe('GestorOuvirMaisTarde', () => {
             data: {
                 marcado_como_ouvido: true,
                 numero_audicoes: 1,
+                guardados_sincronizados: [],
             },
         });
 
@@ -357,6 +360,7 @@ describe('GestorOuvirMaisTarde', () => {
             data: {
                 marcado_como_ouvido: true,
                 numero_audicoes: 1,
+                guardados_sincronizados: [],
             },
         });
 
@@ -368,6 +372,266 @@ describe('GestorOuvirMaisTarde', () => {
         expect(pedido).toHaveBeenCalledTimes(2);
         expect(obterBotao(10).dataset.estadoOuvirMaisTarde)
             .toBe('false');
+    });
+
+    function estadoNaoGuardado(tipo = 'musica', identificador = 50) {
+        return {
+            tipo_conteudo: tipo,
+            identificador_conteudo: identificador,
+            guardado_para_ouvir_mais_tarde: false,
+        };
+    }
+
+    function emitirSincronizacao(estados, falha = false) {
+        document.dispatchEvent(new CustomEvent(
+            'metalthursday:guardados-sincronizados',
+            {
+                detail: {
+                    estados,
+                    falha,
+                },
+            },
+        ));
+    }
+
+    function prepararGuardadosExistentes() {
+        for (const origem of [10, 20, 30]) {
+            gestor.apresentarEstado(obterBotao(origem), true);
+        }
+    }
+
+    it('sincroniza guardados de uma audicao confirmada pelo servidor', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+
+        prepararGuardadosExistentes();
+
+        pedido.mockResolvedValueOnce({
+            data: {
+                marcado_como_ouvido: true,
+                numero_audicoes: 1,
+                guardados_sincronizados: [
+                    estadoNaoGuardado(),
+                ],
+            },
+        });
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        for (const origem of [10, 20]) {
+            const botao = obterBotao(origem);
+
+            expect(botao.dataset.estadoOuvirMaisTarde).toBe('false');
+            expect(botao.getAttribute('aria-pressed')).toBe('false');
+            expect(botao.classList.contains('btn-secondary')).toBe(true);
+            expect(botao.querySelector('.bi-bookmark')).not.toBeNull();
+            expect(botao.disabled).toBe(false);
+        }
+
+        expect(obterBotao(30).dataset.estadoOuvirMaisTarde)
+            .toBe('true');
+
+        expect(contexto.aviso).not.toHaveBeenCalled();
+    });
+
+    it('preserva guardados quando o servidor devolve uma lista vazia', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+
+        prepararGuardadosExistentes();
+
+        pedido.mockResolvedValueOnce({
+            data: {
+                marcado_como_ouvido: true,
+                numero_audicoes: 1,
+                guardados_sincronizados: [],
+            },
+        });
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        for (const origem of [10, 20, 30]) {
+            expect(obterBotao(origem).dataset.estadoOuvirMaisTarde)
+                .toBe('true');
+        }
+
+        expect(contexto.aviso).not.toHaveBeenCalled();
+    });
+
+    it('sincroniza varios tipos de conteudo sem confundir identificadores', () => {
+        document.getElementById('conteudos')
+            .insertAdjacentHTML(
+                'beforeend',
+                criarBotao(40, 'metal_thursday', 40, true),
+            );
+
+        iniciar();
+
+        prepararGuardadosExistentes();
+
+        emitirSincronizacao([
+            estadoNaoGuardado('metal_thursday', 40),
+            estadoNaoGuardado('lancamento', 50),
+        ]);
+
+        expect(obterBotao(40).dataset.estadoOuvirMaisTarde).toBe('false');
+        expect(obterBotao(30).dataset.estadoOuvirMaisTarde).toBe('false');
+        expect(obterBotao(10).dataset.estadoOuvirMaisTarde).toBe('true');
+        expect(obterBotao(20).dataset.estadoOuvirMaisTarde).toBe('true');
+    });
+
+    it('sincroniza guardados mesmo quando o botao de audicao foi removido', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+        const pendente = criarPedidoPendente();
+
+        prepararGuardadosExistentes();
+
+        pedido.mockReturnValueOnce(pendente.promessa);
+
+        const operacao = contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        contexto.audicao.closest('.cartao-metal-thursday').remove();
+
+        pendente.resolver({
+            data: {
+                marcado_como_ouvido: true,
+                numero_audicoes: 1,
+                guardados_sincronizados: [
+                    estadoNaoGuardado(),
+                ],
+            },
+        });
+
+        await operacao;
+
+        expect(obterBotao(10).dataset.estadoOuvirMaisTarde).toBe('false');
+        expect(obterBotao(20).dataset.estadoOuvirMaisTarde).toBe('false');
+        expect(obterBotao(30).dataset.estadoOuvirMaisTarde).toBe('true');
+    });
+
+    it.each([
+        ['ausente', undefined],
+        ['nula', null],
+        ['tipo incorreto', [estadoNaoGuardado('outro')]],
+        ['identificador invalido', [estadoNaoGuardado('musica', 0)]],
+        ['estado invalido', [{
+            ...estadoNaoGuardado(),
+            guardado_para_ouvir_mais_tarde: true,
+        }]],
+        ['identidade duplicada', [
+            estadoNaoGuardado(),
+            estadoNaoGuardado(),
+        ]],
+        ['lista parcialmente invalida', [
+            estadoNaoGuardado(),
+            null,
+        ]],
+    ])('rejeita integralmente uma sincronizacao %s', (_descricao, estados) => {
+        iniciar();
+
+        const aviso = vi.spyOn(GestorAlertas, 'mostrarAviso')
+            .mockResolvedValue(undefined);
+
+        prepararGuardadosExistentes();
+
+        emitirSincronizacao(estados);
+
+        for (const origem of [10, 20, 30]) {
+            const botao = obterBotao(origem);
+
+            expect(botao.dataset.estadoOuvirMaisTarde).toBe('desconhecido');
+            expect(botao.disabled).toBe(true);
+            expect(botao.hasAttribute('aria-pressed')).toBe(false);
+        }
+
+        expect(aviso).toHaveBeenCalledTimes(1);
+    });
+
+    it('assinala guardados incertos quando o pedido de audicao falha', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+
+        prepararGuardadosExistentes();
+
+        pedido.mockRejectedValueOnce(
+            new Error('Falha de comunicação simulada.'),
+        );
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        for (const origem of [10, 20, 30]) {
+            expect(obterBotao(origem).dataset.estadoOuvirMaisTarde)
+                .toBe('desconhecido');
+
+            expect(obterBotao(origem).disabled).toBe(true);
+        }
+
+        expect(contexto.interacoes.mostrarErroPedido)
+            .toHaveBeenCalledTimes(1);
+
+        expect(contexto.aviso).not.toHaveBeenCalled();
+    });
+
+    it('nao aplica uma resposta de guardados invalidada por uma sincronizacao', async () => {
+        iniciar();
+
+        const pendente = criarPedidoPendente();
+
+        pedido.mockReturnValueOnce(pendente.promessa);
+
+        const operacao = gestor.alternar(obterBotao(10));
+
+        const aviso = vi.spyOn(GestorAlertas, 'mostrarAviso')
+            .mockResolvedValue(undefined);
+
+        emitirSincronizacao([estadoNaoGuardado()]);
+
+        expect(obterBotao(10).disabled).toBe(true);
+
+        pendente.resolver(respostaConfirmada(true));
+
+        await operacao;
+
+        expect(obterBotao(10).dataset.estadoOuvirMaisTarde)
+            .toBe('desconhecido');
+
+        expect(obterBotao(20).dataset.estadoOuvirMaisTarde)
+            .toBe('desconhecido');
+
+        expect(aviso).toHaveBeenCalledTimes(1);
+        expect(erro).toHaveBeenCalledTimes(1);
+        expect(sucesso).not.toHaveBeenCalled();
+    });
+
+    it('ignora sincronizacoes depois de destruir o gestor', () => {
+        iniciar();
+
+        prepararGuardadosExistentes();
+
+        gestor.destruir();
+
+        emitirSincronizacao([estadoNaoGuardado()]);
+
+        expect(obterBotao(10).dataset.estadoOuvirMaisTarde).toBe('true');
+        expect(obterBotao(20).dataset.estadoOuvirMaisTarde).toBe('true');
+        expect(obterBotao(10).disabled).toBe(true);
     });
 
     it('ativa apenas botoes com identidade e endereco validos', () => {

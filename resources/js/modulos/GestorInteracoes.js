@@ -429,6 +429,7 @@ class GestorInteracoes {
         const estadosBotoesAudicao = new Map();
         let pedidoIniciado = false;
         let elementoEliminado = false;
+        let respostaAudicaoRecebida = false;
 
         try {
             if (
@@ -466,13 +467,27 @@ class GestorInteracoes {
                     this.obterDadosAlternancia(botao, tipo),
                 );
 
-            if (!botao.isConnected) {
-                return;
-            }
-
             const dados = this.eObjeto(resposta.data)
                 ? resposta.data
                 : {};
+
+            if (tipo === 'alternar-audicao') {
+                respostaAudicaoRecebida = true;
+
+                document.dispatchEvent(new CustomEvent(
+                    'metalthursday:guardados-sincronizados',
+                    {
+                        detail: {
+                            estados: dados.guardados_sincronizados,
+                            falha: false,
+                        },
+                    },
+                ));
+            }
+
+            if (!botao.isConnected) {
+                return;
+            }
 
             this.atualizarInterface(
                 botao,
@@ -512,6 +527,22 @@ class GestorInteracoes {
                 void this.mostrarMensagemSucesso(mensagem);
             }
         } catch (erro) {
+            if (
+                tipo === 'alternar-audicao'
+                && pedidoIniciado
+                && !respostaAudicaoRecebida
+            ) {
+                document.dispatchEvent(new CustomEvent(
+                    'metalthursday:guardados-sincronizados',
+                    {
+                        detail: {
+                            estados: null,
+                            falha: true,
+                        },
+                    },
+                ));
+            }
+
             if (!botao.isConnected) {
                 return;
             }
