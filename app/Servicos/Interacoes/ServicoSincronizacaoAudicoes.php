@@ -30,6 +30,32 @@ final class ServicoSincronizacaoAudicoes
         int $identificadorUtilizador,
         ?bool $estadoDesejado,
     ): bool {
+        return $this->alternarComResultado(
+            $publicacao,
+            $audivel,
+            $identificadorUtilizador,
+            $estadoDesejado,
+        )['marcado_como_ouvido'];
+    }
+
+    /**
+     * Altera as audicoes e devolve os estados confirmados dos guardados.
+     *
+     * @return array{
+     *     marcado_como_ouvido: bool,
+     *     guardados_sincronizados: list<array{
+     *         tipo_conteudo: string,
+     *         identificador_conteudo: int,
+     *         guardado_para_ouvir_mais_tarde: false
+     *     }>
+     * }
+     */
+    public function alternarComResultado(
+        MetalThursday $publicacao,
+        MetalThursday|SeccaoMetalThursday $audivel,
+        int $identificadorUtilizador,
+        ?bool $estadoDesejado,
+    ): array {
         if (
             DB::transactionLevel() < 1
             || ! $publicacao->exists
@@ -76,7 +102,10 @@ final class ServicoSincronizacaoAudicoes
                 $estado,
             );
 
-            return $estado;
+            return [
+                'marcado_como_ouvido' => $estado,
+                'guardados_sincronizados' => [],
+            ];
         }
 
         $audicaoGlobal = $this->obterAudicao(
@@ -120,14 +149,17 @@ final class ServicoSincronizacaoAudicoes
             $estadoGlobal,
         );
 
-        $this->remocaoAutomatica->removerAposAudicao(
+        $guardadosSincronizados = $this->remocaoAutomatica->removerAposAudicao(
             $publicacao,
             $identificadorUtilizador,
             array_values(array_diff($pretendidas, $ouvidas)),
             $estadoGlobal && $audicaoGlobal === null,
         );
 
-        return $estado;
+        return [
+            'marcado_como_ouvido' => $estado,
+            'guardados_sincronizados' => $guardadosSincronizados,
+        ];
     }
 
     /**

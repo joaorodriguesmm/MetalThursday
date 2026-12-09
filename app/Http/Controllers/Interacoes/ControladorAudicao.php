@@ -88,6 +88,11 @@ final class ControladorAudicao extends Controller
          *     audivel: MetalThursday|SeccaoMetalThursday,
          *     estado: EstadoAudicao,
          *     audicoes_sincronizadas: list<EstadoAudicao>,
+         *     guardados_sincronizados: list<array{
+         *         tipo_conteudo: string,
+         *         identificador_conteudo: int,
+         *         guardado_para_ouvir_mais_tarde: false
+         *     }>,
          *     estado_publicacao: EstadoAudicaoMetalThursday
          * } $resultado
          */
@@ -113,8 +118,8 @@ final class ControladorAudicao extends Controller
                     $this->servicoAcessoInteracoes
                         ->garantirAcessoAtivoComBloqueio($identificadorUtilizador);
 
-                    $marcadoComoOuvido = $this->servicoSincronizacaoAudicoes
-                        ->alternar(
+                    $resultadoAudicao = $this->servicoSincronizacaoAudicoes
+                        ->alternarComResultado(
                             $publicacaoBloqueada,
                             $audivelBloqueado,
                             $identificadorUtilizador,
@@ -135,7 +140,7 @@ final class ControladorAudicao extends Controller
 
                     $estado = $estados[$tipo.':'.$audivelBloqueado->id];
 
-                    if ($estado['marcado_como_ouvido'] !== $marcadoComoOuvido) {
+                    if ($estado['marcado_como_ouvido'] !== $resultadoAudicao['marcado_como_ouvido']) {
                         throw new LogicException('Estado de audição inconsistente.');
                     }
 
@@ -143,6 +148,7 @@ final class ControladorAudicao extends Controller
                         'audivel' => $audivelBloqueado,
                         'estado' => $estado,
                         'audicoes_sincronizadas' => array_values($estados),
+                        'guardados_sincronizados' => $resultadoAudicao['guardados_sincronizados'],
                         'estado_publicacao' => $dadosSincronizados['estado_publicacao'],
                     ];
                 },
@@ -165,6 +171,8 @@ final class ControladorAudicao extends Controller
 
             'audicoes_sincronizadas' => $resultado['audicoes_sincronizadas'],
 
+            'guardados_sincronizados' => $resultado['guardados_sincronizados'],
+
             'estado_audicao_publicacao' => $resultado['estado_publicacao']->value,
 
             'mensagem' => match (true) {
@@ -177,7 +185,7 @@ final class ControladorAudicao extends Controller
 
                 default => 'MetalThursday marcada como não ouvida.',
             },
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**

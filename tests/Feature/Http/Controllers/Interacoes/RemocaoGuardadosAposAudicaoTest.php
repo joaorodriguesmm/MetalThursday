@@ -438,6 +438,142 @@ final class RemocaoGuardadosAposAudicaoTest extends TestCase
         );
     }
 
+    public function test_resposta_global_comunica_estados_confirmados_dos_guardados(): void
+    {
+        $this->guardarTodos();
+
+        $this->alternar(
+            $this->publicacao,
+            true,
+            [
+                $this->estadoNaoGuardado('metal_thursday', $this->publicacao->id),
+                $this->estadoNaoGuardado('lancamento', $this->lancamento->id),
+                $this->estadoNaoGuardado('musica', $this->musica->id),
+            ],
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+
+        $this->alternar($this->publicacao, false, []);
+    }
+
+    public function test_resposta_individual_confirma_estado_mesmo_sem_guardado_previo(): void
+    {
+        $this->alternar(
+            $this->seccaoMusica,
+            true,
+            [
+                $this->estadoNaoGuardado('musica', $this->musica->id),
+            ],
+        );
+
+        $this->alternar(
+            $this->seccaoLancamento,
+            true,
+            [
+                $this->estadoNaoGuardado('metal_thursday', $this->publicacao->id),
+                $this->estadoNaoGuardado('lancamento', $this->lancamento->id),
+            ],
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+        $this->assertDatabaseCount('audicoes', 3);
+    }
+
+    public function test_resposta_preserva_conteudos_ouvidos_e_guardados_novamente(): void
+    {
+        $this->guardarTodos();
+
+        $this->alternar(
+            $this->seccaoMusica,
+            true,
+            [
+                $this->estadoNaoGuardado('musica', $this->musica->id),
+            ],
+        );
+
+        $this->guardar($this->seccaoMusica);
+
+        $this->alternar(
+            $this->publicacao,
+            true,
+            [
+                $this->estadoNaoGuardado('metal_thursday', $this->publicacao->id),
+                $this->estadoNaoGuardado('lancamento', $this->lancamento->id),
+            ],
+        );
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'utilizador_id' => $this->utilizador->id,
+            'musica_id' => $this->musica->id,
+        ]);
+
+        $this->alternar($this->publicacao, true, []);
+        $this->alternar($this->seccaoMusica, true, []);
+
+        $this->assertDatabaseCount(self::TABELA, 1);
+    }
+
+    public function test_resposta_sem_remocao_automatica_nao_comunica_alteracoes(): void
+    {
+        $this->guardarTodos();
+
+        $this->utilizador->remover_guardados_ao_ouvir = false;
+        $this->utilizador->saveOrFail();
+
+        $this->alternar($this->seccaoTexto, true, []);
+        $this->alternar($this->publicacao, true, []);
+        $this->alternar($this->publicacao, false, []);
+
+        $this->assertDatabaseCount(self::TABELA, 3);
+    }
+
+    public function test_resposta_nao_repete_identidades_musicais_partilhadas(): void
+    {
+        SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($this->seccaoMusica->tipoSeccao)
+            ->paraMetalThursday($this->publicacao)
+            ->naOrdem(4)
+            ->create([
+                'musica_id' => $this->musica->id,
+                'titulo' => $this->musica->titulo,
+            ]);
+
+        $this->guardarTodos();
+
+        $this->alternar(
+            $this->publicacao,
+            true,
+            [
+                $this->estadoNaoGuardado('metal_thursday', $this->publicacao->id),
+                $this->estadoNaoGuardado('lancamento', $this->lancamento->id),
+                $this->estadoNaoGuardado('musica', $this->musica->id),
+            ],
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+        $this->assertDatabaseCount('audicoes', 4);
+    }
+
+    /**
+     * @return array{
+     *     tipo_conteudo: string,
+     *     identificador_conteudo: int,
+     *     guardado_para_ouvir_mais_tarde: false
+     * }
+     */
+    private function estadoNaoGuardado(
+        string $tipo,
+        int $identificador,
+    ): array {
+        return [
+            'tipo_conteudo' => $tipo,
+            'identificador_conteudo' => $identificador,
+            'guardado_para_ouvir_mais_tarde' => false,
+        ];
+    }
+
     private function guardarTodos(?Utilizador $utilizador = null): void
     {
         $this->guardar($this->publicacao, $utilizador);
@@ -474,15 +610,23 @@ final class RemocaoGuardadosAposAudicaoTest extends TestCase
         );
     }
 
+    /**
+     * @param  list<array{
+     *     tipo_conteudo: string,
+     *     identificador_conteudo: int,
+     *     guardado_para_ouvir_mais_tarde: false
+     * }>|null  $guardadosEsperados
+     */
     private function alternar(
         MetalThursday|SeccaoMetalThursday $audivel,
         bool $estado,
+        ?array $guardadosEsperados = null,
     ): void {
         $tipo = $audivel instanceof MetalThursday
             ? TipoEntidadeInteracao::MetalThursday->value
             : TipoEntidadeInteracao::SeccaoMetalThursday->value;
 
-        $this->postJson(
+        $resposta = $this->postJson(
             route('audicoes.alternar', [
                 'tipoAudivel' => $tipo,
                 'identificadorAudivel' => $audivel->id,
@@ -490,6 +634,21 @@ final class RemocaoGuardadosAposAudicaoTest extends TestCase
             ['estado_desejado' => $estado],
         )
             ->assertOk()
-            ->assertJsonPath('marcado_como_ouvido', $estado);
+            ->assertJsonPath('marcado_como_ouvido', $estado)
+            ->assertJsonStructure([
+                'guardados_sincronizados',
+            ]);
+
+        self::assertStringContainsString(
+            'no-store',
+            (string) $resposta->headers->get('Cache-Control'),
+        );
+
+        if ($guardadosEsperados !== null) {
+            $resposta->assertJsonPath(
+                'guardados_sincronizados',
+                $guardadosEsperados,
+            );
+        }
     }
 }
