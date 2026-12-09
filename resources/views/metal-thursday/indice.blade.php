@@ -81,6 +81,7 @@
             @if ($vistaAtual === $vistaSimplificada)
                 <x-metal-thursday.tabela-vista-simplificada
                     :seccoes-simplificadas="$seccoesSimplificadas"
+                    :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
                 />
             @else
 
@@ -93,6 +94,7 @@
                         :registo-metal-thursday="$registoMetalThursday"
                         :carregar-comentarios-assincronamente="true"
                         :interacoes-listagem="$dadosInteracoesListagem"
+                        :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
                     />
                 @empty
                     <div

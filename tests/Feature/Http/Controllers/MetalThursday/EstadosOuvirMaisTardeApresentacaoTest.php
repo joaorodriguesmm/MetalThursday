@@ -440,6 +440,182 @@ final class EstadosOuvirMaisTardeApresentacaoTest extends TestCase
         }
     }
 
+    public function test_botoes_apresentam_estados_corretos_nas_tres_vistas(): void
+    {
+        $esperados = $this->obterEstadosEsperados();
+
+        $this->validarBotoesGuardados(
+            route('inicio', ['vista' => 'completa']),
+            $esperados,
+            false,
+        );
+
+        $this->validarBotoesGuardados(
+            route('metal-thursday.detalhes', $this->publicacao),
+            $esperados,
+            false,
+        );
+
+        $esperados['metal-thursday'] = [];
+
+        $this->validarBotoesGuardados(
+            route('inicio', ['vista' => 'simplificada']),
+            $esperados,
+            true,
+        );
+    }
+
+    public function test_botoes_excluem_conteudos_sem_identidade_ou_indisponiveis(): void
+    {
+        SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($this->seccaoMusica->tipoSeccao)
+            ->paraMetalThursday($this->publicacao)
+            ->naOrdem(4)
+            ->create([
+                'musica_id' => null,
+                'titulo' => 'Musica sem identidade',
+            ]);
+
+        $this->musica->delete();
+
+        $esperados = $this->obterEstadosEsperados();
+
+        unset(
+            $esperados['seccao-metal-thursday'][$this->seccaoMusica->id],
+        );
+
+        $this->validarBotoesGuardados(
+            route('inicio', ['vista' => 'completa']),
+            $esperados,
+            false,
+        );
+
+        $this->validarBotoesGuardados(
+            route('metal-thursday.detalhes', $this->publicacao),
+            $esperados,
+            false,
+        );
+
+        $esperados['metal-thursday'] = [];
+
+        $this->validarBotoesGuardados(
+            route('inicio', ['vista' => 'simplificada']),
+            $esperados,
+            true,
+        );
+    }
+
+    /**
+     * @param  array<string, array<int, array{
+     *     tipo_conteudo: string,
+     *     identificador_conteudo: int,
+     *     guardado_para_ouvir_mais_tarde: bool
+     * }>>  $esperados
+     */
+    private function validarBotoesGuardados(
+        string $endereco,
+        array $esperados,
+        bool $compacto,
+    ): void {
+        $resposta = $this->get($endereco)->assertOk();
+
+        $documento = new \DOMDocument;
+
+        self::assertTrue(
+            $documento->loadHTML(
+                $resposta->getContent(),
+                LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET,
+            ),
+        );
+
+        $xpath = new \DOMXPath($documento);
+
+        $botoes = $xpath->query(
+            '//button[@data-botao-ouvir-mais-tarde]',
+        );
+
+        self::assertNotFalse($botoes);
+
+        self::assertCount(
+            array_sum(array_map('count', $esperados)),
+            $botoes,
+        );
+
+        $encontrados = [
+            'metal-thursday' => [],
+            'seccao-metal-thursday' => [],
+        ];
+
+        foreach ($botoes as $botao) {
+            self::assertInstanceOf(\DOMElement::class, $botao);
+
+            $tipo = $botao->getAttribute('data-tipo-origem');
+            $id = (int) $botao->getAttribute('data-identificador-origem');
+
+            self::assertArrayHasKey($tipo, $esperados);
+            self::assertArrayHasKey($id, $esperados[$tipo]);
+            self::assertArrayNotHasKey($id, $encontrados[$tipo]);
+
+            $estado = $esperados[$tipo][$id];
+
+            $encontrados[$tipo][$id] = $estado;
+
+            $guardado = $estado['guardado_para_ouvir_mais_tarde'];
+            $valor = $guardado ? 'true' : 'false';
+
+            self::assertSame(
+                $estado['tipo_conteudo'],
+                $botao->getAttribute('data-tipo-conteudo'),
+            );
+
+            self::assertSame(
+                (string) $estado['identificador_conteudo'],
+                $botao->getAttribute('data-identificador-conteudo'),
+            );
+
+            self::assertSame(
+                $valor,
+                $botao->getAttribute('data-estado-ouvir-mais-tarde'),
+            );
+
+            self::assertSame(
+                $valor,
+                $botao->getAttribute('aria-pressed'),
+            );
+
+            self::assertSame(
+                route('ouvir-mais-tarde.definir-estado', [
+                    'tipoOrigem' => $tipo,
+                    'identificadorOrigem' => $id,
+                ]),
+                $botao->getAttribute('data-endereco-ouvir-mais-tarde'),
+            );
+
+            self::assertStringContainsString(
+                $guardado ? 'btn-primary' : 'btn-secondary',
+                $botao->getAttribute('class'),
+            );
+
+            self::assertTrue($botao->hasAttribute('disabled'));
+
+            self::assertNotSame(
+                '',
+                $botao->getAttribute('aria-label'),
+            );
+
+            $textos = $xpath->query(
+                './/*[@data-texto-ouvir-mais-tarde]',
+                $botao,
+            );
+
+            self::assertNotFalse($textos);
+            self::assertCount($compacto ? 0 : 1, $textos);
+        }
+
+        self::assertEquals($esperados, $encontrados);
+    }
+
     public function test_publicacao_preparada_nao_carrega_estados(): void
     {
         $data = CarbonImmutable::today()->addWeek();
@@ -464,6 +640,7 @@ final class EstadosOuvirMaisTardeApresentacaoTest extends TestCase
         try {
             $this->get(route('metal-thursday.detalhes', $preparada))
                 ->assertOk()
+                ->assertDontSee('data-botao-ouvir-mais-tarde', false)
                 ->assertViewHas('estadosOuvirMaisTarde', [
                     'metal-thursday' => [],
                     'seccao-metal-thursday' => [],

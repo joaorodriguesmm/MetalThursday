@@ -77,6 +77,10 @@
                     >
                         Ouvido
                     </th>
+
+                    <th class="text-center" scope="col">
+                        Ouvir mais tarde
+                    </th>
                 </tr>
             </thead>
 
@@ -201,12 +205,30 @@
                                 </span>
                             </button>
                         </td>
+
+                        <td class="text-center">
+                            @php
+                                $estadoGuardado = $estadosOuvirMaisTarde['seccao-metal-thursday'][$linha['identificador']] ?? null;
+                            @endphp
+
+                            @if ($estadoGuardado !== null)
+                                <x-metal-thursday.botao-ouvir-mais-tarde
+                                    :estado="$estadoGuardado"
+                                    tipo-origem="seccao-metal-thursday"
+                                    :identificador-origem="$linha['identificador']"
+                                    :nome-conteudo="$linha['titulo']"
+                                    :compacto="true"
+                                />
+                            @else
+                                <span aria-label="Indisponível">—</span>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>
                         <td
                             class="text-center py-4"
-                            colspan="10"
+                            colspan="11"
                         >
                             Nenhum resultado encontrado.
                         </td>

@@ -353,6 +353,13 @@
                                         }}
                                     </span>
                                 </button>
+
+                                <x-metal-thursday.botao-ouvir-mais-tarde
+                                    :estado="$estadosOuvirMaisTarde['seccao-metal-thursday'][$seccaoPreparada['identificador']] ?? null"
+                                    :tipo-origem="$seccaoPreparada['tipoInteracao']"
+                                    :identificador-origem="$seccaoPreparada['identificador']"
+                                    :nome-conteudo="$seccaoPreparada['tituloApresentacao']"
+                                />
                             </div>
 
                             <div
@@ -573,6 +580,13 @@
                             {{ $interacoesMetalThursday['textoAudicao'] }}
                         </span>
                     </button>
+
+                    <x-metal-thursday.botao-ouvir-mais-tarde
+                        :estado="$estadosOuvirMaisTarde['metal-thursday'][$identificadorMetalThursday] ?? null"
+                        :tipo-origem="$tipoInteracaoMetalThursday"
+                        :identificador-origem="$identificadorMetalThursday"
+                        :nome-conteudo="$tituloMetalThursday"
+                    />
                 </div>
 
                 <div

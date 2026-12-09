@@ -50,6 +50,7 @@
 
     <x-metal-thursday.cartao-vista-completa
         :registo-metal-thursday="$metalThursday"
+        :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
         data-endereco-localizacao-comentario="{{ route('comentarios.localizacao') }}"
         data-identificador-metal-thursday="{{ $metalThursday->id }}"
         class="mb-0"

@@ -208,6 +208,11 @@ final class CartaoVistaCompleta extends Component
     /**
      * Cria uma nova instância do componente.
      *
+     * @param  array<string, array<int, array{
+     *     tipo_conteudo: string,
+     *     identificador_conteudo: int,
+     *     guardado_para_ouvir_mais_tarde: bool
+     * }>>  $estadosOuvirMaisTarde
      * @param  MetalThursday  $registoMetalThursday  MetalThursday apresentada.
      * @param  MapaInteracoesListagem|null  $interacoesListagem  Dados leves
      *                                                           exclusivos da
@@ -222,6 +227,7 @@ final class CartaoVistaCompleta extends Component
         MetalThursday $registoMetalThursday,
         bool $carregarComentariosAssincronamente = false,
         ?array $interacoesListagem = null,
+        public readonly array $estadosOuvirMaisTarde = [],
     ) {
         $this->registoMetalThursday =
             $registoMetalThursday;

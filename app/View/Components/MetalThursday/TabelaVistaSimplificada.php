@@ -83,6 +83,11 @@ final class TabelaVistaSimplificada extends Component
     /**
      * Cria uma nova instância do componente.
      *
+     * @param  array<string, array<int, array{
+     *     tipo_conteudo: string,
+     *     identificador_conteudo: int,
+     *     guardado_para_ouvir_mais_tarde: bool
+     * }>>  $estadosOuvirMaisTarde
      * @param  LengthAwarePaginator<int, SeccaoMetalThursday>  $seccoesSimplificadas  Secções paginadas.
      *
      * @throws LogicException Quando os modelos ou as relações necessárias
@@ -92,6 +97,7 @@ final class TabelaVistaSimplificada extends Component
      */
     public function __construct(
         LengthAwarePaginator $seccoesSimplificadas,
+        public readonly array $estadosOuvirMaisTarde = [],
     ) {
         $this->seccoesSimplificadas =
             $seccoesSimplificadas;
