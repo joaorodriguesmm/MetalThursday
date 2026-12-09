@@ -18,6 +18,9 @@ const SELETORES = Object.freeze({
     interacoes:
         '[data-tipo-interacao], .formulario-comentario',
 
+    guardados:
+        'button[data-botao-ouvir-mais-tarde]',
+
     modais:
         '.modal',
 });
@@ -33,6 +36,11 @@ const CARREGADORES_PREDEFINIDOS = Object.freeze({
     interacoes:
         () => import(
             './GestorInteracoes'
+        ),
+
+    guardados:
+        () => import(
+            './GestorOuvirMaisTarde'
         ),
 
     modais:
@@ -110,6 +118,7 @@ function carregarModuloUmaVez(carregadores, nomeModulo) {
  *
  * @param {{
  *     interacoes: () => Promise<{default: Function}>,
+ *     guardados: () => Promise<{default: Function}>,
  *     modais: () => Promise<{default: Function}>
  * }} carregadores Carregadores dos módulos opcionais.
  *
@@ -122,16 +131,34 @@ async function iniciarModulosGlobais(
 ) {
     const tarefas = [];
 
+    const tarefaGuardados = document.querySelector(
+        SELETORES.guardados,
+    ) !== null
+        ? carregarModuloUmaVez(
+            carregadores,
+            'guardados',
+        )
+        : null;
+
+    if (tarefaGuardados !== null) {
+        tarefas.push(tarefaGuardados);
+    }
+
     if (
         document.querySelector(
             SELETORES.interacoes,
         ) !== null
     ) {
+        const iniciarInteracoes = () => carregarModuloUmaVez(
+            carregadores,
+            'interacoes',
+        );
+
+        // Regista a sincronizacao dos guardados antes das audicoes.
         tarefas.push(
-            carregarModuloUmaVez(
-                carregadores,
-                'interacoes',
-            ),
+            tarefaGuardados === null
+                ? iniciarInteracoes()
+                : tarefaGuardados.then(iniciarInteracoes),
         );
     }
 
