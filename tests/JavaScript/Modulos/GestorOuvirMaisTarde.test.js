@@ -10,6 +10,7 @@ import {
 import axios from '../../../resources/js/modulos/ClienteHttp.js';
 import GestorAlertas from '../../../resources/js/modulos/GestorAlertas.js';
 import GestorOuvirMaisTarde from '../../../resources/js/modulos/GestorOuvirMaisTarde.js';
+import GestorInteracoes from '../../../resources/js/modulos/GestorInteracoes.js';
 
 function criarBotao(
     origem,
@@ -116,6 +117,258 @@ describe('GestorOuvirMaisTarde', () => {
             document.getElementById('conteudos'),
         );
     }
+
+    function prepararInteracoes() {
+        document.getElementById('conteudos')
+            .insertAdjacentHTML('beforeend', `
+                <article
+                    class="cartao-metal-thursday"
+                    id="metal-thursday-42"
+                    data-identificador-metal-thursday="42"
+                >
+                    <button
+                        id="audicao"
+                        type="button"
+                        data-tipo-interacao="alternar-audicao"
+                        data-tipo-audivel="metal-thursday"
+                        data-identificador-audivel="42"
+                        data-estado-audicao="false"
+                        data-endereco="/audicoes/metal-thursday/42"
+                    >
+                        <span data-texto-interacao>
+                            Marcar como ouvida
+                        </span>
+                    </button>
+
+                    <button
+                        id="eliminar"
+                        type="button"
+                        data-tipo-interacao="eliminar"
+                        data-endereco="/metal-thursday/42"
+                        data-seletor-elemento-removivel="#metal-thursday-42"
+                    >
+                        Eliminar
+                    </button>
+                </article>
+            `);
+
+        const interacoes = new GestorInteracoes('#conteudos');
+
+        vi.spyOn(interacoes, 'mostrarErroPedido')
+            .mockResolvedValue(undefined);
+
+        vi.spyOn(interacoes, 'mostrarMensagemSucesso')
+            .mockResolvedValue(undefined);
+
+        const aviso = vi.spyOn(GestorAlertas, 'mostrarAviso')
+            .mockResolvedValue(undefined);
+
+        return {
+            interacoes,
+            aviso,
+            audicao: document.getElementById('audicao'),
+            eliminar: document.getElementById('eliminar'),
+        };
+    }
+
+    it('impede audicoes e eliminacoes enquanto existem guardados pendentes', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+        const pendente = criarPedidoPendente();
+
+        pedido.mockReturnValueOnce(pendente.promessa);
+
+        const eliminar = vi.spyOn(axios, 'delete');
+
+        const confirmar = vi.spyOn(
+            contexto.interacoes,
+            'confirmarEliminacao',
+        ).mockResolvedValue(false);
+
+        const operacao = gestor.alternar(obterBotao(10));
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.eliminar,
+            'eliminar',
+        );
+
+        expect(pedido).toHaveBeenCalledTimes(1);
+        expect(eliminar).not.toHaveBeenCalled();
+        expect(confirmar).not.toHaveBeenCalled();
+        expect(contexto.aviso).toHaveBeenCalledTimes(2);
+
+        pendente.resolver(respostaConfirmada(true));
+
+        await operacao;
+
+        pedido.mockResolvedValueOnce({
+            data: {
+                marcado_como_ouvido: true,
+                numero_audicoes: 1,
+            },
+        });
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        expect(pedido).toHaveBeenCalledTimes(2);
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.eliminar,
+            'eliminar',
+        );
+
+        expect(confirmar).toHaveBeenCalledTimes(1);
+    });
+
+    it('impede guardar em qualquer cartao durante uma audicao', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+        const pendente = criarPedidoPendente();
+
+        pedido.mockReturnValueOnce(pendente.promessa);
+
+        const operacao = contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        await gestor.alternar(obterBotao(10));
+        await gestor.alternar(obterBotao(30));
+
+        expect(pedido).toHaveBeenCalledTimes(1);
+        expect(contexto.aviso).toHaveBeenCalledTimes(2);
+
+        pendente.resolver({
+            data: {
+                marcado_como_ouvido: true,
+                numero_audicoes: 1,
+            },
+        });
+
+        await operacao;
+
+        pedido.mockResolvedValueOnce(respostaConfirmada(true));
+
+        await gestor.alternar(obterBotao(10));
+
+        expect(pedido).toHaveBeenCalledTimes(2);
+        expect(obterBotao(10).dataset.estadoOuvirMaisTarde)
+            .toBe('true');
+    });
+
+    it('protege guardados durante a confirmacao de eliminacao', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+        const confirmacao = criarPedidoPendente();
+
+        vi.spyOn(
+            contexto.interacoes,
+            'confirmarEliminacao',
+        ).mockReturnValue(confirmacao.promessa);
+
+        const operacao = contexto.interacoes.tratarInteracao(
+            contexto.eliminar,
+            'eliminar',
+        );
+
+        await gestor.alternar(obterBotao(10));
+
+        expect(pedido).not.toHaveBeenCalled();
+        expect(contexto.aviso).toHaveBeenCalledTimes(1);
+
+        confirmacao.resolver(false);
+
+        await operacao;
+
+        pedido.mockResolvedValueOnce(respostaConfirmada(true));
+
+        await gestor.alternar(obterBotao(10));
+
+        expect(pedido).toHaveBeenCalledTimes(1);
+        expect(obterBotao(10).dataset.estadoOuvirMaisTarde)
+            .toBe('true');
+    });
+
+    it('liberta a coordenacao quando uma operacao de guardados falha', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+
+        pedido.mockRejectedValueOnce(
+            new Error('Falha simulada.'),
+        );
+
+        await gestor.alternar(obterBotao(10));
+
+        expect(erro).toHaveBeenCalledTimes(1);
+
+        pedido.mockResolvedValueOnce({
+            data: {
+                marcado_como_ouvido: true,
+                numero_audicoes: 1,
+            },
+        });
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        expect(pedido).toHaveBeenCalledTimes(2);
+        expect(contexto.aviso).not.toHaveBeenCalled();
+    });
+
+    it('mantem a coordenacao apos destruir o gestor ate terminar o pedido', async () => {
+        iniciar();
+
+        const contexto = prepararInteracoes();
+        const pendente = criarPedidoPendente();
+
+        pedido.mockReturnValueOnce(pendente.promessa);
+
+        const operacao = gestor.alternar(obterBotao(10));
+
+        gestor.destruir();
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        expect(pedido).toHaveBeenCalledTimes(1);
+        expect(contexto.aviso).toHaveBeenCalledTimes(1);
+
+        pendente.resolver(respostaConfirmada(true));
+
+        await operacao;
+
+        pedido.mockResolvedValueOnce({
+            data: {
+                marcado_como_ouvido: true,
+                numero_audicoes: 1,
+            },
+        });
+
+        await contexto.interacoes.tratarInteracao(
+            contexto.audicao,
+            'alternar-audicao',
+        );
+
+        expect(pedido).toHaveBeenCalledTimes(2);
+        expect(obterBotao(10).dataset.estadoOuvirMaisTarde)
+            .toBe('false');
+    });
 
     it('ativa apenas botoes com identidade e endereco validos', () => {
         obterBotao(20).dataset.enderecoOuvirMaisTarde =

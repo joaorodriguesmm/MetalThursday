@@ -1,5 +1,6 @@
 import axios from './ClienteHttp';
 import GestorAlertas from './GestorAlertas';
+import { iniciarOperacaoGuardados } from './CoordenadorOperacoesAudicao';
 
 const SELETOR_BOTAO = 'button[data-botao-ouvir-mais-tarde]';
 
@@ -318,81 +319,95 @@ export default class GestorOuvirMaisTarde {
 
         const guardar = estadoAnterior === 'false';
 
-        const pedido = {
-            botoes: new Set(this.obterBotoes(dados.chave)),
-        };
+        const libertarOperacao = iniciarOperacaoGuardados();
 
-        this.pedidos.set(dados.chave, pedido);
+        if (libertarOperacao === null) {
+            void GestorAlertas.mostrarAviso(
+                'Conclui a audição ou eliminação em curso antes de alterares os conteúdos guardados.',
+            );
 
-        pedido.botoes.forEach(
-            (elemento) => this.definirOcupado(elemento),
-        );
-
-        let confirmado;
+            return;
+        }
 
         try {
-            const resposta = await axios.post(
-                dados.endereco,
-                {
-                    estado_desejado: guardar,
-                    tipo_conteudo: dados.tipoConteudo,
-                    identificador_conteudo: dados.identificadorConteudo,
-                },
-                {
-                    timeout: 15000,
-                },
+            const pedido = {
+                botoes: new Set(this.obterBotoes(dados.chave)),
+            };
+
+            this.pedidos.set(dados.chave, pedido);
+
+            pedido.botoes.forEach(
+                (elemento) => this.definirOcupado(elemento),
             );
 
-            const resultado = resposta.data;
+            let confirmado;
 
-            if (resultado?.tipo_conteudo !== dados.tipoConteudo
-                || resultado.identificador_conteudo !== dados.identificadorConteudo
-                || resultado.guardado_para_ouvir_mais_tarde !== guardar) {
-                throw new Error('Resposta de guardados inválida.');
+            try {
+                const resposta = await axios.post(
+                    dados.endereco,
+                    {
+                        estado_desejado: guardar,
+                        tipo_conteudo: dados.tipoConteudo,
+                        identificador_conteudo: dados.identificadorConteudo,
+                    },
+                    {
+                        timeout: 15000,
+                    },
+                );
+
+                const resultado = resposta.data;
+
+                if (resultado?.tipo_conteudo !== dados.tipoConteudo
+                    || resultado.identificador_conteudo !== dados.identificadorConteudo
+                    || resultado.guardado_para_ouvir_mais_tarde !== guardar) {
+                    throw new Error('Resposta de guardados inválida.');
+                }
+
+                confirmado = true;
+            } catch {
+                confirmado = false;
             }
 
-            confirmado = true;
-        } catch {
-            confirmado = false;
-        }
-
-        if (!this.ativo
-            || this.pedidos.get(dados.chave) !== pedido) {
-            return;
-        }
-
-        this.pedidos.delete(dados.chave);
-
-        const atuais = this.obterBotoes(dados.chave);
-
-        let existemEstadosIncertos = false;
-
-        for (const elemento of atuais) {
-            if (confirmado && pedido.botoes.has(elemento)) {
-                this.apresentarEstado(elemento, guardar);
-            } else {
-                this.apresentarEstadoIncerto(elemento);
-                existemEstadosIncertos = true;
+            if (!this.ativo
+                || this.pedidos.get(dados.chave) !== pedido) {
+                return;
             }
-        }
 
-        if (atuais.length === 0) {
-            return;
-        }
+            this.pedidos.delete(dados.chave);
 
-        if (existemEstadosIncertos) {
-            await GestorAlertas.mostrarErro(
-                MENSAGEM_ESTADO_INCERTO,
+            const atuais = this.obterBotoes(dados.chave);
+
+            let existemEstadosIncertos = false;
+
+            for (const elemento of atuais) {
+                if (confirmado && pedido.botoes.has(elemento)) {
+                    this.apresentarEstado(elemento, guardar);
+                } else {
+                    this.apresentarEstadoIncerto(elemento);
+                    existemEstadosIncertos = true;
+                }
+            }
+
+            if (atuais.length === 0) {
+                return;
+            }
+
+            if (existemEstadosIncertos) {
+                await GestorAlertas.mostrarErro(
+                    MENSAGEM_ESTADO_INCERTO,
+                );
+
+                return;
+            }
+
+            await GestorAlertas.mostrarSucesso(
+                guardar
+                    ? 'Conteúdo guardado para ouvir mais tarde.'
+                    : 'Conteúdo removido da lista para ouvir mais tarde.',
             );
-
-            return;
+        } finally {
+            libertarOperacao();
         }
-
-        await GestorAlertas.mostrarSucesso(
-            guardar
-                ? 'Conteúdo guardado para ouvir mais tarde.'
-                : 'Conteúdo removido da lista para ouvir mais tarde.',
-        );
     }
 
     /**

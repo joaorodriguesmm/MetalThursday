@@ -1,6 +1,7 @@
 import axios from './ClienteHttp';
 import Tooltip from 'bootstrap/js/dist/tooltip';
 import GestorAlertas from './GestorAlertas';
+import { iniciarOperacaoAudicaoOuEliminacao } from './CoordenadorOperacoesAudicao';
 import { obterEditorMencoes, reporEditorMencoes } from './IntegracaoMencoesComentarios.js';
 import { apresentarTextoComMencoes } from './ApresentadorMencoes.js';
 
@@ -387,6 +388,20 @@ class GestorInteracoes {
             ariaBusy: botao.getAttribute('aria-busy'),
         };
 
+        let libertarOperacaoAudicao = null;
+
+        if (tipo === 'alternar-audicao' || eliminacaoDoCartao) {
+            libertarOperacaoAudicao = iniciarOperacaoAudicaoOuEliminacao();
+
+            if (libertarOperacaoAudicao === null) {
+                void GestorAlertas.mostrarAviso(
+                    'Conclui as alterações aos conteúdos guardados antes de continuares.',
+                );
+
+                return;
+            }
+        }
+
         this.elementosEmProcessamento.add(botao);
 
         if (comentarioEmProcessamento !== null) {
@@ -506,6 +521,8 @@ class GestorInteracoes {
                 botao.dataset.mensagemErro,
             );
         } finally {
+            libertarOperacaoAudicao?.();
+
             this.elementosEmProcessamento.delete(botao);
 
             if (comentarioEmProcessamento !== null) {
