@@ -426,11 +426,19 @@ function iniciarPaginaInicio() {
 
     if (formulario instanceof HTMLFormElement
         && campoVista instanceof HTMLInputElement) {
+        const vistaInicial = campoVista.value;
+
         formulario.addEventListener('formdata', (evento) => {
+            if (campoVista.value !== vistaInicial) {
+                evento.formData.delete('filtro_guardados');
+                evento.formData.delete('filtro_conteudos_guardados');
+            }
+
             if (campoVista.value === configuracao.vistas.completa) {
                 evento.formData.delete('filtro_audicao');
             } else if (campoVista.value === configuracao.vistas.simplificada) {
                 evento.formData.delete('filtro_estado_audicao');
+                evento.formData.delete('filtro_conteudos_guardados');
             }
         });
     }

@@ -330,6 +330,8 @@ export default class GestorOuvirMaisTarde {
 
         const guardar = estadoAnterior === 'false';
 
+        let estadoConfirmado = null;
+
         const libertarOperacao = iniciarOperacaoGuardados();
 
         if (libertarOperacao === null) {
@@ -386,6 +388,14 @@ export default class GestorOuvirMaisTarde {
 
             this.pedidos.delete(dados.chave);
 
+            if (confirmado && !pedido.invalidado) {
+                estadoConfirmado = {
+                    tipo_conteudo: dados.tipoConteudo,
+                    identificador_conteudo: dados.identificadorConteudo,
+                    guardado_para_ouvir_mais_tarde: guardar,
+                };
+            }
+
             const atuais = this.obterBotoes(dados.chave);
 
             let existemEstadosIncertos = false;
@@ -418,6 +428,10 @@ export default class GestorOuvirMaisTarde {
             );
         } finally {
             libertarOperacao();
+
+            if (this.ativo && estadoConfirmado !== null) {
+                this.emitirAtualizacao([estadoConfirmado]);
+            }
         }
     }
 
@@ -501,6 +515,10 @@ export default class GestorOuvirMaisTarde {
             }
         }
 
+        if (respostaValida && chaves.size > 0) {
+            this.emitirAtualizacao(detalhes.estados);
+        }
+
         if (existemEstadosIncertos && detalhes?.falha !== true) {
             void GestorAlertas.mostrarAviso(
                 MENSAGEM_ESTADO_INCERTO,
@@ -508,6 +526,26 @@ export default class GestorOuvirMaisTarde {
         }
     }
 
+
+    /**
+     * Comunica alteracoes confirmadas aos consumidores da listagem.
+     */
+    emitirAtualizacao(estados) {
+        this.contentor.dispatchEvent(new CustomEvent(
+            'metalthursday:guardados-atualizados',
+            {
+                bubbles: true,
+                detail: {
+                    estados: estados.map((estado) => ({
+                        tipo_conteudo: estado.tipo_conteudo,
+                        identificador_conteudo: estado.identificador_conteudo,
+                        guardado_para_ouvir_mais_tarde:
+                            estado.guardado_para_ouvir_mais_tarde,
+                    })),
+                },
+            },
+        ));
+    }
 
     /**
      * Desativa o gestor sem assumir o cancelamento de escritas remotas.

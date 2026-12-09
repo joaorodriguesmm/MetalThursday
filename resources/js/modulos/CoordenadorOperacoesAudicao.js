@@ -56,3 +56,13 @@ export function iniciarOperacaoAudicaoOuEliminacao() {
         }
     };
 }
+
+/**
+ * Indica se existem escritas de audicoes, eliminacoes ou guardados em curso.
+ *
+ * @returns {boolean} Verdadeiro quando existem operacoes pendentes.
+ */
+export function existemOperacoesAudicaoPendentes() {
+    return guardadosPendentes > 0
+        || audicoesOuEliminacoesPendentes > 0;
+}

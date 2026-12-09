@@ -1,4 +1,7 @@
 import GestorAlertas from './GestorAlertas';
+import {
+    existemOperacoesAudicaoPendentes,
+} from './CoordenadorOperacoesAudicao';
 
 /**
  * Atualiza a listagem quando uma audição deixa de corresponder
@@ -34,7 +37,29 @@ export default function iniciarAtualizacaoListagemAudicoes({
 
     const estados = ['por_ouvir', 'parcial', 'ouvidas'];
 
-    if (!estados.includes(filtro)) {
+    const vista = contentor.dataset.vistaAplicada;
+
+    const filtroGuardados = ['sim', 'nao'].includes(
+        contentor.dataset.guardadosAplicado,
+    );
+
+    const filtroConteudosGuardados = vista === 'completa'
+        && ['sim', 'nao'].includes(
+            contentor.dataset.conteudosGuardadosAplicado,
+        );
+
+    const filtraPublicacoesGuardadas =
+        vista === 'completa' && filtroGuardados;
+
+    const filtraConteudosGuardados =
+        filtroConteudosGuardados
+        || (vista === 'simplificada' && filtroGuardados);
+
+    const filtroAudicaoAtivo = estados.includes(filtro);
+
+    if (!filtroAudicaoAtivo
+        && !filtraPublicacoesGuardadas
+        && !filtraConteudosGuardados) {
         return;
     }
 
@@ -45,12 +70,19 @@ export default function iniciarAtualizacaoListagemAudicoes({
     const valoresIniciais = obterValoresFormulario();
     const divergencias = new Set();
 
+    let guardadosAlterados = false;
+    let ativo = true;
+
+    const existemDivergencias = () =>
+        guardadosAlterados || divergencias.size > 0;
+
     let aviso = null;
     let atualizacaoAgendada = false;
     let navegacaoIniciada = false;
 
     const existemImpedimentos = () => {
-        if (GestorAlertas.existemDialogosPendentes()) {
+        if (existemOperacoesAudicaoPendentes()
+            || GestorAlertas.existemDialogosPendentes()) {
             return true;
         }
 
@@ -110,7 +142,10 @@ export default function iniciarAtualizacaoListagemAudicoes({
     };
 
     function atualizar(pedidoManual = false) {
-        if (navegacaoIniciada || divergencias.size === 0) {
+        if (!ativo
+            || !contentor.isConnected
+            || navegacaoIniciada
+            || !existemDivergencias()) {
             return;
         }
 
@@ -137,45 +172,134 @@ export default function iniciarAtualizacaoListagemAudicoes({
         navegar(destino.href);
     }
 
+    function agendarAtualizacao() {
+        if (!existemDivergencias()) {
+            removerAviso();
+
+            return;
+        }
+
+        if (aviso !== null || atualizacaoAgendada) {
+            return;
+        }
+
+        atualizacaoAgendada = true;
+
+        // Aguarda a reposicao dos controlos da interacao concluida.
+        queueMicrotask(() => {
+            atualizacaoAgendada = false;
+            atualizar();
+        });
+    }
+
+    const tratarAudicao = (evento) => {
+        if (!ativo
+            || !filtroAudicaoAtivo
+            || !(evento instanceof CustomEvent)
+            || !(evento.target instanceof HTMLElement)
+            || !evento.target.matches('.cartao-metal-thursday')
+            || !evento.target.isConnected
+            || navegacaoIniciada) {
+            return;
+        }
+
+        const estado = evento.detail?.estadoPublicacao;
+
+        if (!estados.includes(estado)) {
+            return;
+        }
+
+        if (estado === filtro) {
+            divergencias.delete(evento.target);
+        } else {
+            divergencias.add(evento.target);
+        }
+
+        agendarAtualizacao();
+    };
+
+    const tratarGuardados = (evento) => {
+        if (!ativo
+            || !contentor.isConnected
+            || navegacaoIniciada
+            || !(evento instanceof CustomEvent)) {
+            return;
+        }
+
+        const alteracoes = evento.detail?.estados;
+
+        if (!Array.isArray(alteracoes) || alteracoes.length === 0) {
+            return;
+        }
+
+        const chaves = new Set();
+
+        let afetaResultados = false;
+
+        for (const estado of alteracoes) {
+            if (estado === null
+                || typeof estado !== 'object'
+                || Array.isArray(estado)
+                || !['metal_thursday', 'lancamento', 'musica']
+                    .includes(estado.tipo_conteudo)
+                || !Number.isSafeInteger(estado.identificador_conteudo)
+                || estado.identificador_conteudo < 1
+                || typeof estado.guardado_para_ouvir_mais_tarde
+                    !== 'boolean') {
+                return;
+            }
+
+            const chave = estado.tipo_conteudo
+                + ':' + estado.identificador_conteudo;
+
+            if (chaves.has(chave)) {
+                return;
+            }
+
+            chaves.add(chave);
+
+            if (estado.tipo_conteudo === 'metal_thursday'
+                ? filtraPublicacoesGuardadas
+                : filtraConteudosGuardados) {
+                afetaResultados = true;
+            }
+        }
+
+        if (!afetaResultados) {
+            return;
+        }
+
+        // Uma identidade pode tambem afetar resultados noutras paginas.
+        guardadosAlterados = true;
+
+        agendarAtualizacao();
+    };
+
     contentor.addEventListener(
         'metalthursday:audicao-atualizada',
-        (evento) => {
-            if (!(evento instanceof CustomEvent)
-                || !(evento.target instanceof HTMLElement)
-                || !evento.target.matches('.cartao-metal-thursday')
-                || !evento.target.isConnected
-                || navegacaoIniciada) {
-                return;
-            }
-
-            const estado = evento.detail?.estadoPublicacao;
-
-            if (!estados.includes(estado)) {
-                return;
-            }
-
-            if (estado === filtro) {
-                divergencias.delete(evento.target);
-            } else {
-                divergencias.add(evento.target);
-            }
-
-            if (divergencias.size === 0) {
-                removerAviso();
-                return;
-            }
-
-            if (aviso !== null || atualizacaoAgendada) {
-                return;
-            }
-
-            atualizacaoAgendada = true;
-
-            // Aguarda a reposição dos controlos no finally da interação.
-            queueMicrotask(() => {
-                atualizacaoAgendada = false;
-                atualizar();
-            });
-        },
+        tratarAudicao,
     );
+
+    if (filtraPublicacoesGuardadas || filtraConteudosGuardados) {
+        document.addEventListener(
+            'metalthursday:guardados-atualizados',
+            tratarGuardados,
+        );
+    }
+
+    return () => {
+        ativo = false;
+
+        contentor.removeEventListener(
+            'metalthursday:audicao-atualizada',
+            tratarAudicao,
+        );
+
+        document.removeEventListener(
+            'metalthursday:guardados-atualizados',
+            tratarGuardados,
+        );
+
+        removerAviso();
+    };
 }

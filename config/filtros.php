@@ -115,6 +115,19 @@ return [
 
             'filtros' => [
                 [
+                    'chave' => 'conteudos_guardados',
+
+                    'vista' => 'completa',
+
+                    'rotulo' => 'Com conteúdos guardados',
+
+                    'parametro' => 'conteudos_guardados',
+
+                    'tipo' => 'sim_nao',
+
+                    'chaveDados' => null,
+                ],
+                [
                     'chave' => 'autoria_utilizador',
 
                     'rotulo' => 'Da minha autoria',
@@ -155,6 +168,17 @@ return [
                     'rotulo' => 'Que avaliei',
 
                     'parametro' => 'avaliacao',
+
+                    'tipo' => 'sim_nao',
+
+                    'chaveDados' => null,
+                ],
+                [
+                    'chave' => 'guardados',
+
+                    'rotulo' => 'Que guardei',
+
+                    'parametro' => 'guardados',
 
                     'tipo' => 'sim_nao',
 

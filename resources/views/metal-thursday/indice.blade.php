@@ -26,6 +26,9 @@
             class="col-lg-9"
             data-listagem-metal-thursdays
             data-estado-audicao-aplicado="{{ $estadoAudicaoAplicado }}"
+            data-vista-aplicada="{{ $vistaAtual }}"
+            data-guardados-aplicado="{{ $guardadosAplicado }}"
+            data-conteudos-guardados-aplicado="{{ $conteudosGuardadosAplicado }}"
         >
             <x-estado-sessao class="mb-4" />
 

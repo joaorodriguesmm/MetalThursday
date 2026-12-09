@@ -8,7 +8,7 @@ import {
     vi,
 } from 'vitest';
 
-const prepararPagina = async () => {
+const prepararPagina = async (vista = 'completa') => {
     document.body.innerHTML = `
         <script
             id="configuracao-listagem-metal-thursday"
@@ -32,7 +32,7 @@ const prepararPagina = async () => {
             <input
                 id="campo-tipo-vista"
                 type="hidden"
-                value="completa"
+                value="${vista}"
             >
         </form>
 
@@ -336,6 +336,75 @@ it('integra a atualização de audições sem perder comentários', async () => 
         .toContain('Ainda não foi possível atualizar a listagem.');
 
     expect(campo.value).toBe('Comentário por submeter');
+});
+
+it.each(['completa', 'simplificada'])('preserva guardados na mesma vista e remove-os ao alternar de %s', async (vista) => {
+    await prepararPagina(vista);
+
+    const formulario = document.querySelector(
+        '#formulario-filtros-ordenacao',
+    );
+
+    const campoVista = document.querySelector(
+        '#campo-tipo-vista',
+    );
+
+    const vistaInicial = campoVista.value;
+
+    campoVista.name = 'vista';
+
+    formulario.insertAdjacentHTML(
+        'beforeend',
+        '<input name="filtro_guardados" value="sim">'
+        + '<input name="filtro_conteudos_guardados" value="nao">'
+        + '<input name="filtro_autoria_utilizador" value="sim">'
+        + '<input name="pesquisa" value="metal">',
+    );
+
+    const recolherDados = () => {
+        const dados = new FormData(formulario);
+        const evento = new Event('formdata');
+
+        Object.defineProperty(evento, 'formData', {
+            value: dados,
+        });
+
+        formulario.dispatchEvent(evento);
+
+        return dados;
+    };
+
+    const dadosIniciais = recolherDados();
+
+    expect(dadosIniciais.get('vista')).toBe(vistaInicial);
+    expect(dadosIniciais.get('filtro_guardados')).toBe('sim');
+
+    expect(dadosIniciais.get('filtro_conteudos_guardados'))
+        .toBe(vistaInicial === 'completa' ? 'nao' : null);
+
+    let dadosAlternados;
+
+    const submeter = vi.spyOn(
+        formulario,
+        'requestSubmit',
+    ).mockImplementation(() => {
+        dadosAlternados = recolherDados();
+    });
+
+    document.querySelector('#botao-alternar-vista').click();
+
+    expect(submeter).toHaveBeenCalledTimes(1);
+
+    expect(dadosAlternados.get('vista')).toBe(
+        vistaInicial === 'completa' ? 'simplificada' : 'completa',
+    );
+
+    expect(dadosAlternados.has('filtro_guardados')).toBe(false);
+    expect(dadosAlternados.has('filtro_conteudos_guardados')).toBe(false);
+    expect(dadosAlternados.get('filtro_autoria_utilizador')).toBe('sim');
+    expect(dadosAlternados.get('pesquisa')).toBe('metal');
+
+    submeter.mockRestore();
 });
 
 it.each([

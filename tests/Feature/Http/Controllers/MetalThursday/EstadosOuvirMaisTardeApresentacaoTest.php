@@ -129,6 +129,409 @@ final class EstadosOuvirMaisTardeApresentacaoTest extends TestCase
         $this->actingAs($this->utilizador, 'sessao');
     }
 
+    public function test_interface_recebe_apenas_filtros_de_guardados_aplicados(): void
+    {
+        foreach ([
+            ['completa', [], null, null],
+            ['completa', [
+                'filtro_guardados' => 'sim',
+                'filtro_conteudos_guardados' => 'nao',
+            ], 'sim', 'nao'],
+            ['completa', [
+                'filtro_guardados' => ' NAO ',
+                'filtro_conteudos_guardados' => ' SIM ',
+            ], 'nao', 'sim'],
+            ['simplificada', [
+                'filtro_guardados' => 'sim',
+                'filtro_conteudos_guardados' => 'sim',
+            ], 'sim', null],
+            ['simplificada', [
+                'filtro_guardados' => 'nao',
+                'filtro_conteudos_guardados' => 'nao',
+            ], 'nao', null],
+            ['completa', [
+                'filtro_guardados' => ['sim'],
+                'filtro_conteudos_guardados' => 'invalido',
+            ], null, null],
+            ['simplificada', [
+                'filtro_guardados' => '1',
+            ], null, null],
+        ] as [$vista, $parametros, $guardados, $conteudos]) {
+            $resposta = $this->get(route('inicio', [
+                'vista' => $vista,
+                ...$parametros,
+            ]))->assertOk();
+
+            self::assertSame(
+                $guardados,
+                $resposta->viewData('guardadosAplicado'),
+            );
+
+            self::assertSame(
+                $conteudos,
+                $resposta->viewData('conteudosGuardadosAplicado'),
+            );
+
+            $resposta
+                ->assertSeeHtml(
+                    'data-guardados-aplicado="'.($guardados ?? '').'"',
+                )
+                ->assertSeeHtml(
+                    'data-conteudos-guardados-aplicado="'.($conteudos ?? '').'"',
+                );
+        }
+    }
+
+    public function test_disponibiliza_filtros_de_guardados_por_vista(): void
+    {
+        foreach ([
+            'completa' => [
+                'Com conteúdos guardados',
+                'Da minha autoria',
+                'Em que fui nomeado',
+                'Estado de audição',
+                'Que avaliei',
+                'Que guardei',
+            ],
+            'simplificada' => [
+                'Da minha autoria',
+                'Em que fui nomeado',
+                'Que avaliei',
+                'Que guardei',
+                'Que ouvi',
+            ],
+        ] as $vista => $rotulos) {
+            $resposta = $this->get(route('inicio', [
+                'vista' => $vista,
+            ]))->assertOk();
+
+            $resposta
+                ->assertSeeHtml('value="guardados"')
+                ->assertSeeInOrder([
+                    'Os meus filtros',
+                    ...$rotulos,
+                ]);
+
+            $configuracao = $resposta->viewData(
+                'configuracaoListagemMetalThursday',
+            );
+
+            $filtros = $configuracao['filtrosDisponiveis'];
+
+            self::assertSame([
+                'chave' => 'guardados',
+                'rotulo' => 'Que guardei',
+                'parametro' => 'guardados',
+                'tipo' => 'sim_nao',
+                'chaveDados' => null,
+            ], $filtros['guardados']);
+
+            if ($vista === 'completa') {
+                $resposta->assertSeeHtml(
+                    'value="conteudos_guardados"',
+                );
+
+                self::assertSame([
+                    'chave' => 'conteudos_guardados',
+                    'rotulo' => 'Com conteúdos guardados',
+                    'parametro' => 'conteudos_guardados',
+                    'tipo' => 'sim_nao',
+                    'chaveDados' => null,
+                ], $filtros['conteudos_guardados']);
+            } else {
+                $resposta->assertDontSeeHtml(
+                    'value="conteudos_guardados"',
+                );
+
+                self::assertArrayNotHasKey(
+                    'conteudos_guardados',
+                    $filtros,
+                );
+            }
+        }
+    }
+
+    public function test_filtra_guardados_pela_identidade_do_conteudo(): void
+    {
+        $repetida = MetalThursday::factory()
+            ->comEdicao($this->publicacao->edicao)
+            ->comData(CarbonImmutable::parse('2026-01-15'))
+            ->create();
+
+        $ocorrencia = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($this->seccaoMusica->tipoSeccao)
+            ->paraMetalThursday($repetida)
+            ->create([
+                'musica_id' => $this->musica->id,
+                'titulo' => $this->musica->titulo,
+            ]);
+
+        $textual = MetalThursday::factory()
+            ->comEdicao($this->publicacao->edicao)
+            ->comData(CarbonImmutable::parse('2026-01-22'))
+            ->create();
+
+        SeccaoMetalThursday::factory()
+            ->paraMetalThursday($textual)
+            ->create();
+
+        foreach ([
+            [
+                ['filtro_guardados' => 'sim'],
+                [$this->publicacao->id],
+            ],
+            [
+                ['filtro_guardados' => 'nao'],
+                [$repetida->id, $textual->id],
+            ],
+            [
+                ['filtro_conteudos_guardados' => 'sim'],
+                [$this->publicacao->id, $repetida->id],
+            ],
+            [
+                ['filtro_conteudos_guardados' => 'nao'],
+                [$textual->id],
+            ],
+            [
+                [
+                    'filtro_guardados' => 'nao',
+                    'filtro_conteudos_guardados' => 'sim',
+                ],
+                [$repetida->id],
+            ],
+        ] as [$parametros, $esperados]) {
+            $resposta = $this->get(route('inicio', $parametros))
+                ->assertOk();
+
+            $paginador = $resposta->viewData('registosMetalThursday');
+
+            self::assertSame(count($esperados), $paginador->total());
+            self::assertEqualsCanonicalizing(
+                $esperados,
+                $paginador->getCollection()->pluck('id')->all(),
+            );
+        }
+
+        foreach ([
+            'sim' => [$this->seccaoMusica->id, $ocorrencia->id],
+            'nao' => [$this->seccaoLancamento->id],
+        ] as $valor => $esperados) {
+            $resposta = $this->get(route('inicio', [
+                'vista' => 'simplificada',
+                'filtro_guardados' => $valor,
+                'filtro_conteudos_guardados' => 'nao',
+            ]))->assertOk();
+
+            $paginador = $resposta->viewData('seccoesSimplificadas');
+
+            self::assertSame(count($esperados), $paginador->total());
+            self::assertEqualsCanonicalizing(
+                $esperados,
+                $paginador->getCollection()->pluck('id')->all(),
+            );
+        }
+    }
+
+    public function test_filtros_guardados_respeitam_isolamento_e_valores_invalidos(): void
+    {
+        $this->actingAs(Utilizador::factory()->create(), 'sessao');
+
+        foreach (['completa', 'simplificada'] as $vista) {
+            $chave = $vista === 'completa'
+                ? 'registosMetalThursday'
+                : 'seccoesSimplificadas';
+
+            $resposta = $this->get(route('inicio', [
+                'vista' => $vista,
+                'filtro_guardados' => 'sim',
+            ]))->assertOk();
+
+            self::assertSame(0, $resposta->viewData($chave)->total());
+
+            foreach (['invalido', ['sim'], '1'] as $valor) {
+                $resposta = $this->get(route('inicio', [
+                    'vista' => $vista,
+                    'filtro_guardados' => $valor,
+                    'filtro_conteudos_guardados' => $valor,
+                ]))->assertOk();
+
+                self::assertSame(
+                    $vista === 'completa' ? 1 : 2,
+                    $resposta->viewData($chave)->total(),
+                );
+            }
+        }
+    }
+
+    public function test_filtros_excluem_conteudos_eliminados_logicamente(): void
+    {
+        app(ServicoOuvirMaisTarde::class)->definirEstado(
+            $this->seccaoLancamento,
+            $this->utilizador->id,
+            true,
+            'lancamento',
+            $this->lancamento->id,
+        );
+
+        $afirmarSimplificada = function (
+            string $valor,
+            array $esperados,
+        ): void {
+            $resposta = $this->get(route('inicio', [
+                'vista' => 'simplificada',
+                'filtro_guardados' => $valor,
+            ]))->assertOk();
+
+            $paginador = $resposta->viewData('seccoesSimplificadas');
+
+            self::assertSame(count($esperados), $paginador->total());
+
+            self::assertEqualsCanonicalizing(
+                $esperados,
+                $paginador->getCollection()->pluck('id')->all(),
+            );
+        };
+
+        $afirmarCompleta = function (
+            string $valor,
+            array $esperados,
+        ): void {
+            $resposta = $this->get(route('inicio', [
+                'vista' => 'completa',
+                'filtro_guardados' => 'sim',
+                'filtro_conteudos_guardados' => $valor,
+            ]))->assertOk();
+
+            $paginador = $resposta->viewData('registosMetalThursday');
+
+            self::assertSame(count($esperados), $paginador->total());
+
+            self::assertEqualsCanonicalizing(
+                $esperados,
+                $paginador->getCollection()->pluck('id')->all(),
+            );
+        };
+
+        $afirmarSimplificada('sim', [
+            $this->seccaoMusica->id,
+            $this->seccaoLancamento->id,
+        ]);
+
+        $afirmarSimplificada('nao', []);
+        $afirmarCompleta('sim', [$this->publicacao->id]);
+
+        // Preserva deliberadamente as referencias historicas
+        // para validar as restricoes das consultas.
+        DB::table('musicas')
+            ->where('id', $this->musica->id)
+            ->update(['deleted_at' => now()]);
+
+        $afirmarSimplificada('sim', [$this->seccaoLancamento->id]);
+        $afirmarSimplificada('nao', []);
+        $afirmarCompleta('sim', [$this->publicacao->id]);
+
+        DB::table('lancamentos')
+            ->where('id', $this->lancamento->id)
+            ->update(['deleted_at' => now()]);
+
+        $afirmarSimplificada('sim', []);
+        $afirmarSimplificada('nao', []);
+        $afirmarCompleta('sim', []);
+        $afirmarCompleta('nao', [$this->publicacao->id]);
+    }
+
+    public function test_paginacao_preserva_totais_dos_guardados_filtrados(): void
+    {
+        $publicacoes = [$this->publicacao->id];
+        $seccoes = [$this->seccaoMusica->id];
+
+        foreach ([
+            '2026-01-15',
+            '2026-01-22',
+            '2026-01-29',
+            '2026-02-05',
+            '2026-02-12',
+        ] as $data) {
+            $publicacao = MetalThursday::factory()
+                ->comEdicao($this->publicacao->edicao)
+                ->comData(CarbonImmutable::parse($data))
+                ->create();
+
+            $seccao = SeccaoMetalThursday::factory()
+                ->comDetalhes()
+                ->doTipo($this->seccaoMusica->tipoSeccao)
+                ->paraMetalThursday($publicacao)
+                ->create([
+                    'musica_id' => $this->musica->id,
+                    'titulo' => $this->musica->titulo,
+                ]);
+
+            $publicacoes[] = $publicacao->id;
+            $seccoes[] = $seccao->id;
+        }
+
+        foreach ([
+            'completa' => [
+                'registosMetalThursday',
+                'filtro_conteudos_guardados',
+                array_reverse($publicacoes),
+            ],
+            'simplificada' => [
+                'seccoesSimplificadas',
+                'filtro_guardados',
+                array_reverse($seccoes),
+            ],
+        ] as $vista => [$chave, $filtro, $esperados]) {
+            foreach ([1 => 5, 2 => 1, 3 => 0] as $pagina => $quantidade) {
+                DB::flushQueryLog();
+                DB::enableQueryLog();
+
+                try {
+                    $resposta = $this->get(route('inicio', [
+                        'vista' => $vista,
+                        $filtro => 'sim',
+                        'filtro_edicao' => $this->publicacao->edicao_id,
+                        'ordenar_por' => 'data',
+                        'por_pagina' => 5,
+                        'page' => $pagina,
+                    ]))->assertOk();
+
+                    $consultasGuardados = array_filter(
+                        DB::getQueryLog(),
+                        static fn (array $consulta): bool => str_contains(
+                            $consulta['query'],
+                            'conteudos_ouvir_mais_tarde',
+                        ),
+                    );
+                } finally {
+                    DB::disableQueryLog();
+                    DB::flushQueryLog();
+                }
+
+                $numeroConsultasEsperado = $quantidade === 0
+                    ? 2
+                    : ($vista === 'completa' ? 4 : 3);
+
+                self::assertCount(
+                    $numeroConsultasEsperado,
+                    $consultasGuardados,
+                    'Numero inesperado de consultas aos guardados.',
+                );
+
+                $paginador = $resposta->viewData($chave);
+
+                self::assertSame(6, $paginador->total());
+                self::assertSame($quantidade, $paginador->count());
+
+                self::assertSame(
+                    array_slice($esperados, ($pagina - 1) * 5, 5),
+                    $paginador->getCollection()->pluck('id')->all(),
+                );
+            }
+        }
+    }
+
     public function test_vista_completa_carrega_estados_pessoais(): void
     {
         $this->get(route('inicio', ['vista' => 'completa']))

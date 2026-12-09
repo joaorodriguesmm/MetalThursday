@@ -21,13 +21,13 @@
 >
     <div class="table-responsive">
         <table
-            class="table table-dark table-striped table-hover mb-0 align-middle tabela-vista-simplificada"
+            class="table table-sm table-dark table-striped table-hover mb-0 align-middle tabela-vista-simplificada"
         >
             <caption class="visually-hidden">
                 Secções de MetalThursday apresentadas na vista simplificada
             </caption>
 
-            <thead>
+            <thead class="align-middle">
                 <tr>
                     <th scope="col">
                         Data
@@ -39,10 +39,6 @@
 
                     <th scope="col">
                         Artista
-                    </th>
-
-                    <th scope="col">
-                        Origem geográfica
                     </th>
 
                     <th scope="col">
@@ -78,8 +74,20 @@
                         Ouvido
                     </th>
 
-                    <th class="text-center" scope="col">
-                        Ouvir mais tarde
+                    <th
+                        class="text-center text-nowrap"
+                        scope="col"
+                        data-bs-toggle="tooltip"
+                        data-bs-title="Ouvir mais tarde"
+                    >
+                        <i
+                            class="bi bi-bookmark-fill"
+                            aria-hidden="true"
+                        ></i>
+
+                        <span class="visually-hidden">
+                            Ouvir mais tarde
+                        </span>
                     </th>
                 </tr>
             </thead>
@@ -87,7 +95,7 @@
             <tbody>
                 @forelse ($linhas as $linha)
                     <tr id="seccao-simplificada-{{ $linha['identificador'] }}">
-                        <td>
+                        <td class="text-nowrap">
                             @if ($linha['dataIso'] !== null)
                                 <time datetime="{{ $linha['dataIso'] }}">
                                     {{ $linha['dataApresentacao'] }}
@@ -107,16 +115,12 @@
                             {{ $linha['nomeArtista'] }}
                         </td>
 
-                        <td>
-                            {{ $linha['nomeOrigemGeografica'] }}
-                        </td>
-
                         <th scope="row">
                             {{ $linha['titulo'] }}
 
                             @if ($linha['nomeTipoSeccao'] !== null)
-                                <span class="text-white-50">
-                                    ({{ $linha['nomeTipoSeccao'] }})
+                                <span class="d-block small fw-normal text-white-50">
+                                    {{ $linha['nomeTipoSeccao'] }}
                                 </span>
                             @endif
                         </th>
@@ -137,7 +141,7 @@
                                 >
                                     @foreach ($linha['ligacoes'] as $ligacao)
                                         <a
-                                            class="btn btn-sm btn-secondary"
+                                            class="btn btn-sm btn-secondary px-1 lh-sm"
                                             href="{{ $ligacao['url'] }}"
                                             target="_blank"
                                             rel="noopener noreferrer external"
@@ -156,7 +160,7 @@
 
                         <td class="text-center">
                             <button
-                                class="apresentacao-avaliacoes border-0 bg-transparent text-white p-0"
+                                class="apresentacao-avaliacoes border-0 bg-transparent text-white text-nowrap p-0"
                                 type="button"
                                 data-bs-toggle="tooltip"
                                 data-bs-html="true"
@@ -184,7 +188,7 @@
 
                         <td class="text-center">
                             <button
-                                class="apresentacao-audicoes border-0 bg-transparent text-white p-0"
+                                class="apresentacao-audicoes border-0 bg-transparent text-white text-nowrap p-0"
                                 type="button"
                                 data-bs-toggle="tooltip"
                                 data-bs-html="true"
@@ -228,7 +232,7 @@
                     <tr>
                         <td
                             class="text-center py-4"
-                            colspan="11"
+                            colspan="10"
                         >
                             Nenhum resultado encontrado.
                         </td>

@@ -10,6 +10,11 @@ import {
 import iniciarAtualizacaoListagemAudicoes
     from '../../../resources/js/modulos/AtualizacaoListagemAudicoes.js';
 
+import {
+    iniciarOperacaoGuardados,
+    iniciarOperacaoAudicaoOuEliminacao,
+} from '../../../resources/js/modulos/CoordenadorOperacoesAudicao.js';
+
 describe('atualização da listagem após audições', () => {
     let navegar;
     let cartao;
@@ -302,6 +307,312 @@ describe('atualização da listagem após audições', () => {
         emitir('parcial');
 
         expect(obterAviso()).toBeNull();
+        expect(navegar).not.toHaveBeenCalled();
+    });
+});
+
+describe('atualização da listagem após alterações dos guardados', () => {
+    let navegar;
+    let destruir;
+    let contentor;
+
+    const iniciar = ({
+        vista = 'completa',
+        guardados = '',
+        conteudos = '',
+        audicao = '',
+    } = {}) => {
+        contentor.dataset.vistaAplicada = vista;
+        contentor.dataset.guardadosAplicado = guardados;
+        contentor.dataset.conteudosGuardadosAplicado = conteudos;
+        contentor.dataset.estadoAudicaoAplicado = audicao;
+
+        window.history.replaceState(
+            {},
+            '',
+            '/?vista=' + vista
+            + '&pesquisa=metal&ordenar_por=data'
+            + '&filtro_guardados=' + guardados
+            + '&page=3#cartao-1',
+        );
+
+        destruir = iniciarAtualizacaoListagemAudicoes({navegar});
+    };
+
+    const estado = (
+        tipo,
+        guardado = false,
+        identificador = 15,
+    ) => ({
+        tipo_conteudo: tipo,
+        identificador_conteudo: identificador,
+        guardado_para_ouvir_mais_tarde: guardado,
+    });
+
+    const emitir = (...estados) => {
+        document.body.dispatchEvent(new CustomEvent(
+            'metalthursday:guardados-atualizados',
+            {
+                bubbles: true,
+                detail: {estados},
+            },
+        ));
+    };
+
+    const emitirAudicao = (estadoPublicacao) => {
+        document.querySelector('.cartao-metal-thursday')
+            .dispatchEvent(new CustomEvent(
+                'metalthursday:audicao-atualizada',
+                {
+                    bubbles: true,
+                    detail: {estadoPublicacao},
+                },
+            ));
+    };
+
+    const obterAviso = () => document.querySelector(
+        '[data-aviso-atualizacao-audicoes]',
+    );
+
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <main data-listagem-metal-thursdays>
+                <form id="formulario-filtros-ordenacao">
+                    <input name="pesquisa" value="metal">
+                </form>
+                <div>
+                    <p id="resumo-resultados-arquivo"></p>
+                </div>
+                <article class="cartao-metal-thursday">
+                    <textarea></textarea>
+                    <button id="operacao"></button>
+                </article>
+            </main>
+        `;
+
+        contentor = document.querySelector(
+            '[data-listagem-metal-thursdays]',
+        );
+
+        navegar = vi.fn();
+        destruir = undefined;
+    });
+
+    afterEach(() => {
+        destruir?.();
+        document.body.replaceChildren();
+        window.history.replaceState({}, '', '/');
+    });
+
+    it.each([
+        ['completa', 'sim', '', 'metal_thursday', true],
+        ['completa', 'nao', '', 'metal_thursday', true],
+        ['completa', 'sim', '', 'musica', false],
+        ['completa', 'nao', '', 'lancamento', false],
+        ['completa', '', 'sim', 'musica', true],
+        ['completa', '', 'nao', 'lancamento', true],
+        ['completa', '', 'sim', 'metal_thursday', false],
+        ['simplificada', 'sim', '', 'musica', true],
+        ['simplificada', 'nao', '', 'lancamento', true],
+        ['simplificada', 'sim', '', 'metal_thursday', false],
+        ['simplificada', '', 'sim', 'musica', false],
+        ['completa', '', '', 'musica', false],
+        ['completa', 'invalido', '', 'metal_thursday', false],
+    ])(
+        'avalia relevância em %s com %s / %s e tipo %s: %s',
+        async (vista, guardados, conteudos, tipo, relevante) => {
+            iniciar({vista, guardados, conteudos});
+
+            emitir(estado(tipo));
+
+            await Promise.resolve();
+
+            expect(navegar).toHaveBeenCalledTimes(
+                relevante ? 1 : 0,
+            );
+        },
+    );
+
+    it('considera alterações a identidades fora da página atual', async () => {
+        iniciar({guardados: 'sim'});
+
+        emitir(estado('metal_thursday', false, 999));
+
+        await Promise.resolve();
+
+        expect(navegar).toHaveBeenCalledTimes(1);
+
+        const destino = new URL(navegar.mock.calls[0][0]);
+
+        expect(destino.searchParams.get('vista')).toBe('completa');
+        expect(destino.searchParams.get('pesquisa')).toBe('metal');
+        expect(destino.searchParams.get('ordenar_por')).toBe('data');
+        expect(destino.searchParams.get('filtro_guardados')).toBe('sim');
+        expect(destino.searchParams.has('page')).toBe(false);
+        expect(destino.hash).toBe('');
+    });
+
+    it('rejeita integralmente eventos inválidos ou duplicados', async () => {
+        iniciar({guardados: 'sim'});
+
+        emitir();
+        emitir(estado('metal_thursday'), null);
+        emitir(estado('metal_thursday', 'false'));
+        emitir(estado('metal_thursday', false, 0));
+        emitir(estado('metal_thursday'), estado('metal_thursday'));
+        emitir(estado('metal_thursday'), estado('desconhecido'));
+
+        await Promise.resolve();
+
+        expect(navegar).not.toHaveBeenCalled();
+        expect(obterAviso()).toBeNull();
+    });
+
+    it('coordena audições e guardados numa única navegação', async () => {
+        iniciar({
+            guardados: 'sim',
+            conteudos: 'sim',
+            audicao: 'parcial',
+        });
+
+        emitir(estado('metal_thursday'), estado('musica'));
+        emitirAudicao('ouvidas');
+        emitir(estado('lancamento'));
+
+        await Promise.resolve();
+
+        expect(navegar).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserva comentários e operações em curso', async () => {
+        iniciar({guardados: 'sim'});
+
+        const campo = document.querySelector('textarea');
+        const botao = document.querySelector('#operacao');
+
+        campo.value = 'Comentário por submeter';
+        botao.setAttribute('aria-busy', 'true');
+
+        emitir(estado('metal_thursday'));
+
+        await Promise.resolve();
+
+        expect(navegar).not.toHaveBeenCalled();
+        expect(obterAviso()).not.toBeNull();
+
+        obterAviso().querySelector('button').click();
+
+        expect(navegar).not.toHaveBeenCalled();
+        expect(campo.value).toBe('Comentário por submeter');
+
+        campo.value = '';
+
+        obterAviso().querySelector('button').click();
+
+        expect(navegar).not.toHaveBeenCalled();
+
+        botao.removeAttribute('aria-busy');
+
+        obterAviso().querySelector('button').click();
+
+        expect(navegar).toHaveBeenCalledTimes(1);
+    });
+
+    it('mantém a atualização pendente se a audição voltar ao estado inicial', async () => {
+        iniciar({
+            guardados: 'sim',
+            audicao: 'parcial',
+        });
+
+        document.querySelector('textarea').value = 'Comentário';
+
+        emitirAudicao('ouvidas');
+        emitir(estado('metal_thursday'));
+
+        await Promise.resolve();
+
+        expect(obterAviso()).not.toBeNull();
+
+        emitirAudicao('parcial');
+
+        expect(obterAviso()).not.toBeNull();
+        expect(navegar).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['guardados', iniciarOperacaoGuardados],
+        ['audições ou eliminações', iniciarOperacaoAudicaoOuEliminacao],
+    ])(
+        'protege operações de %s mesmo sem controlos ocupados no DOM',
+        async (_tipo, iniciarOperacao) => {
+            iniciar({guardados: 'sim'});
+
+            const libertar = iniciarOperacao();
+
+            expect(libertar).toBeTypeOf('function');
+
+            try {
+                expect(document.querySelector('[aria-busy="true"]'))
+                    .toBeNull();
+
+                emitir(estado('metal_thursday'));
+
+                await Promise.resolve();
+
+                expect(navegar).not.toHaveBeenCalled();
+                expect(obterAviso()).not.toBeNull();
+
+                obterAviso().querySelector('button').click();
+
+                expect(navegar).not.toHaveBeenCalled();
+            } finally {
+                libertar();
+            }
+
+            obterAviso().querySelector('button').click();
+
+            expect(navegar).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it('aguarda a conclusão de todas as operações de guardados', async () => {
+        iniciar({guardados: 'sim'});
+
+        const libertarPrimeira = iniciarOperacaoGuardados();
+        const libertarSegunda = iniciarOperacaoGuardados();
+
+        try {
+            emitir(estado('metal_thursday'));
+
+            await Promise.resolve();
+
+            expect(navegar).not.toHaveBeenCalled();
+            expect(obterAviso()).not.toBeNull();
+
+            libertarPrimeira();
+
+            obterAviso().querySelector('button').click();
+
+            expect(navegar).not.toHaveBeenCalled();
+        } finally {
+            libertarPrimeira();
+            libertarSegunda();
+        }
+
+        obterAviso().querySelector('button').click();
+
+        expect(navegar).toHaveBeenCalledTimes(1);
+    });
+
+    it('não atualiza depois de desativar o mecanismo', async () => {
+        iniciar({guardados: 'sim'});
+
+        emitir(estado('metal_thursday'));
+
+        destruir();
+
+        await Promise.resolve();
+
         expect(navegar).not.toHaveBeenCalled();
     });
 });

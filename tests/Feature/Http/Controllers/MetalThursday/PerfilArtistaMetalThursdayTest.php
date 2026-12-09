@@ -794,8 +794,11 @@ final class PerfilArtistaMetalThursdayTest extends TestCase
             ->assertSee(
                 $seccao->titulo,
             )
-            ->assertSee(
+            ->assertDontSee(
                 'Origem não indicada',
+            )
+            ->assertDontSee(
+                'Origem geográfica',
             )
             ->assertDontSee(
                 'Artista indisponível',

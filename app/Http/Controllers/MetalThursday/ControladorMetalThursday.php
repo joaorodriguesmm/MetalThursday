@@ -290,6 +290,10 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             [
                 'estadoAudicaoAplicado' => $filtros->obterEstadoAudicaoAplicado()?->value,
 
+                'guardadosAplicado' => $filtros->obterGuardadosAplicado()?->value,
+
+                'conteudosGuardadosAplicado' => $filtros->obterConteudosGuardadosAplicado()?->value,
+
                 'registosMetalThursday' => $registosMetalThursday,
 
                 'seccoesSimplificadas' => $seccoesSimplificadas,

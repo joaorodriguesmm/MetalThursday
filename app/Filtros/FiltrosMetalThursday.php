@@ -74,6 +74,8 @@ final class FiltrosMetalThursday
         'filtro_avaliacao' => 'filtrarPorAvaliacaoDoUtilizador',
         'filtro_audicao' => 'filtrarPorAudicaoDoUtilizador',
         'filtro_estado_audicao' => 'filtrarPorEstadoAudicao',
+        'filtro_guardados' => 'filtrarPorGuardados',
+        'filtro_conteudos_guardados' => 'filtrarPorConteudosGuardados',
     ];
 
     /**
@@ -127,6 +129,10 @@ final class FiltrosMetalThursday
 
     private ?EstadoAudicaoMetalThursday $estadoAudicaoAplicado = null;
 
+    private ?RespostaBinaria $guardadosAplicado = null;
+
+    private ?RespostaBinaria $conteudosGuardadosAplicado = null;
+
     /**
      * Construtor de consultas ao qual são aplicados os filtros.
      *
@@ -177,6 +183,8 @@ final class FiltrosMetalThursday
             ->getModel()::class;
 
         $this->estadoAudicaoAplicado = null;
+        $this->guardadosAplicado = null;
+        $this->conteudosGuardadosAplicado = null;
 
         $this->garantirModeloSuportado();
         $this->aplicarPesquisaTextual();
@@ -192,6 +200,22 @@ final class FiltrosMetalThursday
     public function obterEstadoAudicaoAplicado(): ?EstadoAudicaoMetalThursday
     {
         return $this->estadoAudicaoAplicado;
+    }
+
+    /**
+     * Devolve o filtro de guardados efetivamente aplicado.
+     */
+    public function obterGuardadosAplicado(): ?RespostaBinaria
+    {
+        return $this->guardadosAplicado;
+    }
+
+    /**
+     * Devolve o filtro de conteúdos guardados efetivamente aplicado.
+     */
+    public function obterConteudosGuardadosAplicado(): ?RespostaBinaria
+    {
+        return $this->conteudosGuardadosAplicado;
     }
 
     /**
@@ -1228,6 +1252,149 @@ final class FiltrosMetalThursday
                 };
             },
         );
+    }
+
+    /**
+     * Filtra os conteúdos diretamente guardados pelo utilizador.
+     */
+    private function filtrarPorGuardados(mixed $valor): void
+    {
+        $deveExistir = $this->converterParaBooleano($valor);
+        $utilizador = $this->obterIdentificadorUtilizador();
+
+        if ($deveExistir === null || $utilizador === null) {
+            return;
+        }
+
+        $this->guardadosAplicado = RespostaBinaria::deBooleano($deveExistir);
+
+        if ($this->eConsultaDeMetalThursdays()) {
+            $this->restringirPorGuardado(
+                $this->construtor,
+                'metal_thursday_id',
+                'metal_thursdays.id',
+                $utilizador,
+                $deveExistir,
+            );
+
+            return;
+        }
+
+        $this->restringirSeccoesPorGuardado(
+            $this->construtor,
+            $utilizador,
+            $deveExistir,
+        );
+    }
+
+    /**
+     * Filtra publicações que contenham conteúdos musicais guardados.
+     */
+    private function filtrarPorConteudosGuardados(mixed $valor): void
+    {
+        if (! $this->eConsultaDeMetalThursdays()) {
+            return;
+        }
+
+        $deveExistir = $this->converterParaBooleano($valor);
+        $utilizador = $this->obterIdentificadorUtilizador();
+
+        if ($deveExistir === null || $utilizador === null) {
+            return;
+        }
+
+        $this->conteudosGuardadosAplicado = RespostaBinaria::deBooleano($deveExistir);
+
+        $restricao = fn (Builder $consulta): Builder => $this
+            ->restringirSeccoesPorGuardado(
+                $consulta,
+                $utilizador,
+                true,
+            );
+
+        if ($deveExistir) {
+            $this->construtor->whereHas('seccoes', $restricao);
+
+            return;
+        }
+
+        $this->construtor->whereDoesntHave('seccoes', $restricao);
+    }
+
+    /**
+     * Restringe a consulta aos conteúdos musicais disponíveis.
+     *
+     * @param  Builder<covariant Model>  $consulta
+     * @return Builder<covariant Model>
+     */
+    private function restringirSeccoesPorGuardado(
+        Builder $consulta,
+        int $utilizador,
+        bool $deveExistir,
+    ): Builder {
+        return $consulta->where(function (Builder $grupo) use (
+            $utilizador,
+            $deveExistir,
+        ): void {
+            foreach ([
+                'lancamento' => 'lancamentos',
+                'musica' => 'musicas',
+            ] as $tipo => $tabela) {
+                $grupo->orWhere(function (Builder $ramo) use (
+                    $tipo,
+                    $tabela,
+                    $utilizador,
+                    $deveExistir,
+                ): void {
+                    $ramo
+                        ->whereHas(
+                            'tipoSeccao',
+                            static fn (Builder $consultaTipo): Builder => $consultaTipo
+                                ->where('identificador', $tipo)
+                                ->where('exige_detalhes', true),
+                        )
+                        ->whereHas(
+                            $tipo,
+                            static fn (Builder $conteudo): Builder => $conteudo
+                                ->whereNull($tabela.'.deleted_at'),
+                        );
+
+                    $this->restringirPorGuardado(
+                        $ramo,
+                        $tipo.'_id',
+                        'seccoes_metal_thursday.'.$tipo.'_id',
+                        $utilizador,
+                        $deveExistir,
+                    );
+                });
+            }
+        });
+    }
+
+    /**
+     * Verifica a existência de um guardado pela sua identidade canónica.
+     *
+     * @param  Builder<covariant Model>  $consulta
+     * @return Builder<covariant Model>
+     */
+    private function restringirPorGuardado(
+        Builder $consulta,
+        string $campo,
+        string $coluna,
+        int $utilizador,
+        bool $deveExistir,
+    ): Builder {
+        $guardados = DB::table('conteudos_ouvir_mais_tarde')
+            ->selectRaw('1')
+            ->where('utilizador_id', $utilizador)
+            ->whereColumn(
+                'conteudos_ouvir_mais_tarde.'.$campo,
+                $coluna,
+            );
+
+        return $deveExistir
+            ? $consulta->whereExists($guardados)
+            : $consulta->whereNotExists($guardados);
     }
 
     /**
