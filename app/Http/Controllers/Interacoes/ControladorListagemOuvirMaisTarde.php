@@ -165,6 +165,12 @@ final class ControladorListagemOuvirMaisTarde extends Controller
 
         abort_if($conteudo === null, 404);
 
+        $servico->revalidarOcorrencias(
+            $utilizador->id,
+            $identificador,
+            $ocorrencias,
+        );
+
         return response()->view(
             'ouvir-mais-tarde.ocorrencias',
             [

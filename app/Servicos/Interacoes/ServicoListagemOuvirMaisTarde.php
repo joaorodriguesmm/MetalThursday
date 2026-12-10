@@ -606,6 +606,49 @@ final class ServicoListagemOuvirMaisTarde
             );
         }
 
+        return $this->consultaOcorrencias(
+            $identificadorUtilizador,
+            $identificadorRegisto,
+        )->paginate(20, ['*'], 'page', $pagina);
+    }
+
+    /**
+     * Revalida em lote as ocorrências da página antes da apresentação.
+     *
+     * @param  LengthAwarePaginator<int, SeccaoMetalThursday>  $ocorrencias
+     */
+    public function revalidarOcorrencias(
+        int $identificadorUtilizador,
+        int $identificadorRegisto,
+        LengthAwarePaginator $ocorrencias,
+    ): void {
+        $identificadores = [];
+
+        foreach ($ocorrencias as $seccao) {
+            $identificadores[] = $seccao->id;
+        }
+
+        if ($identificadores === []) {
+            return;
+        }
+
+        $ocorrencias->setCollection(
+            $this->consultaOcorrencias(
+                $identificadorUtilizador,
+                $identificadorRegisto,
+            )
+                ->whereIntegerInRaw('id', $identificadores)
+                ->get(),
+        );
+    }
+
+    /**
+     * @return Builder<SeccaoMetalThursday>
+     */
+    private function consultaOcorrencias(
+        int $identificadorUtilizador,
+        int $identificadorRegisto,
+    ): Builder {
         $registo = $this->consultaDoUtilizador($identificadorUtilizador)
             ->whereKey($identificadorRegisto)
             ->firstOrFail();
@@ -629,8 +672,7 @@ final class ServicoListagemOuvirMaisTarde
                 'audicoes as ouvido_pessoal' => static fn (Builder $consulta): Builder => $consulta
                     ->where('utilizador_id', $identificadorUtilizador),
             ])
-            ->orderBy('id')
-            ->paginate(20, ['*'], 'page', $pagina);
+            ->orderBy('id');
     }
 
     /**

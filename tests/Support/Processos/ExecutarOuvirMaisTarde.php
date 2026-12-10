@@ -2,19 +2,33 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Interacoes\ControladorAudicao;
+use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
 use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
 use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 try {
     if (
         PHP_SAPI !== 'cli'
-        || ! in_array(count($argv), [5, 6], true)
+        || ! in_array(count($argv), [5, 6, 7], true)
         || (count($argv) === 6 && $argv[5] !== 'audicao')
+        || (count($argv) === 7 && (
+            $argv[5] !== 'lista'
+            || filter_var(
+                $argv[6],
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]],
+            ) === false
+        ))
         || ! in_array($argv[4], ['0', '1'], true)
     ) {
         throw new RuntimeException('Argumentos inválidos.');
@@ -82,7 +96,30 @@ try {
         },
     );
 
-    if (($argv[5] ?? null) === 'audicao') {
+    if (($argv[5] ?? null) === 'lista') {
+        Auth::guard('sessao')->setUser(
+            Utilizador::query()->findOrFail($identificadorUtilizador),
+        );
+
+        try {
+            $resposta = app(ControladorAudicao::class)->marcarGuardado(
+                Request::create('/ouvir-mais-tarde', 'POST'),
+                $argv[6],
+                'seccao-metal-thursday',
+                (string) $identificadorSeccao,
+            );
+
+            if ($resposta->getStatusCode() !== 302) {
+                throw new RuntimeException('Resposta inesperada da lista pessoal.');
+            }
+
+            $estado = true;
+        } catch (ModelNotFoundException|NotFoundHttpException) {
+            fwrite(STDOUT, "RESULTADO:404\n");
+            fflush(STDOUT);
+            exit(0);
+        }
+    } elseif (($argv[5] ?? null) === 'audicao') {
         $estado = DB::transaction(static function () use (
             $origem,
             $identificadorUtilizador,

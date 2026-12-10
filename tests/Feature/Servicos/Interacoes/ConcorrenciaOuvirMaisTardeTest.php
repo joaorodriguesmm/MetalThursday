@@ -287,7 +287,7 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
     private function executarComOrigemBloqueada(
         SeccaoMetalThursday $seccao,
         Process $processo,
-        bool $estadoEsperado,
+        bool|int $estadoEsperado,
         callable $operacao,
     ): void {
         try {
@@ -333,7 +333,7 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
 
     private function confirmarResultadoProcesso(
         Process $processo,
-        bool $estadoEsperado,
+        bool|int $estadoEsperado,
     ): void {
         $codigo = $processo->wait();
 
@@ -346,7 +346,7 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
         );
 
         self::assertStringContainsString(
-            'RESULTADO:'.($estadoEsperado ? '1' : '0'),
+            'RESULTADO:'.($estadoEsperado === 404 ? '404' : ($estadoEsperado ? '1' : '0')),
             $processo->getOutput(),
         );
     }
@@ -712,12 +712,421 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
         self::assertSame(0, DB::transactionLevel());
     }
 
+    public function test_audicoes_concorrentes_da_lista_pessoal(): void
+    {
+        self::assertSame(0, DB::transactionLevel());
+
+        $utilizador = Utilizador::factory()->create();
+        $musica = Musica::factory()->create();
+
+        $tipo = TipoSeccao::factory()
+            ->comDetalhes()
+            ->create(['identificador' => 'musica']);
+
+        $edicao = Edicao::factory()
+            ->comPeriodo(
+                CarbonImmutable::parse('2026-01-01'),
+                CarbonImmutable::parse('2026-01-31'),
+            )
+            ->create();
+
+        $publicacao = MetalThursday::factory()
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-08'))
+            ->create();
+
+        $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->paraMetalThursday($publicacao)
+            ->create([
+                'musica_id' => $musica->id,
+                'titulo' => $musica->titulo,
+            ]);
+
+        self::assertTrue($publicacao->estaPublicada());
+
+        $servico = app(ServicoOuvirMaisTarde::class);
+
+        foreach ([false, true] as $removerAutomaticamente) {
+            $utilizador->remover_guardados_ao_ouvir = $removerAutomaticamente;
+            $utilizador->saveOrFail();
+
+            $servico->definirEstado(
+                $seccao,
+                $utilizador->id,
+                true,
+                'musica',
+                $musica->id,
+            );
+
+            $guardado = $utilizador->conteudosOuvirMaisTarde()->sole();
+
+            $processos = [];
+
+            foreach (range(1, 2) as $tentativa) {
+                $processos[] = $this->criarProcesso(
+                    $seccao->id,
+                    $utilizador->id,
+                    $musica->id,
+                    true,
+                    registo: $guardado->id,
+                );
+            }
+
+            try {
+                DB::transaction(function () use (
+                    $publicacao,
+                    $processos,
+                ): void {
+                    MetalThursday::query()
+                        ->whereKey($publicacao->id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    foreach ($processos as $processo) {
+                        $processo->start();
+                    }
+
+                    $this->aguardarTentativasBloqueio($processos);
+                });
+
+                $resultados = [];
+
+                $ligacoes = [
+                    (int) DB::selectOne(
+                        'SELECT CONNECTION_ID() AS identificador',
+                    )->identificador,
+                ];
+
+                foreach ($processos as $processo) {
+                    self::assertSame(
+                        0,
+                        $processo->wait(),
+                        $processo->getOutput().PHP_EOL.$processo->getErrorOutput(),
+                    );
+
+                    self::assertSame(
+                        1,
+                        preg_match(
+                            '/^RESULTADO:(1|404)\r?$/m',
+                            $processo->getOutput(),
+                            $capturas,
+                        ),
+                    );
+
+                    $resultados[] = (int) $capturas[1];
+
+                    self::assertSame(
+                        1,
+                        preg_match(
+                            '/^LIGACAO:(\d+)\r?$/m',
+                            $processo->getOutput(),
+                            $capturas,
+                        ),
+                    );
+
+                    $ligacoes[] = (int) $capturas[1];
+                }
+
+                sort($resultados);
+
+                self::assertSame(
+                    $removerAutomaticamente ? [1, 404] : [1, 1],
+                    $resultados,
+                );
+
+                self::assertCount(3, array_unique($ligacoes));
+            } finally {
+                foreach ($processos as $processo) {
+                    if ($processo->isRunning()) {
+                        $processo->stop(1);
+                    }
+                }
+            }
+
+            $this->assertDatabaseCount(
+                self::TABELA,
+                $removerAutomaticamente ? 0 : 1,
+            );
+
+            $this->assertDatabaseCount('audicoes', 2);
+
+            self::assertSame(
+                1,
+                $seccao->audicoes()
+                    ->where('utilizador_id', $utilizador->id)
+                    ->count(),
+            );
+
+            self::assertSame(
+                1,
+                $publicacao->audicoes()
+                    ->where('utilizador_id', $utilizador->id)
+                    ->count(),
+            );
+
+            // Repõe as condições iniciais para o cenário seguinte.
+            $servico->removerRegisto($guardado->id, $utilizador->id);
+            $seccao->audicoes()->delete();
+            $publicacao->audicoes()->delete();
+        }
+
+        // A remoção manual termina antes da audição bloqueada.
+        $servico->definirEstado(
+            $seccao,
+            $utilizador->id,
+            true,
+            'musica',
+            $musica->id,
+        );
+
+        $guardado = $utilizador->conteudosOuvirMaisTarde()->sole();
+
+        $processo = $this->criarProcesso(
+            $seccao->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+            registo: $guardado->id,
+        );
+
+        $this->executarComOrigemBloqueada(
+            $seccao,
+            $processo,
+            404,
+            function () use (
+                $servico,
+                $guardado,
+                $utilizador,
+            ): void {
+                $servico->removerRegisto(
+                    $guardado->id,
+                    $utilizador->id,
+                );
+            },
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+        $this->assertDatabaseCount('audicoes', 0);
+
+        // Um pedido antigo não pode afetar o novo guardado.
+        $servico->definirEstado(
+            $seccao,
+            $utilizador->id,
+            true,
+            'musica',
+            $musica->id,
+        );
+
+        $novoGuardado = $utilizador->conteudosOuvirMaisTarde()->sole();
+
+        self::assertNotSame($guardado->id, $novoGuardado->id);
+
+        $processo = $this->criarProcesso(
+            $seccao->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+            registo: $guardado->id,
+        );
+
+        $processo->start();
+
+        $this->confirmarResultadoProcesso($processo, 404);
+
+        $this->assertDatabaseCount('audicoes', 0);
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $novoGuardado->id,
+        ]);
+
+        // A preferência muda enquanto a audição aguarda pelo bloqueio.
+        $processo = $this->criarProcesso(
+            $seccao->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+            registo: $novoGuardado->id,
+        );
+
+        $this->executarComOrigemBloqueada(
+            $seccao,
+            $processo,
+            true,
+            static function () use ($utilizador): void {
+                $atual = Utilizador::query()
+                    ->whereKey($utilizador->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $atual->remover_guardados_ao_ouvir = false;
+                $atual->saveOrFail();
+            },
+        );
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $novoGuardado->id,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        $this->assertDatabaseCount('audicoes', 2);
+        $this->assertDatabaseCount('avaliacoes', 0);
+        $this->assertDatabaseCount('notificacoes', 0);
+        $this->assertDatabaseCount('trabalhos_fila', 0);
+        $this->assertDatabaseCount('trabalhos_fila_falhados', 0);
+
+        // A ativação concorrente da preferência remove o guardado.
+        $seccao->audicoes()->delete();
+        $publicacao->audicoes()->delete();
+
+        $processo = $this->criarProcesso(
+            $seccao->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+            registo: $novoGuardado->id,
+        );
+
+        $this->executarComOrigemBloqueada(
+            $seccao,
+            $processo,
+            true,
+            static function () use ($utilizador): void {
+                $atual = Utilizador::query()
+                    ->whereKey($utilizador->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $atual->remover_guardados_ao_ouvir = true;
+                $atual->saveOrFail();
+            },
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+        $this->assertDatabaseCount('audicoes', 2);
+
+        // Repõe as condições para testar alterações à origem.
+        $seccao->audicoes()->delete();
+        $publicacao->audicoes()->delete();
+
+        $servico->definirEstado(
+            $seccao,
+            $utilizador->id,
+            true,
+            'musica',
+            $musica->id,
+        );
+
+        $guardado = $utilizador->conteudosOuvirMaisTarde()->sole();
+
+        $outraMusica = Musica::factory()->create();
+
+        $processo = $this->criarProcesso(
+            $seccao->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+            registo: $guardado->id,
+        );
+
+        // A identidade musical muda antes de a audição prosseguir.
+        $this->executarComOrigemBloqueada(
+            $seccao,
+            $processo,
+            404,
+            static function () use (
+                $seccao,
+                $outraMusica,
+            ): void {
+                self::assertSame(
+                    1,
+                    DB::table('seccoes_metal_thursday')
+                        ->where('id', $seccao->id)
+                        ->update([
+                            'musica_id' => $outraMusica->id,
+                            'titulo' => $outraMusica->titulo,
+                        ]),
+                );
+            },
+        );
+
+        $this->assertDatabaseCount('audicoes', 0);
+        $this->assertDatabaseCount(self::TABELA, 1);
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $guardado->id,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        $this->assertDatabaseHas('seccoes_metal_thursday', [
+            'id' => $seccao->id,
+            'musica_id' => $outraMusica->id,
+        ]);
+
+        // Restaura a identidade inicial.
+        DB::table('seccoes_metal_thursday')
+            ->where('id', $seccao->id)
+            ->update([
+                'musica_id' => $musica->id,
+                'titulo' => $musica->titulo,
+            ]);
+
+        $seccao->refresh();
+
+        $processo = $this->criarProcesso(
+            $seccao->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+            registo: $guardado->id,
+        );
+
+        // A publicação deixa de estar disponível durante o pedido.
+        $this->executarComOrigemBloqueada(
+            $seccao,
+            $processo,
+            404,
+            static function () use ($publicacao): void {
+                self::assertSame(
+                    1,
+                    DB::table('metal_thursdays')
+                        ->where('id', $publicacao->id)
+                        ->update(['deleted_at' => now()]),
+                );
+            },
+        );
+
+        $this->assertSoftDeleted('metal_thursdays', [
+            'id' => $publicacao->id,
+        ]);
+
+        $this->assertDatabaseCount('audicoes', 0);
+        $this->assertDatabaseCount(self::TABELA, 1);
+
+        $this->assertDatabaseHas(self::TABELA, [
+            'id' => $guardado->id,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        $this->assertDatabaseCount('avaliacoes', 0);
+        $this->assertDatabaseCount('notificacoes', 0);
+        $this->assertDatabaseCount('trabalhos_fila', 0);
+        $this->assertDatabaseCount('trabalhos_fila_falhados', 0);
+
+        self::assertSame(0, DB::transactionLevel());
+    }
+
     private function criarProcesso(
         int $seccao,
         int $utilizador,
         int $musica,
         bool $guardar,
         bool $audicao = false,
+        ?int $registo = null,
     ): Process {
         return new Process(
             [
@@ -727,7 +1136,9 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
                 (string) $utilizador,
                 (string) $musica,
                 $guardar ? '1' : '0',
-                ...($audicao ? ['audicao'] : []),
+                ...($registo !== null
+                    ? ['lista', (string) $registo]
+                    : ($audicao ? ['audicao'] : [])),
             ],
             base_path(),
             [

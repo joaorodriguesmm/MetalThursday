@@ -13,6 +13,7 @@ use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Musica;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -264,5 +265,131 @@ final class SegurancaApresentacaoOuvirMaisTardeTest extends TestCase
             'id' => $guardado->id,
             'utilizador_id' => $utilizador->id,
         ]);
+    }
+
+    public function test_revalida_ocorrencias_alteradas_durante_consulta(): void
+    {
+        [
+            $utilizador,
+            $publicacao,
+            $seccao,
+            $musica,
+            $artista,
+            $guardado,
+        ] = $this->criarGuardado();
+
+        $outraPublicacao = MetalThursday::factory()
+            ->comEdicao($publicacao->edicao)
+            ->comData(CarbonImmutable::parse('2026-01-15'))
+            ->create();
+
+        $outraSeccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo(
+                TipoSeccao::query()->findOrFail($seccao->tipo_seccao_id),
+            )
+            ->paraMetalThursday($outraPublicacao)
+            ->create([
+                'musica_id' => $musica->id,
+                'artista_id' => $artista->id,
+            ]);
+
+        $endereco = route('ouvir-mais-tarde.lista.ocorrencias', [
+            'identificadorRegisto' => $guardado->id,
+        ]);
+
+        $this->actingAs($utilizador, 'sessao')
+            ->get($endereco)
+            ->assertOk()
+            ->assertSee('#seccao-'.$seccao->id)
+            ->assertSee('#seccao-'.$outraSeccao->id);
+
+        $outraMusica = Musica::factory()->create();
+
+        $identidadeAlterada = false;
+
+        $this->intercalarAlteracaoNaConsulta(
+            static function () use ($seccao, $outraMusica): void {
+                self::assertSame(
+                    1,
+                    DB::table('seccoes_metal_thursday')
+                        ->where('id', $seccao->id)
+                        ->update([
+                            'musica_id' => $outraMusica->id,
+                            'titulo' => $outraMusica->titulo,
+                        ]),
+                );
+            },
+            $identidadeAlterada,
+        );
+
+        $this->get($endereco)
+            ->assertOk()
+            ->assertDontSee('#seccao-'.$seccao->id)
+            ->assertSee('#seccao-'.$outraSeccao->id)
+            ->assertDontSeeText('08/01/2026')
+            ->assertSeeText('15/01/2026');
+
+        self::assertTrue($identidadeAlterada);
+
+        $publicacaoEliminada = false;
+
+        $this->intercalarAlteracaoNaConsulta(
+            static function () use ($outraPublicacao): void {
+                self::assertSame(
+                    1,
+                    DB::table('metal_thursdays')
+                        ->where('id', $outraPublicacao->id)
+                        ->update(['deleted_at' => now()]),
+                );
+            },
+            $publicacaoEliminada,
+        );
+
+        $this->get($endereco)
+            ->assertOk()
+            ->assertDontSee('#seccao-'.$seccao->id)
+            ->assertDontSee('#seccao-'.$outraSeccao->id)
+            ->assertSeeText('Não existem ocorrências disponíveis.')
+            ->assertDontSeeText('Marcar esta ocorrência como ouvida');
+
+        self::assertTrue($publicacaoEliminada);
+
+        $this->assertDatabaseHas('conteudos_ouvir_mais_tarde', [
+            'id' => $guardado->id,
+            'utilizador_id' => $utilizador->id,
+            'musica_id' => $musica->id,
+        ]);
+
+        $this->assertDatabaseCount('audicoes', 0);
+    }
+
+    /**
+     * @param  callable(): void  $alteracao
+     */
+    private function intercalarAlteracaoNaConsulta(
+        callable $alteracao,
+        bool &$executada,
+    ): void {
+        DB::listen(
+            static function (
+                QueryExecuted $consulta,
+            ) use ($alteracao, &$executada): void {
+                $sql = mb_strtolower($consulta->sql);
+
+                if (
+                    $executada
+                    || ! str_starts_with(ltrim($sql), 'select')
+                    || ! str_contains($sql, 'from `conteudos_ouvir_mais_tarde`')
+                    || ! str_contains($sql, ' in (')
+                ) {
+                    return;
+                }
+
+                $executada = true;
+
+                $alteracao();
+            },
+        );
     }
 }
