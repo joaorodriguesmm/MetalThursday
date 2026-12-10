@@ -8,6 +8,7 @@ use App\Http\Controllers\Interacoes\ControladorAvaliacao;
 use App\Http\Controllers\Interacoes\ControladorComentario;
 use App\Http\Controllers\Interacoes\ControladorDenunciaComentario;
 use App\Http\Controllers\Interacoes\ControladorGosto;
+use App\Http\Controllers\Interacoes\ControladorListagemOuvirMaisTarde;
 use App\Http\Controllers\Interacoes\ControladorModeracaoDenuncias;
 use App\Http\Controllers\Interacoes\ControladorOuvirMaisTarde;
 use App\Http\Controllers\MetalThursday\ControladorEdicao;
@@ -771,6 +772,36 @@ Route::middleware([
         | Ouvir mais tarde
         |--------------------------------------------------------------------------
         */
+
+        Route::get(
+            'ouvir-mais-tarde',
+            [ControladorListagemOuvirMaisTarde::class, 'indice'],
+        )->name('ouvir-mais-tarde.indice');
+
+        Route::get(
+            'ouvir-mais-tarde/lista/{identificadorRegisto}/ocorrencias',
+            [ControladorListagemOuvirMaisTarde::class, 'ocorrencias'],
+        )
+            ->whereNumber('identificadorRegisto')
+            ->name('ouvir-mais-tarde.lista.ocorrencias');
+
+        Route::post(
+            'ouvir-mais-tarde/lista/{identificadorRegisto}/ouvir/{tipoAudivel}/{identificadorAudivel}',
+            [ControladorAudicao::class, 'marcarGuardado'],
+        )
+            ->whereNumber('identificadorRegisto')
+            ->whereIn('tipoAudivel', TipoEntidadeInteracao::obterSlugs())
+            ->whereNumber('identificadorAudivel')
+            ->middleware('throttle:interacoes-escrita')
+            ->name('ouvir-mais-tarde.lista.ouvir');
+
+        Route::delete(
+            'ouvir-mais-tarde/lista/{identificadorRegisto}',
+            [ControladorListagemOuvirMaisTarde::class, 'remover'],
+        )
+            ->whereNumber('identificadorRegisto')
+            ->middleware('throttle:interacoes-escrita')
+            ->name('ouvir-mais-tarde.lista.remover');
 
         Route::post(
             'ouvir-mais-tarde/{tipoOrigem}/{identificadorOrigem}',

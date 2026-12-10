@@ -212,6 +212,11 @@ Route::middleware([
     'auth.session',
 ])->group(
     static function (): void {
+        Route::get(
+            'verificacao-email/aviso',
+            [ControladorReenvioVerificacaoEmail::class, 'avisar'],
+        )->name('verification.notice');
+
         /*
         |--------------------------------------------------------------------------
         | Encerramento da sessão

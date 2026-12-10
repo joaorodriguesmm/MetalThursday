@@ -20,7 +20,7 @@ final class ServicoParametrosListagemMetalThursday
     public const VISTA_SIMPLIFICADA = 'simplificada';
 
     /** @var list<int> Opções permitidas para o número de registos por página. */
-    private const OPCOES_POR_PAGINA = [
+    public const OPCOES_POR_PAGINA = [
         5,
         10,
         20,

@@ -88,6 +88,18 @@
                     </a>
                 </li>
 
+                <li class="nav-item">
+                    <a
+                        class="nav-link {{ request()->routeIs('ouvir-mais-tarde.*') ? 'active' : '' }}"
+                        href="{{ route('ouvir-mais-tarde.indice') }}"
+                        @if (request()->routeIs('ouvir-mais-tarde.*'))
+                            aria-current="page"
+                        @endif
+                    >
+                        Ouvir mais tarde
+                    </a>
+                </li>
+
                 @if ($podeGerirUtilizadores)
                     <li class="nav-item">
                         <a

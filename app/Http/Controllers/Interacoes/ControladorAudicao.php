@@ -9,13 +9,18 @@ use App\Enumeracoes\Interacoes\TipoEntidadeInteracao;
 use App\Http\Controllers\Controller;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Audicao;
+use App\Models\Interacoes\ConteudoOuvirMaisTarde;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
+use App\Models\Musica\Lancamento;
+use App\Models\Musica\Musica;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
+use App\Servicos\Interacoes\ServicoResolucaoOuvirMaisTarde;
 use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +55,76 @@ final class ControladorAudicao extends Controller
     ) {}
 
     /**
+     * Marca como ouvido um conteúdo da lista pessoal.
+     *
+     * Não alterna o estado nem aceita um endereço de redirecionamento
+     * fornecido pelo cliente.
+     */
+    public function marcarGuardado(
+        Request $pedido,
+        string $identificadorRegisto,
+        string $tipoAudivel,
+        int $identificadorAudivel,
+    ): RedirectResponse {
+        $identificador = filter_var(
+            $identificadorRegisto,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]],
+        );
+
+        if (! is_int($identificador)) {
+            throw new NotFoundHttpException;
+        }
+
+        $this->alternar(
+            $pedido,
+            $tipoAudivel,
+            $identificadorAudivel,
+            $identificador,
+        );
+
+        $parametros = [];
+
+        foreach (['tipo', 'ordenacao', 'pesquisa', 'por_pagina', 'page'] as $chave) {
+            $valor = $pedido->query($chave);
+
+            if (
+                is_string($valor)
+                && mb_check_encoding($valor, 'UTF-8')
+                && mb_strlen($valor) <= 100
+            ) {
+                $parametros[$chave] = $valor;
+            }
+        }
+
+        return to_route('ouvir-mais-tarde.indice', $parametros)
+            ->with('sucesso', 'Conteúdo marcado como ouvido.')
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * Confirma a identidade e a propriedade do guardado numa transação.
+     */
+    private function garantirGuardadoCorrespondente(
+        MetalThursday|Lancamento|Musica $conteudo,
+        int $identificadorRegisto,
+        int $identificadorUtilizador,
+    ): void {
+        $campo = match (true) {
+            $conteudo instanceof MetalThursday => 'metal_thursday_id',
+            $conteudo instanceof Lancamento => 'lancamento_id',
+            $conteudo instanceof Musica => 'musica_id',
+        };
+
+        ConteudoOuvirMaisTarde::query()
+            ->whereKey($identificadorRegisto)
+            ->where('utilizador_id', $identificadorUtilizador)
+            ->where($campo, $conteudo->id)
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    /**
      * Altera e sincroniza as audições dentro da mesma transação.
      *
      * A publicação é bloqueada antes das secções e da validação
@@ -62,6 +137,7 @@ final class ControladorAudicao extends Controller
         Request $pedido,
         string $tipoAudivel,
         int $identificadorAudivel,
+        ?int $identificadorRegisto = null,
     ): JsonResponse {
         $utilizador =
             $this->obterUtilizadorAutenticado();
@@ -73,9 +149,11 @@ final class ControladorAudicao extends Controller
             'estado_desejado' => ['sometimes', 'required', 'boolean'],
         ]);
 
-        $estadoDesejado = array_key_exists('estado_desejado', $dadosValidados)
-            ? (bool) $dadosValidados['estado_desejado']
-            : null;
+        $estadoDesejado = $identificadorRegisto !== null
+            ? true
+            : (array_key_exists('estado_desejado', $dadosValidados)
+                ? (bool) $dadosValidados['estado_desejado']
+                : null);
 
         $audivel =
             $this->resolverAudivel(
@@ -102,6 +180,7 @@ final class ControladorAudicao extends Controller
                     $audivel,
                     $identificadorUtilizador,
                     $estadoDesejado,
+                    $identificadorRegisto,
                 ): array {
                     $publicacaoBloqueada = $this->servicoDisponibilidadeInteracoes
                         ->obterMetalThursdayPublicadaComBloqueio($audivel);
@@ -115,8 +194,24 @@ final class ControladorAudicao extends Controller
                         throw new NotFoundHttpException;
                     }
 
+                    $conteudoGuardado = $identificadorRegisto !== null
+                        ? app(ServicoResolucaoOuvirMaisTarde::class)
+                            ->resolverComBloqueio($audivelBloqueado)
+                        : null;
+
                     $this->servicoAcessoInteracoes
                         ->garantirAcessoAtivoComBloqueio($identificadorUtilizador);
+
+                    if (
+                        $identificadorRegisto !== null
+                        && $conteudoGuardado !== null
+                    ) {
+                        $this->garantirGuardadoCorrespondente(
+                            $conteudoGuardado,
+                            $identificadorRegisto,
+                            $identificadorUtilizador,
+                        );
+                    }
 
                     $resultadoAudicao = $this->servicoSincronizacaoAudicoes
                         ->alternarComResultado(

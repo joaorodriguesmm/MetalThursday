@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Autenticacao\ReenviarVerificacaoEmailRequest;
 use App\Models\Autenticacao\Utilizador;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
@@ -23,6 +25,34 @@ use Throwable;
  */
 final class ControladorReenvioVerificacaoEmail extends Controller
 {
+    /**
+     * Recupera uma sessão cujo endereço deixou de estar verificado.
+     *
+     * A autenticação é terminada antes de aceder à página de reenvio,
+     * reservada a visitantes.
+     */
+    public function avisar(Request $pedido): RedirectResponse
+    {
+        $utilizador = Auth::guard('sessao')->user();
+
+        if ($utilizador instanceof Utilizador
+            && $utilizador->hasVerifiedEmail()) {
+            return to_route('inicio');
+        }
+
+        Auth::guard('sessao')->logout();
+
+        $pedido->session()->invalidate();
+        $pedido->session()->regenerateToken();
+
+        return to_route('autenticacao.reenviar-verificacao-email')
+            ->with(
+                'informacao',
+                'É necessário verificares o teu endereço de e-mail antes de iniciares sessão.',
+            )
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function apresentar(): View
     {
         return view('autenticacao.reenviar-verificacao-email');
