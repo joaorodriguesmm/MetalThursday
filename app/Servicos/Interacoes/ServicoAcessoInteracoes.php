@@ -32,7 +32,10 @@ final class ServicoAcessoInteracoes
             ->lockForUpdate()
             ->firstOrFail();
 
-        if (! $utilizador->temAcessoAtivo()) {
+        if (
+            ! $utilizador->temAcessoAtivo()
+            || ! $utilizador->hasVerifiedEmail()
+        ) {
             abort(Response::HTTP_FORBIDDEN);
         }
     }

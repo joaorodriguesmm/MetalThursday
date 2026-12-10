@@ -187,6 +187,139 @@ final class ProtecaoCsrfOuvirMaisTardeTest extends TestCase
         }
     }
 
+    #[Test]
+    #[DataProvider('pedidosCsrf')]
+    public function protege_acoes_da_lista_pessoal(
+        string $metodo,
+        array $cabecalhos,
+        bool $permitido,
+    ): void {
+        $utilizador = Utilizador::factory()->create();
+        $publicacao = MetalThursday::factory()->create();
+
+        $this->travelTo($publicacao->data->addDay());
+
+        $identificador = DB::table(self::TABELA)->insertGetId([
+            'utilizador_id' => $utilizador->id,
+            'metal_thursday_id' => $publicacao->id,
+        ]);
+
+        $nomeRota = $metodo === 'POST'
+            ? 'ouvir-mais-tarde.lista.ouvir'
+            : 'ouvir-mais-tarde.lista.remover';
+
+        app(Kernel::class);
+
+        $rota = Route::getRoutes()->getByName($nomeRota);
+
+        self::assertNotNull($rota);
+
+        $middlewares = app(Router::class)
+            ->gatherRouteMiddleware($rota);
+
+        $classesCsrf = array_values(array_filter(
+            $middlewares,
+            static fn (string $middleware): bool => is_a($middleware, PreventRequestForgery::class, true),
+        ));
+
+        self::assertCount(1, $classesCsrf);
+
+        $this->ativarValidacaoCsrf($classesCsrf[0]);
+
+        $this->actingAs($utilizador, 'sessao')
+            ->withSession(['_token' => self::TOKEN]);
+
+        $parametros = [
+            'identificadorRegisto' => $identificador,
+        ];
+
+        if ($metodo === 'POST') {
+            $parametros['tipoAudivel'] = 'metal-thursday';
+            $parametros['identificadorAudivel'] = $publicacao->id;
+        }
+
+        $endereco = route($nomeRota, $parametros);
+
+        $resposta = $this->post(
+            $endereco,
+            $metodo === 'DELETE' ? ['_method' => 'DELETE'] : [],
+            $cabecalhos,
+        );
+
+        $resposta->assertStatus($permitido ? 302 : 419);
+
+        if ($permitido) {
+            $resposta->assertRedirect(
+                route('ouvir-mais-tarde.indice'),
+            );
+        }
+
+        $this->assertDatabaseCount(
+            self::TABELA,
+            $permitido ? 0 : 1,
+        );
+
+        $this->assertDatabaseCount(
+            'audicoes',
+            $metodo === 'POST' && $permitido ? 1 : 0,
+        );
+
+        if ($metodo === 'POST' && $permitido) {
+            $this->assertDatabaseHas('audicoes', [
+                'utilizador_id' => $utilizador->id,
+                'tipo_audivel' => $publicacao->getMorphClass(),
+                'audivel_id' => $publicacao->id,
+            ]);
+        }
+
+        if (! $permitido) {
+            $this->assertDatabaseHas(self::TABELA, [
+                'id' => $identificador,
+                'utilizador_id' => $utilizador->id,
+                'metal_thursday_id' => $publicacao->id,
+            ]);
+        }
+    }
+
+    #[Test]
+    public function recuperacao_da_verificacao_exige_protecao_csrf(): void
+    {
+        $utilizador = Utilizador::factory()->create([
+            'email_verified_at' => null,
+        ]);
+
+        app(Kernel::class);
+
+        $rota = Route::getRoutes()->getByName(
+            'autenticacao.verificacao-email.recuperar',
+        );
+
+        self::assertNotNull($rota);
+
+        $middlewares = app(Router::class)
+            ->gatherRouteMiddleware($rota);
+
+        $classesCsrf = array_values(array_filter(
+            $middlewares,
+            static fn (string $middleware): bool => is_a($middleware, PreventRequestForgery::class, true),
+        ));
+
+        self::assertCount(1, $classesCsrf);
+
+        $this->ativarValidacaoCsrf($classesCsrf[0]);
+
+        $this->actingAs($utilizador, 'sessao')
+            ->withSession(['_token' => self::TOKEN])
+            ->post(
+                route('autenticacao.verificacao-email.recuperar'),
+                [],
+                ['Sec-Fetch-Site' => 'cross-site'],
+            )
+            ->assertStatus(419);
+
+        $this->assertAuthenticatedAs($utilizador, 'sessao');
+    }
+
     /**
      * Mantém a implementação real do Laravel, desativando apenas
      * a dispensa automática da validação durante os testes.

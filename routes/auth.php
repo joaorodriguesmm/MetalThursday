@@ -217,6 +217,11 @@ Route::middleware([
             [ControladorReenvioVerificacaoEmail::class, 'avisar'],
         )->name('verification.notice');
 
+        Route::post(
+            'verificacao-email/recuperar',
+            [ControladorReenvioVerificacaoEmail::class, 'recuperar'],
+        )->name('autenticacao.verificacao-email.recuperar');
+
         /*
         |--------------------------------------------------------------------------
         | Encerramento da sessão

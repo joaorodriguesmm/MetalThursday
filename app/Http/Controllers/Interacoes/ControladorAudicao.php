@@ -64,7 +64,7 @@ final class ControladorAudicao extends Controller
         Request $pedido,
         string $identificadorRegisto,
         string $tipoAudivel,
-        int $identificadorAudivel,
+        string $identificadorAudivel,
     ): RedirectResponse {
         $identificador = filter_var(
             $identificadorRegisto,
@@ -136,7 +136,7 @@ final class ControladorAudicao extends Controller
     public function alternar(
         Request $pedido,
         string $tipoAudivel,
-        int $identificadorAudivel,
+        string $identificadorAudivel,
         ?int $identificadorRegisto = null,
     ): JsonResponse {
         $utilizador =
@@ -155,10 +155,20 @@ final class ControladorAudicao extends Controller
                 ? (bool) $dadosValidados['estado_desejado']
                 : null);
 
+        $identificador = filter_var(
+            $identificadorAudivel,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]],
+        );
+
+        if (! is_int($identificador)) {
+            throw new NotFoundHttpException;
+        }
+
         $audivel =
             $this->resolverAudivel(
                 $tipoAudivel,
-                $identificadorAudivel,
+                $identificador,
             );
 
         /**

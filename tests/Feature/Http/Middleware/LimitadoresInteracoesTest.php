@@ -43,6 +43,10 @@ final class LimitadoresInteracoesTest extends TestCase
             'avaliacoes.guardar',
             'avaliacoes.eliminar',
             'audicoes.alternar',
+            'ouvir-mais-tarde.definir-estado',
+            'ouvir-mais-tarde.remover',
+            'ouvir-mais-tarde.lista.remover',
+            'ouvir-mais-tarde.lista.ouvir',
         ] as $nome) {
             $rota = Route::getRoutes()->getByName($nome);
 
@@ -58,6 +62,8 @@ final class LimitadoresInteracoesTest extends TestCase
             'comentarios.indice',
             'comentarios.respostas.indice',
             'comentarios.utilizadores-gosto',
+            'ouvir-mais-tarde.indice',
+            'ouvir-mais-tarde.lista.ocorrencias',
         ] as $nome) {
             $rota = Route::getRoutes()->getByName($nome);
 

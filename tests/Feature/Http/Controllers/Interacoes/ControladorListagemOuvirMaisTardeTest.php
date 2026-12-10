@@ -54,15 +54,34 @@ final class ControladorListagemOuvirMaisTardeTest extends TestCase
             ->assertRedirect(route('verification.notice'));
 
         $this->get(route('verification.notice'))
+            ->assertOk()
+            ->assertViewIs('autenticacao.aviso-verificacao-email')
+            ->assertSee('Reenviar verificação');
+
+        $this->assertAuthenticatedAs($utilizador, 'sessao');
+
+        $this->head(route('verification.notice'))
+            ->assertOk();
+
+        $this->assertAuthenticatedAs($utilizador, 'sessao');
+
+        $this->post(route('autenticacao.verificacao-email.recuperar'))
             ->assertRedirect(
                 route('autenticacao.reenviar-verificacao-email'),
-            )
-            ->assertSessionHas('informacao');
+            );
 
         $this->assertGuest('sessao');
+    }
 
-        $this->get(route('autenticacao.reenviar-verificacao-email'))
-            ->assertOk();
+    public function test_recuperacao_nao_termina_sessao_verificada(): void
+    {
+        $utilizador = Utilizador::factory()->create();
+
+        $this->actingAs($utilizador, 'sessao')
+            ->post(route('autenticacao.verificacao-email.recuperar'))
+            ->assertRedirect(route('inicio'));
+
+        $this->assertAuthenticatedAs($utilizador, 'sessao');
     }
 
     public function test_utilizador_verificado_mantem_sessao_ao_consultar_aviso(): void
