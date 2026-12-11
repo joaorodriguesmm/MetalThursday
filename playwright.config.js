@@ -51,7 +51,7 @@ export default defineConfig({
     ],
 
     webServer: {
-        command: 'php artisan serve --host=127.0.0.1 --port=8001',
+        command: 'php tests/Support/Processos/PrepararAcessibilidadeGuardados.php validar && php artisan serve --host=127.0.0.1 --port=8001',
 
         url: 'http://127.0.0.1:8001/entrar',
 

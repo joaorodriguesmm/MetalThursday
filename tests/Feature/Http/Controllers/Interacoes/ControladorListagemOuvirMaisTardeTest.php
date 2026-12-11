@@ -604,6 +604,142 @@ final class ControladorListagemOuvirMaisTardeTest extends TestCase
             ->assertSeeText('Ainda não tens conteúdos guardados');
     }
 
+    public function test_audicao_pela_lista_dispensa_consultas_dos_indicadores_ajax(): void
+    {
+        $utilizador = Utilizador::factory()->create([
+            'nome' => 'Utilizador 1',
+            'remover_guardados_ao_ouvir' => false,
+        ]);
+
+        $outro = Utilizador::factory()->create([
+            'nome' => 'Utilizador 2',
+        ]);
+
+        $edicao = Edicao::factory()
+            ->comPeriodo(
+                CarbonImmutable::parse('2026-01-01'),
+                CarbonImmutable::parse('2026-02-28'),
+            )
+            ->create();
+
+        $publicacao = MetalThursday::factory()
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-08'))
+            ->create();
+
+        $musica = Musica::factory()->create();
+
+        $tipo = TipoSeccao::factory()
+            ->comDetalhes()
+            ->create(['identificador' => 'musica']);
+
+        $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->paraMetalThursday($publicacao)
+            ->create(['musica_id' => $musica->id]);
+
+        $guardado = new ConteudoOuvirMaisTarde;
+
+        $guardado->forceFill([
+            'utilizador_id' => $utilizador->id,
+            'metal_thursday_id' => $publicacao->id,
+        ])->saveOrFail();
+
+        $parametros = [
+            'tipoAudivel' => 'metal-thursday',
+            'identificadorAudivel' => $publicacao->id,
+        ];
+
+        $obterConsultasIndicadores = static function (): array {
+            $consultas = array_column(DB::getQueryLog(), 'query');
+
+            return array_values(array_filter(
+                $consultas,
+                static function (string $consulta): bool {
+                    $sql = strtolower(str_replace(['`', '"'], '', $consulta));
+                    $sql = preg_replace('/\s+/', ' ', trim($sql));
+
+                    return str_starts_with($sql, 'select nome, id from utilizadores ')
+                        || str_starts_with($sql, 'select audivel_id, utilizador_id from audicoes ');
+                },
+            ));
+        };
+
+        $this->actingAs($utilizador, 'sessao');
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $this->post(route(
+                'ouvir-mais-tarde.lista.ouvir',
+                array_replace($parametros, [
+                    'identificadorRegisto' => $guardado->id,
+                ]),
+            ))->assertRedirect(route('ouvir-mais-tarde.indice'));
+
+            $consultasLista = $obterConsultasIndicadores();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        self::assertSame([], $consultasLista);
+
+        self::assertTrue(
+            $publicacao->audicoes()
+                ->where('utilizador_id', $utilizador->id)
+                ->exists(),
+        );
+
+        self::assertTrue(
+            $seccao->audicoes()
+                ->where('utilizador_id', $utilizador->id)
+                ->exists(),
+        );
+
+        $this->assertDatabaseHas('conteudos_ouvir_mais_tarde', [
+            'id' => $guardado->id,
+        ]);
+
+        $this->actingAs($outro, 'sessao');
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $resposta = $this->postJson(
+                route('audicoes.alternar', $parametros),
+                ['estado_desejado' => true],
+            );
+
+            $consultasAjax = $obterConsultasIndicadores();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $resposta->assertOk()
+            ->assertJsonPath('marcado_como_ouvido', true)
+            ->assertJsonPath('numero_audicoes', 2)
+            ->assertJsonCount(2, 'audicoes_sincronizadas');
+
+        self::assertStringContainsString(
+            'Utilizador 1',
+            $resposta->json('conteudo_indicador_html'),
+        );
+
+        self::assertStringContainsString(
+            'Utilizador 2',
+            $resposta->json('conteudo_indicador_html'),
+        );
+
+        self::assertCount(3, $consultasAjax);
+
+        $this->assertDatabaseCount('audicoes', 4);
+    }
+
     public function test_controlos_de_paginacao_e_ordenacao_uniformes(): void
     {
         $utilizador = Utilizador::factory()->create();

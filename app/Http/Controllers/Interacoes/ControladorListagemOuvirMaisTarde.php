@@ -9,6 +9,7 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
 use App\Servicos\Interacoes\ServicoListagemOuvirMaisTarde;
 use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
+use App\Servicos\Interacoes\ServicoParametrosListaOuvirMaisTarde;
 use App\Servicos\MetalThursday\ServicoParametrosListagemMetalThursday;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\RedirectResponse;
@@ -58,19 +59,7 @@ final class ControladorListagemOuvirMaisTarde extends Controller
             $utilizador->id,
         );
 
-        $parametros = [];
-
-        foreach (['tipo', 'ordenacao', 'pesquisa', 'por_pagina', 'page'] as $chave) {
-            $valor = $pedido->query($chave);
-
-            if (
-                is_string($valor)
-                && mb_check_encoding($valor, 'UTF-8')
-                && mb_strlen($valor) <= 100
-            ) {
-                $parametros[$chave] = $valor;
-            }
-        }
+        $parametros = ServicoParametrosListaOuvirMaisTarde::preservar($pedido);
 
         return to_route('ouvir-mais-tarde.indice', $parametros)
             ->with('sucesso', 'Lista de conteúdos guardados atualizada.')
@@ -106,16 +95,7 @@ final class ControladorListagemOuvirMaisTarde extends Controller
 
         abort_unless(is_int($identificador), 404);
 
-        $pagina = filter_var(
-            $pedido->query('page', 1),
-            FILTER_VALIDATE_INT,
-            ['options' => [
-                'min_range' => 1,
-                'max_range' => 1_000_000,
-            ]],
-        );
-
-        $pagina = is_int($pagina) ? $pagina : 1;
+        $pagina = ServicoParametrosListaOuvirMaisTarde::obterPagina($pedido);
 
         $ocorrencias = $servico->paginarOcorrencias(
             $utilizador->id,
@@ -131,19 +111,10 @@ final class ControladorListagemOuvirMaisTarde extends Controller
             );
         }
 
-        $parametros = [];
-
-        foreach (['tipo', 'ordenacao', 'pesquisa', 'por_pagina', 'pagina_lista'] as $chave) {
-            $valor = $pedido->query($chave);
-
-            if (
-                is_string($valor)
-                && mb_check_encoding($valor, 'UTF-8')
-                && mb_strlen($valor) <= 100
-            ) {
-                $parametros[$chave] = $valor;
-            }
-        }
+        $parametros = ServicoParametrosListaOuvirMaisTarde::preservar(
+            $pedido,
+            ocorrencias: true,
+        );
 
         $ocorrencias->appends($parametros);
 
@@ -252,18 +223,7 @@ final class ControladorListagemOuvirMaisTarde extends Controller
             $pesquisa = $pesquisa !== '' ? $pesquisa : null;
         }
 
-        $pagina = filter_var(
-            $pedido->query('page', 1),
-            FILTER_VALIDATE_INT,
-            [
-                'options' => [
-                    'min_range' => 1,
-                    'max_range' => 1_000_000,
-                ],
-            ],
-        );
-
-        $pagina = is_int($pagina) ? $pagina : 1;
+        $pagina = ServicoParametrosListaOuvirMaisTarde::obterPagina($pedido);
 
         $parametros = [
             'tipo' => $tipo,

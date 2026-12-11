@@ -22,7 +22,9 @@ try {
     $app->make(Kernel::class)->bootstrap();
 
     if (
-        ! $app->environment('testing')
+        $app->configurationIsCached()
+        || ! $app->environment('testing')
+        || config('database.default') !== 'mariadb'
         || DB::selectOne('SELECT DATABASE() AS nome')->nome !== 'metalthursday_testes'
         || ! in_array(config('mail.default'), ['array', 'memoria'], true)
         || config('queue.default') !== 'sync'
@@ -31,6 +33,85 @@ try {
     }
 
     $acao = $argv[1] ?? '';
+
+    if ($acao === 'validar') {
+        echo json_encode(['sucesso' => true], JSON_THROW_ON_ERROR);
+        exit(0);
+    }
+
+    if ($acao === 'limpar') {
+        $sufixo = $argv[2] ?? '';
+
+        if (! preg_match('/^[a-f0-9]{24}$/D', $sufixo)) {
+            throw new RuntimeException('Identificador de ensaio invalido.');
+        }
+
+        $resultado = DB::transaction(static function () use ($sufixo): array {
+            $edicao = DB::table('edicoes')
+                ->where('nome', 'Ensaio '.$sufixo)
+                ->lockForUpdate()
+                ->first(['id']);
+
+            if ($edicao === null) {
+                throw new RuntimeException('Edicao de ensaio inexistente.');
+            }
+
+            $publicacoes = DB::table('metal_thursdays')
+                ->where('edicao_id', $edicao->id)
+                ->delete();
+
+            $titulos = array_map(
+                static fn (int $ordem): string => sprintf(
+                    'Ensaio navegador %02d %s',
+                    $ordem,
+                    $sufixo,
+                ),
+                range(1, 6),
+            );
+
+            $musicas = DB::table('musicas')
+                ->whereIn('titulo', $titulos)
+                ->delete();
+
+            $artistas = DB::table('artistas')
+                ->where('nome', 'Artista de ensaio '.$sufixo)
+                ->delete();
+
+            $edicoes = DB::table('edicoes')
+                ->where('id', $edicao->id)
+                ->delete();
+
+            $utilizadores = DB::table('utilizadores')
+                ->whereIn('email', [
+                    'acessibilidade-lista-'.$sufixo.'@example.test',
+                    'acessibilidade-vazio-'.$sufixo.'@example.test',
+                ])
+                ->delete();
+
+            $resultado = [
+                'publicacoes' => $publicacoes,
+                'musicas' => $musicas,
+                'artistas' => $artistas,
+                'edicoes' => $edicoes,
+                'utilizadores' => $utilizadores,
+            ];
+
+            if ($resultado !== [
+                'publicacoes' => 2,
+                'musicas' => 6,
+                'artistas' => 1,
+                'edicoes' => 1,
+                'utilizadores' => 2,
+            ]) {
+                throw new RuntimeException('Limpeza de ensaio inconsistente.');
+            }
+
+            return $resultado;
+        });
+
+        echo json_encode($resultado, JSON_THROW_ON_ERROR);
+        exit(0);
+    }
 
     if ($acao === 'desverificar') {
         $email = $argv[2] ?? '';
@@ -121,11 +202,15 @@ try {
             $publicacao = MetalThursday::factory()
                 ->comEdicao($edicao)
                 ->comData($data)
+                ->comAutor($utilizador)
+                ->comProximoNomeado($vazio)
                 ->create();
 
             $outraPublicacao = MetalThursday::factory()
                 ->comEdicao($edicao)
                 ->comData($data->addWeek())
+                ->comAutor($vazio)
+                ->comProximoNomeado($utilizador)
                 ->create();
 
             $origem = OrigemGeografica::query()->first()
@@ -142,7 +227,7 @@ try {
 
             foreach (range(1, 6) as $ordem) {
                 $musica = Musica::factory()->create([
-                    'titulo' => sprintf('Ensaio navegador %02d', $ordem),
+                    'titulo' => sprintf('Ensaio navegador %02d %s', $ordem, $sufixo),
                 ]);
 
                 SeccaoMetalThursday::factory()
@@ -176,6 +261,7 @@ try {
             }
 
             return [
+                'sufixo' => $sufixo,
                 'email_lista' => $utilizador->email,
                 'email_vazio' => $vazio->email,
             ];

@@ -16,6 +16,7 @@ use App\Models\Musica\Lancamento;
 use App\Models\Musica\Musica;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
+use App\Servicos\Interacoes\ServicoParametrosListaOuvirMaisTarde;
 use App\Servicos\Interacoes\ServicoResolucaoOuvirMaisTarde;
 use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use Illuminate\Auth\AuthenticationException;
@@ -76,26 +77,14 @@ final class ControladorAudicao extends Controller
             throw new NotFoundHttpException;
         }
 
-        $this->alternar(
+        $this->executarAudicao(
             $pedido,
             $tipoAudivel,
             $identificadorAudivel,
             $identificador,
         );
 
-        $parametros = [];
-
-        foreach (['tipo', 'ordenacao', 'pesquisa', 'por_pagina', 'page'] as $chave) {
-            $valor = $pedido->query($chave);
-
-            if (
-                is_string($valor)
-                && mb_check_encoding($valor, 'UTF-8')
-                && mb_strlen($valor) <= 100
-            ) {
-                $parametros[$chave] = $valor;
-            }
-        }
+        $parametros = ServicoParametrosListaOuvirMaisTarde::preservar($pedido);
 
         return to_route('ouvir-mais-tarde.indice', $parametros)
             ->with('sucesso', 'Conteúdo marcado como ouvido.')
@@ -137,8 +126,69 @@ final class ControladorAudicao extends Controller
         Request $pedido,
         string $tipoAudivel,
         string $identificadorAudivel,
-        ?int $identificadorRegisto = null,
     ): JsonResponse {
+        $resultado = $this->executarAudicao(
+            $pedido,
+            $tipoAudivel,
+            $identificadorAudivel,
+        );
+
+        if ($resultado === null) {
+            throw new LogicException('Resultado de audicao indisponivel.');
+        }
+
+        $audivelAtualizado =
+            $resultado['audivel'];
+
+        $estado = $resultado['estado'];
+
+        $marcadoComoOuvido = $estado['marcado_como_ouvido'];
+
+        return response()->json([
+            'marcado_como_ouvido' => $marcadoComoOuvido,
+
+            'numero_audicoes' => $estado['numero_audicoes'],
+
+            'conteudo_indicador_html' => $estado['conteudo_indicador_html'],
+
+            'audicoes_sincronizadas' => $resultado['audicoes_sincronizadas'],
+
+            'guardados_sincronizados' => $resultado['guardados_sincronizados'],
+
+            'estado_audicao_publicacao' => $resultado['estado_publicacao']->value,
+
+            'mensagem' => match (true) {
+                $audivelAtualizado instanceof SeccaoMetalThursday
+                    && $marcadoComoOuvido => 'Secção marcada como ouvida.',
+
+                $audivelAtualizado instanceof SeccaoMetalThursday => 'Secção marcada como não ouvida.',
+
+                $marcadoComoOuvido => 'MetalThursday marcada como ouvida.',
+
+                default => 'MetalThursday marcada como não ouvida.',
+            },
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * @return array{
+     *     audivel: MetalThursday|SeccaoMetalThursday,
+     *     estado: EstadoAudicao,
+     *     audicoes_sincronizadas: list<EstadoAudicao>,
+     *     guardados_sincronizados: list<array{
+     *         tipo_conteudo: string,
+     *         identificador_conteudo: int,
+     *         guardado_para_ouvir_mais_tarde: false
+     *     }>,
+     *     estado_publicacao: EstadoAudicaoMetalThursday
+     * }|null
+     */
+    private function executarAudicao(
+        Request $pedido,
+        string $tipoAudivel,
+        string $identificadorAudivel,
+        ?int $identificadorRegisto = null,
+    ): ?array {
         $utilizador =
             $this->obterUtilizadorAutenticado();
 
@@ -171,19 +221,6 @@ final class ControladorAudicao extends Controller
                 $identificador,
             );
 
-        /**
-         * @var array{
-         *     audivel: MetalThursday|SeccaoMetalThursday,
-         *     estado: EstadoAudicao,
-         *     audicoes_sincronizadas: list<EstadoAudicao>,
-         *     guardados_sincronizados: list<array{
-         *         tipo_conteudo: string,
-         *         identificador_conteudo: int,
-         *         guardado_para_ouvir_mais_tarde: false
-         *     }>,
-         *     estado_publicacao: EstadoAudicaoMetalThursday
-         * } $resultado
-         */
         $resultado =
             DB::transaction(
                 function () use (
@@ -191,7 +228,7 @@ final class ControladorAudicao extends Controller
                     $identificadorUtilizador,
                     $estadoDesejado,
                     $identificadorRegisto,
-                ): array {
+                ): ?array {
                     $publicacaoBloqueada = $this->servicoDisponibilidadeInteracoes
                         ->obterMetalThursdayPublicadaComBloqueio($audivel);
 
@@ -231,6 +268,14 @@ final class ControladorAudicao extends Controller
                             $estadoDesejado,
                         );
 
+                    if ($identificadorRegisto !== null) {
+                        if (! $resultadoAudicao['marcado_como_ouvido']) {
+                            throw new LogicException('Estado de audicao inconsistente.');
+                        }
+
+                        return null;
+                    }
+
                     $dadosSincronizados = $this->obterEstadosSincronizados(
                         $publicacaoBloqueada,
                         $audivelBloqueado,
@@ -260,37 +305,7 @@ final class ControladorAudicao extends Controller
                 self::TENTATIVAS_TRANSACAO,
             );
 
-        $audivelAtualizado =
-            $resultado['audivel'];
-
-        $estado = $resultado['estado'];
-
-        $marcadoComoOuvido = $estado['marcado_como_ouvido'];
-
-        return response()->json([
-            'marcado_como_ouvido' => $marcadoComoOuvido,
-
-            'numero_audicoes' => $estado['numero_audicoes'],
-
-            'conteudo_indicador_html' => $estado['conteudo_indicador_html'],
-
-            'audicoes_sincronizadas' => $resultado['audicoes_sincronizadas'],
-
-            'guardados_sincronizados' => $resultado['guardados_sincronizados'],
-
-            'estado_audicao_publicacao' => $resultado['estado_publicacao']->value,
-
-            'mensagem' => match (true) {
-                $audivelAtualizado instanceof SeccaoMetalThursday
-                    && $marcadoComoOuvido => 'Secção marcada como ouvida.',
-
-                $audivelAtualizado instanceof SeccaoMetalThursday => 'Secção marcada como não ouvida.',
-
-                $marcadoComoOuvido => 'MetalThursday marcada como ouvida.',
-
-                default => 'MetalThursday marcada como não ouvida.',
-            },
-        ])->header('Cache-Control', 'private, no-store');
+        return $resultado;
     }
 
     /**
