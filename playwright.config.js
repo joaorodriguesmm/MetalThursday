@@ -55,7 +55,7 @@ export default defineConfig({
 
         url: 'http://127.0.0.1:8001/entrar',
 
-        reuseExistingServer: ! process.env.CI,
+        reuseExistingServer: false,
 
         timeout: 120000,
     },

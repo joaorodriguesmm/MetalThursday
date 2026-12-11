@@ -256,9 +256,7 @@ export default class GestorOuvirMaisTarde {
         );
 
         if (texto !== null) {
-            texto.textContent = guardado
-                ? 'Guardado'
-                : 'Ouvir mais tarde';
+            texto.textContent = 'Ouvir mais tarde';
         }
 
         botao.removeAttribute('aria-busy');

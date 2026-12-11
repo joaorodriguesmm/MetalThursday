@@ -221,6 +221,7 @@
             <article
                 class="card bg-dark text-white shadow-sm"
                 data-guardado-id="{{ $registo->id }}"
+                aria-labelledby="titulo-guardado-{{ $registo->id }}"
             >
                 <div class="card-body">
                     <div class="d-flex flex-wrap justify-content-between gap-2">
@@ -243,7 +244,10 @@
                         @endif
                     </div>
 
-                    <h2 class="h5 text-white mt-2 mb-2">
+                    <h2
+                        id="titulo-guardado-{{ $registo->id }}"
+                        class="h5 text-white mt-2 mb-2"
+                    >
                         @if ($conteudo['tipo'] === 'metal_thursday' && $conteudo['disponivel'])
                             {{ $conteudo['titulo_publicacao'] }}
 
@@ -302,6 +306,7 @@
 
                                     <button
                                         class="btn btn-sm btn-success"
+                                        aria-describedby="titulo-guardado-{{ $registo->id }}"
                                         type="submit"
                                     >
                                         <i class="bi bi-headphones" aria-hidden="true"></i>
@@ -318,6 +323,7 @@
                             @if ($conteudo['total_origens'] > 1)
                                 <a
                                     class="btn btn-sm btn-secondary"
+                                    aria-describedby="titulo-guardado-{{ $registo->id }}"
                                     href="{{ route('ouvir-mais-tarde.lista.ocorrencias', array_replace($parametros, [
                                         'identificadorRegisto' => $registo->id,
                                         'pagina_lista' => $paginador->currentPage(),
@@ -331,6 +337,7 @@
                                 <a
                                     class="btn btn-sm btn-secondary"
                                     href="{{ $ligacao['url'] }}"
+                                    aria-describedby="titulo-guardado-{{ $registo->id }}"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                 >
@@ -344,6 +351,7 @@
                             @if ($conteudo['metal_thursday_id'] !== null)
                                 <a
                                     class="btn btn-sm btn-primary"
+                                    aria-describedby="titulo-guardado-{{ $registo->id }}"
                                     href="{{ route('metal-thursday.detalhes', $conteudo['metal_thursday_id']) }}{{ $conteudo['tipo'] !== 'metal_thursday' ? '#seccao-'.$conteudo['identificador_origem'] : '' }}"
                                 >
                                     Consultar MetalThursday
@@ -365,7 +373,7 @@
                         <button
                             class="btn btn-sm btn-danger"
                             type="submit"
-                            aria-label="Remover dos guardados: {{ $conteudo['titulo'] }}"
+                            aria-describedby="titulo-guardado-{{ $registo->id }}"
                         >
                             <i class="bi bi-bookmark-x" aria-hidden="true"></i>
                             Remover dos guardados
@@ -390,8 +398,8 @@
     </div>
 
     @if ($paginador->hasPages())
-        <nav class="mt-4" aria-label="Paginação dos conteúdos guardados">
-            {{ $paginador->links('vendor.pagination.bootstrap-5') }}
-        </nav>
+        <div class="mt-4">
+            {{ $paginador->links('vendor.pagination.bootstrap-5', ['mostrarResumo' => false]) }}
+        </div>
     @endif
 </x-layout-aplicacao>

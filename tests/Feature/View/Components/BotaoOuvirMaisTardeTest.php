@@ -170,7 +170,10 @@ final class BotaoOuvirMaisTardeTest extends TestCase
             $html,
         );
 
-        self::assertStringContainsString('Guardado', $html);
+        self::assertMatchesRegularExpression(
+            '/<span data-texto-ouvir-mais-tarde>\\s*Ouvir mais tarde\\s*<\/span>/u',
+            $html,
+        );
         self::assertStringNotContainsString('btn-outline-', $html);
     }
 

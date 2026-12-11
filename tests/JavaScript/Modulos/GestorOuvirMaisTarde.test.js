@@ -42,7 +42,7 @@ function criarBotao(
             </i>
             ${compacto ? '' : `
                 <span data-texto-ouvir-mais-tarde>
-                    ${guardado ? 'Guardado' : 'Ouvir mais tarde'}
+                    Ouvir mais tarde
                 </span>
             `}
         </button>
@@ -686,7 +686,7 @@ describe('GestorOuvirMaisTarde', () => {
             expect(botao.disabled).toBe(false);
         }
 
-        expect(obterBotao(10).textContent).toContain('Guardado');
+        expect(obterBotao(10).textContent).toContain('Ouvir mais tarde');
         expect(obterBotao(20).querySelector(
             '[data-texto-ouvir-mais-tarde]',
         )).toBeNull();

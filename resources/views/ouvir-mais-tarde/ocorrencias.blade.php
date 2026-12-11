@@ -40,9 +40,15 @@
 
             @continue($publicacao === null || $publicacao->trashed() || ! $publicacao->estaPublicada())
 
-            <article class="card bg-dark shadow-sm text-white">
+            <article
+                class="card bg-dark shadow-sm text-white"
+                aria-labelledby="titulo-ocorrencia-{{ $seccao->id }}"
+            >
                 <div class="card-body">
-                    <h3 class="h6">
+                    <h3
+                        id="titulo-ocorrencia-{{ $seccao->id }}"
+                        class="h6"
+                    >
                         MetalThursday de
                         {{ $publicacao->data?->format('d/m/Y') }}
                     </h3>
@@ -54,6 +60,7 @@
                     <div class="d-flex flex-wrap gap-2">
                         <a
                             class="btn btn-sm btn-primary"
+                            aria-describedby="titulo-ocorrencia-{{ $seccao->id }}"
                             href="{{ route('metal-thursday.detalhes', $publicacao->id) }}#seccao-{{ $seccao->id }}"
                         >
                             Consultar ocorrência
@@ -72,6 +79,7 @@
 
                                 <button
                                     class="btn btn-sm btn-success"
+                                    aria-describedby="titulo-ocorrencia-{{ $seccao->id }}"
                                     type="submit"
                                 >
                                     <i class="bi bi-headphones" aria-hidden="true"></i>
@@ -90,8 +98,8 @@
     </div>
 
     @if ($ocorrencias->hasPages())
-        <nav class="mt-4" aria-label="Paginação das ocorrências">
+        <div class="mt-4">
             {{ $ocorrencias->links('vendor.pagination.bootstrap-5') }}
-        </nav>
+        </div>
     @endif
 </x-layout-aplicacao>

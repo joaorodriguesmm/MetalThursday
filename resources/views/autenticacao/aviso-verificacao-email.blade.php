@@ -21,8 +21,8 @@
             </p>
 
             <p>
-                Para pedires uma nova ligação de verificação,
-                termina a sessão através do botão abaixo.
+                O botão abaixo termina a tua sessão e encaminha-te
+                para o formulário onde podes pedir uma nova ligação de verificação.
             </p>
 
             <form method="POST"

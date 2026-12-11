@@ -1,0 +1,188 @@
+import { execFileSync } from 'node:child_process';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+function prepararDados(...argumentos) {
+    return JSON.parse(execFileSync('php', [
+        'tests/Support/Processos/PrepararAcessibilidadeGuardados.php',
+        ...argumentos,
+    ], {
+        encoding: 'utf8',
+        timeout: 60000,
+    }));
+}
+
+async function autenticar(page, email) {
+    await page.goto('/entrar');
+
+    await page.getByLabel('E-mail *', {
+        exact: true,
+    }).fill(email);
+
+    await page.getByLabel('Palavra-passe *', {
+        exact: true,
+    }).fill('PalavraPasse#2026');
+
+    await page.getByRole('button', {
+        name: 'Iniciar sessão',
+        exact: true,
+    }).click();
+
+    await expect(page).not.toHaveURL(/\/entrar$/u);
+}
+
+async function validarAcessibilidade(page) {
+    const resultados = await new AxeBuilder({ page }).analyze();
+
+    expect(resultados.violations).toEqual([]);
+}
+
+test('valida a acessibilidade das paginas pessoais de guardados', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120000);
+
+    const dados = prepararDados('preparar');
+
+    await test.step('lista pessoal vazia', async () => {
+        await autenticar(page, dados.email_vazio);
+        await page.goto('/ouvir-mais-tarde');
+
+        await expect(page.getByRole('heading', {
+            name: 'Ouvir mais tarde',
+            level: 1,
+        })).toBeVisible();
+
+        await expect(page.getByText(
+            'Ainda não tens conteúdos guardados para ouvir mais tarde.',
+        )).toBeVisible();
+
+        await validarAcessibilidade(page);
+    });
+
+    await test.step('aviso de verificacao de email', async () => {
+        prepararDados('desverificar', dados.email_vazio);
+
+        await page.goto('/ouvir-mais-tarde');
+
+        await expect(page).toHaveURL(
+            /\/verificacao-email\/aviso$/u,
+        );
+
+        await expect(page.getByRole('heading', {
+            name: 'Verificação de e-mail',
+            level: 1,
+        })).toBeVisible();
+
+        await validarAcessibilidade(page);
+
+        await testInfo.attach('aviso-verificacao-email', {
+            body: await page.screenshot({
+                path: testInfo.outputPath('aviso-verificacao-email.png'),
+                fullPage: true,
+            }),
+            contentType: 'image/png',
+        });
+
+        await page.getByRole('button', {
+            name: 'Reenviar verificação',
+            exact: true,
+        }).click();
+
+        await expect(page).toHaveURL(
+            /\/verificacao-email\/reenviar$/u,
+        );
+    });
+
+    await test.step('lista preenchida e navegacao por teclado', async () => {
+        await autenticar(page, dados.email_lista);
+
+        await page.goto(
+            '/ouvir-mais-tarde?por_pagina=5&ordenar_por=titulo&ordem=asc',
+        );
+
+        await expect(page.locator('[data-guardado-id]'))
+            .toHaveCount(5);
+
+        const cartao = page.getByRole('article').filter({
+            hasText: 'Ensaio navegador 01',
+        });
+
+        await expect(cartao).toBeVisible();
+
+        await expect(cartao.getByRole('button', {
+            name: 'Remover dos guardados',
+            exact: true,
+        })).toHaveAccessibleDescription(
+            /Ensaio navegador 01/u,
+        );
+
+        await expect(page.getByRole('navigation', {
+            name: 'Paginação dos resultados',
+        })).toHaveCount(1);
+
+        if (testInfo.project.name === 'chromium') {
+            await page.getByRole('searchbox', {
+                name: 'Pesquisar nos guardados',
+            }).focus();
+
+            await page.keyboard.press('Tab');
+
+            await expect(page.getByLabel(
+                'Resultados por página',
+            )).toBeFocused();
+        }
+
+        await validarAcessibilidade(page);
+    });
+
+    await test.step('paginacao e pesquisa', async () => {
+        const paginacao = page.getByRole('navigation', {
+            name: 'Paginação dos resultados',
+        });
+
+        await paginacao.getByRole('link', {
+            name: /^(Página seguinte|Seguinte)$/u,
+        }).click();
+
+        await expect(page.locator('[data-guardado-id]'))
+            .toHaveCount(1);
+
+        await page.getByRole('searchbox', {
+            name: 'Pesquisar nos guardados',
+        }).fill('Ensaio navegador 01');
+
+        await page.getByRole('button', {
+            name: 'Aplicar',
+            exact: true,
+        }).click();
+
+        await expect(page.locator('[data-guardado-id]'))
+            .toHaveCount(1);
+
+        await validarAcessibilidade(page);
+    });
+
+    await test.step('pagina de ocorrencias', async () => {
+        await page.getByRole('link', {
+            name: 'Ver todas as ocorrências',
+        }).click();
+
+        await expect(page.getByRole('heading', {
+            name: 'Ocorrências',
+            level: 1,
+        })).toBeVisible();
+
+        await expect(page.getByRole('article')).toHaveCount(2);
+
+        for (const artigo of await page.getByRole('article').all()) {
+            await expect(artigo.getByRole('link', {
+                name: 'Consultar ocorrência',
+            })).toHaveAccessibleDescription(
+                /MetalThursday de/u,
+            );
+        }
+
+        await validarAcessibilidade(page);
+    });
+});

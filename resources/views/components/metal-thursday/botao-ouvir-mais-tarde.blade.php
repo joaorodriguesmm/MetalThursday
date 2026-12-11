@@ -60,7 +60,7 @@
 
         @unless ($compacto)
             <span data-texto-ouvir-mais-tarde>
-                {{ $guardado ? 'Guardado' : 'Ouvir mais tarde' }}
+                Ouvir mais tarde
             </span>
         @endunless
     </button>
