@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use LogicException;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 final class ServicoSincronizacaoAudicoesTest extends TestCase
@@ -159,9 +160,11 @@ final class ServicoSincronizacaoAudicoesTest extends TestCase
         $this->assertDatabaseCount('audicoes', 0);
     }
 
-    public function test_seccao_textual_nao_afeta_progresso_musical(): void
+    public function test_audicao_textual_historica_nao_afeta_progresso_musical(): void
     {
-        $this->alternar($this->texto, true);
+        $this->texto->audicoes()->create([
+            'utilizador_id' => $this->utilizador->id,
+        ]);
 
         $this->afirmarEstado($this->publicacao, false);
         $this->afirmarEstado($this->musica, false);
@@ -173,6 +176,82 @@ final class ServicoSincronizacaoAudicoesTest extends TestCase
         $this->afirmarEstado($this->texto, true);
 
         $this->assertDatabaseCount('audicoes', 1);
+    }
+
+    public function test_rejeita_audicoes_textuais_diretamente_no_servico(): void
+    {
+        foreach ([true, false, null] as $estado) {
+            try {
+                $this->alternar($this->texto, $estado);
+
+                self::fail('A secção textual não devia suportar audições.');
+            } catch (NotFoundHttpException $excecao) {
+                self::assertSame(404, $excecao->getStatusCode());
+            }
+
+            $this->assertDatabaseCount('audicoes', 0);
+        }
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_rejeita_sincronizacao_textual_apos_avaliacao(): void
+    {
+        try {
+            DB::transaction(function (): void {
+                $publicacao = MetalThursday::query()
+                    ->lockForUpdate()
+                    ->findOrFail($this->publicacao->id);
+
+                $seccao = SeccaoMetalThursday::query()
+                    ->lockForUpdate()
+                    ->findOrFail($this->texto->id);
+
+                app(ServicoSincronizacaoAudicoes::class)
+                    ->marcarAposAvaliacao(
+                        $publicacao,
+                        $seccao,
+                        $this->utilizador->id,
+                    );
+            });
+
+            self::fail('A secção textual não devia suportar avaliações.');
+        } catch (NotFoundHttpException $excecao) {
+            self::assertSame(404, $excecao->getStatusCode());
+        }
+
+        $this->assertDatabaseCount('audicoes', 0);
+        $this->assertDatabaseCount('avaliacoes', 0);
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_rejeita_alteracoes_a_audicao_textual_historica(): void
+    {
+        $historica = $this->texto->audicoes()->create([
+            'utilizador_id' => $this->utilizador->id,
+        ]);
+
+        foreach ([true, false, null] as $estado) {
+            try {
+                $this->alternar($this->texto, $estado);
+
+                self::fail('A audição textual não devia ser alterada.');
+            } catch (NotFoundHttpException $excecao) {
+                self::assertSame(404, $excecao->getStatusCode());
+            }
+
+            $this->assertDatabaseCount('audicoes', 1);
+
+            $this->assertDatabaseHas('audicoes', [
+                'id' => $historica->id,
+                'utilizador_id' => $this->utilizador->id,
+                'tipo_audivel' => $this->texto->getMorphClass(),
+                'audivel_id' => $this->texto->id,
+            ]);
+        }
+
+        Notification::assertNothingSent();
     }
 
     public function test_reverte_todas_as_audicoes_quando_transacao_falha(): void

@@ -94,7 +94,7 @@ final class BotaoOuvirMaisTardeTest extends TestCase
         ]);
 
         self::assertStringContainsString(
-            'class="btn btn-sm btn-secondary"',
+            'class="btn btn-sm btn-primary"',
             $html,
         );
 
@@ -123,8 +123,8 @@ final class BotaoOuvirMaisTardeTest extends TestCase
             $html,
         );
 
-        self::assertStringContainsString(
-            'data-texto-ouvir-mais-tarde',
+        self::assertMatchesRegularExpression(
+            '/<span data-texto-ouvir-mais-tarde>\\s*Ouvir mais tarde\\s*<\/span>/u',
             $html,
         );
 
@@ -171,7 +171,7 @@ final class BotaoOuvirMaisTardeTest extends TestCase
         );
 
         self::assertMatchesRegularExpression(
-            '/<span data-texto-ouvir-mais-tarde>\\s*Ouvir mais tarde\\s*<\/span>/u',
+            '/<span data-texto-ouvir-mais-tarde>\\s*Guardado para ouvir mais tarde\\s*<\/span>/u',
             $html,
         );
         self::assertStringNotContainsString('btn-outline-', $html);

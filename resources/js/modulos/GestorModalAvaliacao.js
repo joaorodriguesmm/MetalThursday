@@ -2,6 +2,18 @@ import axios from './ClienteHttp';
 import Modal from 'bootstrap/js/dist/modal';
 import Tooltip from 'bootstrap/js/dist/tooltip';
 import GestorAlertas from './GestorAlertas';
+import {
+    iniciarOperacaoAudicaoOuEliminacao,
+} from './CoordenadorOperacoesAudicao';
+import {
+    aplicarAudicoesSincronizadas,
+    obterBotoesAudicao,
+    prepararAtualizacaoAudicao,
+    validarEstadosAudicao,
+} from './ApresentadorAudicoes.js';
+import {
+    validarEstadosGuardados,
+} from './ValidadorEstadosGuardados.js';
 
 /**
  * Gere a interatividade da janela modal de avaliação.
@@ -1232,25 +1244,74 @@ class GestorModalAvaliacao {
         const endereco =
             this.enderecoSubmissao;
 
-        const estadoSubmissao =
-            this.iniciarEstadoOperacao(
-                this.botaoSubmissao,
-                'A guardar...',
+        const cartao = botaoAcionador.closest('.cartao-metal-thursday');
+
+        if (this.avaliacaoComEstadoIncerto(botaoAcionador)) {
+            this.apresentarErroAvaliacao(
+                'Atualiza a página para confirmar o estado desta avaliação.',
             );
+
+            return;
+        }
+
+        const libertarOperacao = iniciarOperacaoAudicaoOuEliminacao(
+            cartao,
+        );
+
+        if (libertarOperacao === null) {
+            this.apresentarErroAvaliacao(
+                'Conclui as operações em curso nesta publicação ou nos conteúdos guardados antes de continuares.',
+            );
+
+            return;
+        }
 
         this.emSubmissao = true;
 
-        let sucesso = false;
+        let estadoSubmissao;
 
         try {
+            estadoSubmissao = this.iniciarEstadoOperacao(
+                this.botaoSubmissao,
+                'A guardar...',
+            );
+        } catch (erro) {
+            libertarOperacao();
+            this.emSubmissao = false;
+
+            throw erro;
+        }
+
+        let sucesso = false;
+        let mensagemSucesso = '';
+        let pedidoIniciado = false;
+        let respostaRecebida = false;
+
+        try {
+            const dadosFormulario = new FormData(this.formulario);
+
+            pedidoIniciado = true;
+
             const resposta = await axios.post(
                 endereco,
-                new FormData(
-                    this.formulario,
-                ),
+                dadosFormulario,
+            );
+
+            respostaRecebida = true;
+
+            const preparacao = this.prepararRespostaAvaliacao(
+                botaoAcionador,
+                resposta.data,
+                cartao,
             );
 
             if (!botaoAcionador.isConnected) {
+                // A resposta foi confirmada, mas um eventual cartão
+                // substituto pode apresentar um estado desatualizado.
+                this.assinalarAvaliacaoIncerta(botaoAcionador, cartao);
+
+                this.sincronizarAudicaoAposAvaliacao(preparacao);
+
                 this.despacharEventoSucesso(
                     resposta.data,
                 );
@@ -1269,21 +1330,57 @@ class GestorModalAvaliacao {
                 );
             }
 
+            this.sincronizarAudicaoAposAvaliacao(preparacao);
+
             this.despacharEventoSucesso(
                 resposta.data,
             );
 
+            mensagemSucesso =
+                typeof resposta.data.mensagem === 'string'
+                    ? resposta.data.mensagem.trim()
+                    : '';
+
             sucesso = true;
         } catch (erro) {
-            if (botaoAcionador.isConnected) {
-                this.tratarErroSubmissao(erro);
-            }
-        } finally {
-            this.restaurarEstadoOperacao(
-                estadoSubmissao,
+            const estadoIncerto = pedidoIniciado && (
+                respostaRecebida
+                || !axios.isAxiosError(erro)
+                || (
+                    !erro.response
+                    && erro.request !== undefined
+                    && erro.request !== null
+                )
+                || erro.response?.status === 408
+                || erro.response?.status >= 500
             );
 
-            this.emSubmissao = false;
+            if (estadoIncerto) {
+                this.assinalarAvaliacaoIncerta(botaoAcionador, cartao);
+
+                document.dispatchEvent(new CustomEvent(
+                    'metalthursday:guardados-sincronizados',
+                    {
+                        detail: {
+                            estados: null,
+                            falha: true,
+                        },
+                    },
+                ));
+            }
+
+            if (botaoAcionador.isConnected) {
+                this.tratarErroSubmissao(erro, estadoIncerto);
+            }
+        } finally {
+            try {
+                this.restaurarEstadoOperacao(
+                    estadoSubmissao,
+                );
+            } finally {
+                libertarOperacao();
+                this.emSubmissao = false;
+            }
         }
 
         if (!sucesso) {
@@ -1296,7 +1393,7 @@ class GestorModalAvaliacao {
             )
             .hide();
 
-        void this.mostrarMensagemSucesso();
+        void this.mostrarMensagemSucesso(mensagemSucesso);
     }
 
     /**
@@ -1314,6 +1411,14 @@ class GestorModalAvaliacao {
             || !this.botaoAcionador.isConnected
             || this.enderecoSubmissao === null
         ) {
+            return;
+        }
+
+        if (this.avaliacaoComEstadoIncerto(this.botaoAcionador)) {
+            this.apresentarErroAvaliacao(
+                'Atualiza a página para confirmar o estado desta avaliação.',
+            );
+
             return;
         }
 
@@ -1377,6 +1482,32 @@ class GestorModalAvaliacao {
         const endereco =
             this.enderecoSubmissao;
 
+        const cartao = botaoAcionador.closest('.cartao-metal-thursday');
+
+        if (this.avaliacaoComEstadoIncerto(botaoAcionador)) {
+            this.emSubmissao = false;
+
+            this.apresentarErroAvaliacao(
+                'Atualiza a página para confirmar o estado desta avaliação.',
+            );
+
+            return;
+        }
+
+        const libertarOperacao = iniciarOperacaoAudicaoOuEliminacao(
+            cartao,
+        );
+
+        if (libertarOperacao === null) {
+            this.emSubmissao = false;
+
+            this.apresentarErroAvaliacao(
+                'Conclui as operações em curso nesta publicação ou nos conteúdos guardados antes de continuares.',
+            );
+
+            return;
+        }
+
         let estadoOperacao;
 
         try {
@@ -1386,12 +1517,14 @@ class GestorModalAvaliacao {
                     'A limpar...',
                 );
         } catch (erro) {
+            libertarOperacao();
             this.emSubmissao = false;
 
             throw erro;
         }
 
         let dadosResposta = null;
+        let respostaRecebida = false;
 
         try {
             const resposta =
@@ -1399,17 +1532,18 @@ class GestorModalAvaliacao {
                     endereco,
                 );
 
+            respostaRecebida = true;
+
+            this.validarRespostaEliminacao(resposta.data);
+
             if (!botaoAcionador.isConnected) {
+                this.assinalarAvaliacaoIncerta(botaoAcionador, cartao);
+
                 return;
             }
 
             if (
-                Number(
-                    resposta
-                        .data
-                        ?.pontuacao_utilizador,
-                ) !== 0
-                || !this.atualizarResultado(
+                !this.atualizarResultado(
                     botaoAcionador,
                     resposta.data,
                 )
@@ -1422,6 +1556,20 @@ class GestorModalAvaliacao {
             dadosResposta =
                 resposta.data;
         } catch (erro) {
+            const estadoIncerto = respostaRecebida
+                || !axios.isAxiosError(erro)
+                || (
+                    !erro.response
+                    && erro.request !== undefined
+                    && erro.request !== null
+                )
+                || erro.response?.status === 408
+                || erro.response?.status >= 500;
+
+            if (estadoIncerto) {
+                this.assinalarAvaliacaoIncerta(botaoAcionador, cartao);
+            }
+
             if (!botaoAcionador.isConnected) {
                 return;
             }
@@ -1437,18 +1585,10 @@ class GestorModalAvaliacao {
                         .trim()
                     : '';
 
-            // A ausencia de resposta nao confirma
-            // que a eliminacao falhou no servidor.
-            const falhaComunicacao =
-                axios.isAxiosError(erro)
-                && erro.request !== undefined
-                && erro.request !== null
-                && !erro.response;
-
             await GestorAlertas.mostrarErro(
-                falhaComunicacao
+                estadoIncerto
                     ? 'Não foi possível confirmar se a operação foi concluída. '
-                        + 'Verifica o resultado antes de tentares novamente.'
+                        + 'Atualiza a página antes de tentares novamente.'
                     : mensagemResposta
                         || 'Não foi possível limpar a avaliação.',
                 'Erro ao limpar avaliação',
@@ -1459,6 +1599,7 @@ class GestorModalAvaliacao {
                     estadoOperacao,
                 );
             } finally {
+                libertarOperacao();
                 this.emSubmissao = false;
             }
         }
@@ -1597,7 +1738,7 @@ class GestorModalAvaliacao {
      *
      * @since 2.0.0
      */
-    tratarErroSubmissao(erro) {
+    tratarErroSubmissao(erro, estadoIncerto = false) {
         const mensagemValidacao =
             axios.isAxiosError(erro)
             && erro.response?.status === 422
@@ -1635,8 +1776,11 @@ class GestorModalAvaliacao {
             && !erro.response;
 
         this.apresentarErroAvaliacao(
-            falhaComunicacao
+            estadoIncerto
                 ? 'Não foi possível confirmar se a operação foi concluída. '
+                    + 'Atualiza a página antes de tentares novamente.'
+                : falhaComunicacao
+                    ? 'Não foi possível confirmar se a operação foi concluída. '
                     + 'Verifica o resultado antes de tentares novamente.'
                 : mensagemValidacao
                     || mensagemResposta
@@ -1670,6 +1814,333 @@ class GestorModalAvaliacao {
             && mensagem.trim() !== ''
             ? mensagem.trim()
             : null;
+    }
+
+    /**
+     * Verifica se uma avaliação necessita de confirmação pelo servidor.
+     *
+     * @param {HTMLElement} botao Acionador da avaliação.
+     * @returns {boolean}
+     */
+    avaliacaoComEstadoIncerto(botao) {
+        return botao.dataset.estadoAvaliacaoIncerto === 'true'
+            || botao.closest('.cartao-metal-thursday')
+                ?.dataset.estadoAvaliacaoIncerto === 'true';
+    }
+
+    /**
+     * Impede novas operações sobre uma publicação com estado incerto.
+     *
+     * @param {HTMLElement} botao Acionador original.
+     * @param {HTMLElement|null} cartao Publicação original.
+     * @returns {void}
+     */
+    assinalarAvaliacaoIncerta(botao, cartao) {
+        if (botao.isConnected) {
+            botao.dataset.estadoAvaliacaoIncerto = 'true';
+        }
+
+        const atual = cartao?.isConnected
+            ? cartao
+            : cartao?.id
+                ? document.getElementById(cartao.id)
+                : null;
+
+        if (
+            !(atual instanceof HTMLElement)
+            || !atual.matches('.cartao-metal-thursday')
+        ) {
+            return;
+        }
+
+        atual.dataset.estadoAvaliacaoIncerto = 'true';
+
+        if (atual.querySelector('[data-aviso-avaliacao-incerta]')) {
+            return;
+        }
+
+        const aviso = document.createElement('p');
+
+        aviso.className = 'alert alert-warning mb-3';
+        aviso.dataset.avisoAvaliacaoIncerta = '';
+        aviso.setAttribute('role', 'status');
+        aviso.textContent =
+            'O estado apresentado nesta publicação pode estar desatualizado. '
+            + 'Atualiza a página antes de voltares a avaliar ou alterar as audições.';
+
+        atual.prepend(aviso);
+    }
+
+    /**
+     * Valida integralmente a resposta de eliminação de uma avaliação.
+     *
+     * @param {unknown} resposta Resposta devolvida pelo servidor.
+     * @returns {void}
+     */
+    validarRespostaEliminacao(resposta) {
+        if (
+            !this.eObjeto(resposta)
+            || resposta.pontuacao_utilizador !== 0
+            || !Number.isFinite(resposta.media_avaliacoes)
+            || !Number.isSafeInteger(resposta.numero_avaliacoes)
+            || resposta.numero_avaliacoes < 0
+            || typeof resposta.conteudo_indicador_html !== 'string'
+            || resposta.conteudo_indicador_html.trim() === ''
+            || typeof resposta.mensagem !== 'string'
+            || resposta.mensagem.trim() === ''
+        ) {
+            throw new Error('Resposta da eliminação inválida.');
+        }
+
+        const quantidade = resposta.numero_avaliacoes;
+        const media = resposta.media_avaliacoes;
+
+        if (
+            (quantidade === 0 && media !== 0)
+            || (
+                quantidade > 0
+                && (media < 0.5 || media > this.pontuacaoMaxima)
+            )
+        ) {
+            throw new Error('Indicadores da eliminação inconsistentes.');
+        }
+    }
+
+    /**
+     * Valida a resposta completa antes de modificar a interface.
+     *
+     * @param {HTMLElement} botaoAcionador Acionador original.
+     * @param {unknown} resposta Resposta devolvida pelo servidor.
+     * @param {HTMLElement|null} cartao Publicação original.
+     * @returns {object|null} Estados preparados ou ausência de audições.
+     */
+    prepararRespostaAvaliacao(botaoAcionador, resposta, cartao) {
+        if (
+            !this.eObjeto(resposta)
+            || !Number.isFinite(resposta.pontuacao_utilizador)
+            || resposta.pontuacao_utilizador < 0.5
+            || resposta.pontuacao_utilizador > this.pontuacaoMaxima
+            || !Number.isInteger(resposta.pontuacao_utilizador * 2)
+            || !Number.isFinite(resposta.media_avaliacoes)
+            || resposta.media_avaliacoes < 0.5
+            || resposta.media_avaliacoes > this.pontuacaoMaxima
+            || !Number.isSafeInteger(resposta.numero_avaliacoes)
+            || resposta.numero_avaliacoes < 1
+        ) {
+            throw new Error('Resposta da avaliação inválida.');
+        }
+
+
+        if (
+            !Object.hasOwn(resposta, 'audicao')
+            || typeof resposta.avaliacao_alterada !== 'boolean'
+            || typeof resposta.conteudo_indicador_html !== 'string'
+            || resposta.conteudo_indicador_html.trim() === ''
+            || typeof resposta.mensagem !== 'string'
+            || resposta.mensagem.trim() === ''
+        ) {
+            throw new Error('Resposta da avaliação incompleta.');
+        }
+
+        const tipo = botaoAcionador.dataset.tipoAvaliavel;
+        const identificador = Number(
+            botaoAcionador.dataset.identificadorAvaliavel,
+        );
+
+        if (
+            !['metal-thursday', 'seccao-metal-thursday'].includes(tipo)
+            || !Number.isSafeInteger(identificador)
+            || identificador < 1
+        ) {
+            throw new Error('Identidade da avaliação inválida.');
+        }
+
+        const botoes = cartao instanceof HTMLElement
+            ? obterBotoesAudicao(cartao)
+            : [];
+
+        const botaoAudicao = botoes.find(
+            (botao) => botao.dataset.tipoAudivel === tipo
+                && Number(botao.dataset.identificadorAudivel)
+                    === identificador,
+        );
+
+        const dados = resposta.audicao;
+
+        if (dados === null) {
+            if (
+                tipo === 'metal-thursday'
+                || botaoAudicao?.hasAttribute('data-conta-progresso-audicao')
+            ) {
+                throw new Error('Estados de audição em falta.');
+            }
+
+            return null;
+        }
+
+        if (
+            !this.eObjeto(dados)
+            || dados.tipo_audivel !== tipo
+            || dados.identificador_audivel !== identificador
+            || dados.marcado_como_ouvido !== true
+            || typeof dados.audicao_adicionada !== 'boolean'
+            || !['parcial', 'ouvidas'].includes(dados.estado_audicao_publicacao)
+        ) {
+            throw new Error('Resposta de audição da avaliação inválida.');
+        }
+
+        const estados = validarEstadosAudicao(dados);
+
+        const estadoAcionado = estados.get(`${tipo}:${identificador}`);
+
+        if (
+            !estadoAcionado
+            || estadoAcionado.marcado_como_ouvido !== true
+            || estadoAcionado.numero_audicoes !== dados.numero_audicoes
+            || estadoAcionado.numero_audicoes < 1
+            || estadoAcionado.conteudo_indicador_html
+                !== dados.conteudo_indicador_html
+        ) {
+            throw new Error('Estado de audição acionado inconsistente.');
+        }
+
+        const globais = [];
+        const seccoes = [];
+
+        for (const estado of estados.values()) {
+            if (
+                estado.marcado_como_ouvido
+                && estado.numero_audicoes < 1
+            ) {
+                throw new Error('Quantidade de audições inconsistente.');
+            }
+
+            if (estado.tipo_audivel === 'metal-thursday') {
+                globais.push(estado);
+            } else {
+                seccoes.push(estado);
+            }
+        }
+
+        if (globais.length !== 1) {
+            throw new Error('Estado global de audição inválido.');
+        }
+
+        const global = globais[0];
+
+        const botaoGlobal = botoes.find(
+            (botao) => botao.dataset.tipoAudivel === 'metal-thursday',
+        );
+
+        const identificadorPublicacao = Number(
+            cartao?.dataset.identificadorMetalThursday
+                || botaoGlobal?.dataset.identificadorAudivel,
+        );
+
+        if (
+            Number.isSafeInteger(identificadorPublicacao)
+            && identificadorPublicacao > 0
+            && global.identificador_audivel !== identificadorPublicacao
+        ) {
+            throw new Error('Publicação da audição inconsistente.');
+        }
+
+        const todasOuvidas = seccoes.every(
+            (estado) => estado.marcado_como_ouvido,
+        );
+
+        if (
+            global.marcado_como_ouvido !== todasOuvidas
+            || dados.estado_audicao_publicacao
+                !== (todasOuvidas ? 'ouvidas' : 'parcial')
+        ) {
+            throw new Error('Progresso de audição inconsistente.');
+        }
+
+        const chavesGuardados = validarEstadosGuardados(
+            dados.guardados_sincronizados,
+        );
+
+        if (
+            chavesGuardados === null
+            || (!dados.audicao_adicionada && chavesGuardados.size > 0)
+        ) {
+            throw new Error('Estados de conteúdos guardados inválidos.');
+        }
+
+        for (const guardado of dados.guardados_sincronizados) {
+            if (
+                guardado.tipo_conteudo === 'metal_thursday'
+                && (
+                    guardado.identificador_conteudo !== global.identificador_audivel
+                    || !global.marcado_como_ouvido
+                )
+            ) {
+                throw new Error('Estado do guardado global inconsistente.');
+            }
+        }
+
+        if (botaoAcionador.isConnected && !botaoAudicao) {
+            throw new Error('Botão de audição correspondente indisponível.');
+        }
+
+        const atualizacoes = botaoAudicao
+            ? prepararAtualizacaoAudicao(
+                botaoAudicao,
+                dados,
+                estados,
+            )
+            : null;
+
+        return {
+            dados,
+            botaoAcionador,
+            botaoAudicao,
+            atualizacoes,
+        };
+    }
+
+    /**
+     * Aplica exclusivamente os estados previamente validados.
+     *
+     * @param {object|null} preparacao Estados preparados.
+     * @returns {void}
+     */
+    sincronizarAudicaoAposAvaliacao(preparacao) {
+        if (preparacao === null) {
+            return;
+        }
+
+        const {
+            dados,
+            botaoAcionador,
+            botaoAudicao,
+            atualizacoes,
+        } = preparacao;
+
+        if (
+            botaoAcionador.isConnected
+            && botaoAudicao?.isConnected
+            && atualizacoes !== null
+        ) {
+            aplicarAudicoesSincronizadas(
+                botaoAudicao,
+                dados,
+                atualizacoes,
+                (elemento, conteudo) => this.atualizarTooltip(elemento, conteudo),
+            );
+        }
+
+        // Os guardados podem estar presentes noutras publicações.
+        document.dispatchEvent(new CustomEvent(
+            'metalthursday:guardados-sincronizados',
+            {
+                detail: {
+                    estados: dados.guardados_sincronizados,
+                    falha: false,
+                },
+            },
+        ));
     }
 
     /**
@@ -1990,19 +2461,15 @@ class GestorModalAvaliacao {
     }
 
     /**
-     * Apresenta a mensagem de sucesso configurada para o formulário.
+     * Apresenta a mensagem de sucesso confirmada pelo servidor.
      *
+     * @param {string} mensagemResposta Mensagem devolvida pelo servidor.
      * @returns {Promise<void>}
-     *
      * @since 2.0.0
      */
-    async mostrarMensagemSucesso() {
-        const mensagem =
-            this.formulario
-                .dataset
-                .mensagemSucesso
-                ?.trim()
-            ?? '';
+    async mostrarMensagemSucesso(mensagemResposta = '') {
+        const mensagem = mensagemResposta
+            || (this.formulario.dataset.mensagemSucesso?.trim() ?? '');
 
         if (mensagem === '') {
             return;

@@ -1498,3 +1498,27 @@ a.mencao-utilizador {
         background-color: var(--cor-progresso-audicao);
     }
 }
+
+/**
+ * Disposição das ações da modal de avaliação em ecrãs pequenos.
+ */
+@media (max-width: 575.98px) {
+    .acoes-modal-avaliacao {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+        align-items: stretch;
+        gap: 0.5rem;
+
+        > .btn {
+            min-width: 0;
+            margin: 0;
+            white-space: normal;
+        }
+
+        > [type="submit"],
+        > [data-limpar-avaliacao][hidden] + [data-bs-dismiss="modal"] {
+            grid-column: 1 / -1;
+        }
+    }
+}

@@ -13,6 +13,8 @@ use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
+use App\Servicos\Interacoes\ServicoEstadosAudicao;
+use App\Servicos\Interacoes\ServicoSincronizacaoAudicoes;
 use App\Servicos\Notificacoes\NotificadorInteracoes;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -77,6 +79,8 @@ final class ControladorAvaliacao extends Controller
         private readonly NotificadorInteracoes $notificadorInteracoes,
         private readonly ServicoAcessoInteracoes $servicoAcessoInteracoes,
         private readonly ServicoDisponibilidadeInteracoes $servicoDisponibilidadeInteracoes,
+        private readonly ServicoSincronizacaoAudicoes $servicoSincronizacaoAudicoes,
+        private readonly ServicoEstadosAudicao $servicoEstadosAudicao,
     ) {}
 
     /**
@@ -89,8 +93,8 @@ final class ControladorAvaliacao extends Controller
      * O enfileiramento da notificação integra a transação e só acontece
      * quando ocorreu uma criação ou alteração efetiva.
      *
-     * A média, a contagem e o indicador são construídos depois da transação
-     * através de uma única consulta.
+     * A avaliação, a sincronização das audições, a remoção automática dos
+     * guardados e a preparação dos indicadores integram a mesma transação.
      *
      * @param  GuardarAvaliacaoRequest  $pedido  Pedido validado.
      * @param  string  $tipoAvaliavel  Tipo da entidade avaliada.
@@ -123,12 +127,6 @@ final class ControladorAvaliacao extends Controller
                 $identificadorAvaliavel,
             );
 
-        /**
-         * @var array{
-         *     avaliavel: MetalThursday|SeccaoMetalThursday,
-         *     avaliacao_alterada: bool
-         * } $resultado
-         */
         $resultado =
             DB::transaction(
                 function () use (
@@ -137,7 +135,7 @@ final class ControladorAvaliacao extends Controller
                     $pontuacao,
                     $utilizador,
                 ): array {
-                    $this->servicoDisponibilidadeInteracoes
+                    $publicacaoBloqueada = $this->servicoDisponibilidadeInteracoes
                         ->obterMetalThursdayPublicadaComBloqueio(
                             $avaliavel,
                         );
@@ -146,6 +144,16 @@ final class ControladorAvaliacao extends Controller
                         $this->bloquearAvaliavel(
                             $avaliavel,
                         );
+
+                    if (
+                        $avaliavelBloqueado instanceof SeccaoMetalThursday
+                        && $avaliavelBloqueado->metal_thursday_id !== $publicacaoBloqueada->id
+                    ) {
+                        throw new NotFoundHttpException;
+                    }
+
+                    $this->servicoDisponibilidadeInteracoes
+                        ->garantirSuporteAvaliacaoEAudicao($avaliavelBloqueado);
 
                     $this->servicoAcessoInteracoes
                         ->garantirAcessoAtivoComBloqueio(
@@ -160,6 +168,8 @@ final class ControladorAvaliacao extends Controller
                                 $identificadorUtilizador,
                             )
                             ->first();
+
+                    $avaliacaoCriada = $avaliacao === null;
 
                     $avaliacaoAlterada =
                         false;
@@ -192,6 +202,46 @@ final class ControladorAvaliacao extends Controller
                             true;
                     }
 
+                    $resultadoAudicao = $this->servicoSincronizacaoAudicoes
+                        ->marcarAposAvaliacao(
+                            $publicacaoBloqueada,
+                            $avaliavelBloqueado,
+                            $identificadorUtilizador,
+                        );
+
+                    $audicao = null;
+
+                    if ($resultadoAudicao !== null) {
+                        $dadosSincronizados = $this->servicoEstadosAudicao
+                            ->obterEstadosSincronizados(
+                                $publicacaoBloqueada,
+                                $avaliavelBloqueado,
+                                $identificadorUtilizador,
+                            );
+
+                        $tipo = $avaliavelBloqueado instanceof MetalThursday
+                            ? TipoEntidadeInteracao::MetalThursday->value
+                            : TipoEntidadeInteracao::SeccaoMetalThursday->value;
+
+                        $estado = $dadosSincronizados['estados'][$tipo.':'.$avaliavelBloqueado->id]
+                            ?? throw new LogicException('Estado de audição indisponível.');
+
+                        if (
+                            ! $estado['marcado_como_ouvido']
+                            || ! $resultadoAudicao['marcado_como_ouvido']
+                        ) {
+                            throw new LogicException('Estado de audição inconsistente.');
+                        }
+
+                        $audicao = [
+                            ...$estado,
+                            'audicao_adicionada' => $resultadoAudicao['audicao_adicionada'],
+                            'audicoes_sincronizadas' => array_values($dadosSincronizados['estados']),
+                            'guardados_sincronizados' => $resultadoAudicao['guardados_sincronizados'],
+                            'estado_audicao_publicacao' => $dadosSincronizados['estado_publicacao']->value,
+                        ];
+                    }
+
                     if ($avaliacaoAlterada) {
                         $this->notificadorInteracoes
                             ->notificarOutrosUtilizadores(
@@ -202,35 +252,34 @@ final class ControladorAvaliacao extends Controller
                             );
                     }
 
-                    return [
-                        'avaliavel' => $avaliavelBloqueado,
+                    $dadosIndicador = $this->obterDadosIndicador($avaliavelBloqueado);
 
+                    $audicaoAdicionada = $resultadoAudicao['audicao_adicionada'] ?? false;
+
+                    $mensagem = match (true) {
+                        $avaliacaoCriada && $audicaoAdicionada => 'Avaliação guardada e conteúdo marcado como ouvido.',
+                        $avaliacaoAlterada && $audicaoAdicionada => 'Avaliação atualizada e conteúdo marcado como ouvido.',
+                        $audicaoAdicionada => 'Conteúdo marcado como ouvido.',
+                        $avaliacaoCriada => 'Avaliação guardada com sucesso.',
+                        $avaliacaoAlterada => 'Avaliação atualizada com sucesso.',
+                        default => 'Avaliação guardada com sucesso.',
+                    };
+
+                    return [
+                        'media_avaliacoes' => round($dadosIndicador['media_avaliacoes'], 1),
+                        'numero_avaliacoes' => $dadosIndicador['numero_avaliacoes'],
+                        'pontuacao_utilizador' => $pontuacao,
+                        'conteudo_indicador_html' => $dadosIndicador['conteudo_html'],
                         'avaliacao_alterada' => $avaliacaoAlterada,
+                        'audicao' => $audicao,
+                        'mensagem' => $mensagem,
                     ];
                 },
                 self::TENTATIVAS_TRANSACAO,
             );
 
-        $avaliavelAtualizado =
-            $resultado['avaliavel'];
-
-        $dadosIndicador =
-            $this->obterDadosIndicador(
-                $avaliavelAtualizado,
-            );
-
-        return response()->json([
-            'media_avaliacoes' => round(
-                $dadosIndicador['media_avaliacoes'],
-                1,
-            ),
-
-            'numero_avaliacoes' => $dadosIndicador['numero_avaliacoes'],
-
-            'pontuacao_utilizador' => $pontuacao,
-
-            'conteudo_indicador_html' => $dadosIndicador['conteudo_html'],
-        ]);
+        return response()->json($resultado)
+            ->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -243,6 +292,7 @@ final class ControladorAvaliacao extends Controller
      * é devolvido o estado atual sem provocar erro.
      *
      * A remoção de uma avaliação não gera uma nova notificação de interação.
+     * Os indicadores são preparados antes de libertar o bloqueio da publicação.
      *
      * @param  string  $tipoAvaliavel  Tipo da entidade avaliada.
      * @param  int  $identificadorAvaliavel  Identificador da entidade.
@@ -270,13 +320,13 @@ final class ControladorAvaliacao extends Controller
                 $identificadorAvaliavel,
             );
 
-        $avaliavelAtualizado =
+        $dadosIndicador =
             DB::transaction(
                 function () use (
                     $avaliavel,
                     $identificadorUtilizador,
-                ): MetalThursday|SeccaoMetalThursday {
-                    $this->servicoDisponibilidadeInteracoes
+                ): array {
+                    $publicacaoBloqueada = $this->servicoDisponibilidadeInteracoes
                         ->obterMetalThursdayPublicadaComBloqueio(
                             $avaliavel,
                         );
@@ -285,6 +335,16 @@ final class ControladorAvaliacao extends Controller
                         $this->bloquearAvaliavel(
                             $avaliavel,
                         );
+
+                    if (
+                        $avaliavelBloqueado instanceof SeccaoMetalThursday
+                        && $avaliavelBloqueado->metal_thursday_id !== $publicacaoBloqueada->id
+                    ) {
+                        throw new NotFoundHttpException;
+                    }
+
+                    $this->servicoDisponibilidadeInteracoes
+                        ->garantirSuporteAvaliacaoEAudicao($avaliavelBloqueado);
 
                     $this->servicoAcessoInteracoes
                         ->garantirAcessoAtivoComBloqueio(
@@ -304,14 +364,9 @@ final class ControladorAvaliacao extends Controller
                         $avaliacao->deleteOrFail();
                     }
 
-                    return $avaliavelBloqueado;
+                    return $this->obterDadosIndicador($avaliavelBloqueado);
                 },
                 self::TENTATIVAS_TRANSACAO,
-            );
-
-        $dadosIndicador =
-            $this->obterDadosIndicador(
-                $avaliavelAtualizado,
             );
 
         return response()->json([
@@ -327,7 +382,7 @@ final class ControladorAvaliacao extends Controller
             'pontuacao_utilizador' => 0.0,
 
             'conteudo_indicador_html' => $dadosIndicador['conteudo_html'],
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**

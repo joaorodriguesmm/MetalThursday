@@ -1,14 +1,12 @@
 import axios from './ClienteHttp';
 import GestorAlertas from './GestorAlertas';
 import { iniciarOperacaoGuardados } from './CoordenadorOperacoesAudicao';
+import {
+    TIPOS_CONTEUDO,
+    validarEstadosGuardados,
+} from './ValidadorEstadosGuardados.js';
 
 const SELETOR_BOTAO = 'button[data-botao-ouvir-mais-tarde]';
-
-const TIPOS_CONTEUDO = Object.freeze([
-    'metal_thursday',
-    'lancamento',
-    'musica',
-]);
 
 const MENSAGEM_ESTADO_INCERTO =
     'Não foi possível confirmar o estado do conteúdo guardado. '
@@ -238,8 +236,8 @@ export default class GestorOuvirMaisTarde {
             ? 'Remover dos guardados'
             : 'Ouvir mais tarde';
 
-        botao.classList.toggle('btn-primary', guardado);
-        botao.classList.toggle('btn-secondary', !guardado);
+        botao.classList.remove('btn-secondary');
+        botao.classList.add('btn-primary');
 
         const icone = botao.querySelector(
             '[data-icone-ouvir-mais-tarde]',
@@ -256,7 +254,9 @@ export default class GestorOuvirMaisTarde {
         );
 
         if (texto !== null) {
-            texto.textContent = 'Ouvir mais tarde';
+            texto.textContent = guardado
+                ? 'Guardado para ouvir mais tarde'
+                : 'Ouvir mais tarde';
         }
 
         botao.removeAttribute('aria-busy');
@@ -275,8 +275,8 @@ export default class GestorOuvirMaisTarde {
 
         botao.title = 'Atualiza a página para confirmar o estado.';
 
-        botao.classList.remove('btn-primary');
-        botao.classList.add('btn-secondary');
+        botao.classList.remove('btn-secondary');
+        botao.classList.add('btn-primary');
 
         const icone = botao.querySelector(
             '[data-icone-ouvir-mais-tarde]',
@@ -437,35 +437,7 @@ export default class GestorOuvirMaisTarde {
      * Valida integralmente os estados antes de alterar os botoes.
      */
     validarEstadosSincronizados(estados) {
-        if (!Array.isArray(estados)) {
-            return null;
-        }
-
-        const chaves = new Set();
-
-        for (const estado of estados) {
-            if (
-                estado === null
-                || typeof estado !== 'object'
-                || Array.isArray(estado)
-                || !TIPOS_CONTEUDO.includes(estado.tipo_conteudo)
-                || !Number.isSafeInteger(estado.identificador_conteudo)
-                || estado.identificador_conteudo < 1
-                || estado.guardado_para_ouvir_mais_tarde !== false
-            ) {
-                return null;
-            }
-
-            const chave = `${estado.tipo_conteudo}:${estado.identificador_conteudo}`;
-
-            if (chaves.has(chave)) {
-                return null;
-            }
-
-            chaves.add(chave);
-        }
-
-        return chaves;
+        return validarEstadosGuardados(estados);
     }
 
     /**

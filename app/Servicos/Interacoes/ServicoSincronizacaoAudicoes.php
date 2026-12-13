@@ -17,6 +17,16 @@ use LogicException;
  *
  * O chamador deve possuir uma transação ativa, ter bloqueado a
  * publicação e validado o acesso do utilizador.
+ *
+ * @phpstan-type ResultadoAudicao array{
+ *     marcado_como_ouvido: bool,
+ *     audicao_adicionada: bool,
+ *     guardados_sincronizados: list<array{
+ *         tipo_conteudo: string,
+ *         identificador_conteudo: int,
+ *         guardado_para_ouvir_mais_tarde: false
+ *     }>
+ * }
  */
 final class ServicoSincronizacaoAudicoes
 {
@@ -56,6 +66,51 @@ final class ServicoSincronizacaoAudicoes
         int $identificadorUtilizador,
         ?bool $estadoDesejado,
     ): array {
+        $resultado = $this->sincronizar(
+            $publicacao,
+            $audivel,
+            $identificadorUtilizador,
+            $estadoDesejado,
+            false,
+        ) ?? throw new LogicException('Resultado de audição indisponível.');
+
+        return [
+            'marcado_como_ouvido' => $resultado['marcado_como_ouvido'],
+            'guardados_sincronizados' => $resultado['guardados_sincronizados'],
+        ];
+    }
+
+    /**
+     * Marca como ouvida uma publicação ou secção musical após avaliação.
+     *
+     * As secções excluídas do progresso não sofrem alterações.
+     *
+     * @return ResultadoAudicao|null
+     */
+    public function marcarAposAvaliacao(
+        MetalThursday $publicacao,
+        MetalThursday|SeccaoMetalThursday $avaliavel,
+        int $identificadorUtilizador,
+    ): ?array {
+        return $this->sincronizar(
+            $publicacao,
+            $avaliavel,
+            $identificadorUtilizador,
+            true,
+            true,
+        );
+    }
+
+    /**
+     * @return ResultadoAudicao|null
+     */
+    private function sincronizar(
+        MetalThursday $publicacao,
+        MetalThursday|SeccaoMetalThursday $audivel,
+        int $identificadorUtilizador,
+        ?bool $estadoDesejado,
+        bool $apenasMusicais,
+    ): ?array {
         if (
             DB::transactionLevel() < 1
             || ! $publicacao->exists
@@ -82,12 +137,19 @@ final class ServicoSincronizacaoAudicoes
 
         $identificadores = $this->obterSeccoesMusicais($publicacao);
 
-        // Preserva o comportamento independente de entidades excluídas
-        // do progresso, sem as propagar às restantes audições.
+        // Apenas secções que suportam interações podem ter audições
+        // independentes, mesmo quando não contribuem para o progresso.
         if (
             $audivel instanceof SeccaoMetalThursday
             && ! in_array($audivel->id, $identificadores, true)
         ) {
+            app(ServicoDisponibilidadeInteracoes::class)
+                ->garantirSuporteAvaliacaoEAudicao($audivel);
+
+            if ($apenasMusicais) {
+                return null;
+            }
+
             $audicao = $this->obterAudicao(
                 $audivel,
                 $identificadorUtilizador,
@@ -104,6 +166,7 @@ final class ServicoSincronizacaoAudicoes
 
             return [
                 'marcado_como_ouvido' => $estado,
+                'audicao_adicionada' => $estado && $audicao === null,
                 'guardados_sincronizados' => [],
             ];
         }
@@ -149,15 +212,19 @@ final class ServicoSincronizacaoAudicoes
             $estadoGlobal,
         );
 
+        $seccoesOuvidasAgora = array_values(array_diff($pretendidas, $ouvidas));
+        $publicacaoOuvidaAgora = $estadoGlobal && $audicaoGlobal === null;
+
         $guardadosSincronizados = $this->remocaoAutomatica->removerAposAudicao(
             $publicacao,
             $identificadorUtilizador,
-            array_values(array_diff($pretendidas, $ouvidas)),
-            $estadoGlobal && $audicaoGlobal === null,
+            $seccoesOuvidasAgora,
+            $publicacaoOuvidaAgora,
         );
 
         return [
             'marcado_como_ouvido' => $estado,
+            'audicao_adicionada' => $publicacaoOuvidaAgora || $seccoesOuvidasAgora !== [],
             'guardados_sincronizados' => $guardadosSincronizados,
         ];
     }

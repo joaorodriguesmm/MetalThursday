@@ -13,6 +13,22 @@
 let guardadosPendentes = 0;
 let audicoesOuEliminacoesPendentes = 0;
 
+const publicacoesPendentes = new Set();
+
+/**
+ * Identifica a publicação mesmo quando o cartão é substituído.
+ *
+ * @param {HTMLElement|null} cartao Cartão associado à operação.
+ * @returns {string|HTMLElement|null} Identidade da publicação.
+ */
+function obterChavePublicacao(cartao) {
+    if (!(cartao instanceof HTMLElement)) {
+        return null;
+    }
+
+    return cartao.id.trim() || cartao;
+}
+
 /**
  * Reserva uma operação de escrita sobre conteúdos guardados.
  *
@@ -36,13 +52,24 @@ export function iniciarOperacaoGuardados() {
 }
 
 /**
- * Reserva uma audição ou uma eliminação de MetalThursday.
+ * Reserva uma audição, avaliação ou eliminação de MetalThursday.
+ * @param {HTMLElement|null} cartao Cartão associado à operação.
  *
  * @returns {Function|null} Função de libertação ou null quando impedida.
  */
-export function iniciarOperacaoAudicaoOuEliminacao() {
-    if (guardadosPendentes > 0) {
+export function iniciarOperacaoAudicaoOuEliminacao(cartao = null) {
+    const chave = obterChavePublicacao(cartao);
+
+    if (
+        guardadosPendentes > 0
+        || cartao?.dataset.estadoAvaliacaoIncerto === 'true'
+        || (chave !== null && publicacoesPendentes.has(chave))
+    ) {
         return null;
+    }
+
+    if (chave !== null) {
+        publicacoesPendentes.add(chave);
     }
 
     audicoesOuEliminacoesPendentes++;
@@ -53,6 +80,10 @@ export function iniciarOperacaoAudicaoOuEliminacao() {
         if (!libertada) {
             libertada = true;
             audicoesOuEliminacoesPendentes--;
+
+            if (chave !== null) {
+                publicacoesPendentes.delete(chave);
+            }
         }
     };
 }

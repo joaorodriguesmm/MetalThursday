@@ -104,9 +104,16 @@
                     </div>
                 </div>
 
-                <div class="modal-footer border-secondary">
+                <div class="modal-footer border-secondary acoes-modal-avaliacao">
                     <button
-                        class="btn btn-danger me-auto"
+                        class="btn btn-primary order-sm-last"
+                        type="submit"
+                    >
+                        Guardar avaliação
+                    </button>
+
+                    <button
+                        class="btn btn-danger me-sm-auto"
                         type="button"
                         data-limpar-avaliacao
                         hidden
@@ -125,13 +132,6 @@
                         data-bs-dismiss="modal"
                     >
                         Cancelar
-                    </button>
-
-                    <button
-                        class="btn btn-primary"
-                        type="submit"
-                    >
-                        Guardar avaliação
                     </button>
                 </div>
             </form>

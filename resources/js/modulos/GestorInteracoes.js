@@ -1,6 +1,7 @@
 import axios from './ClienteHttp';
 import Tooltip from 'bootstrap/js/dist/tooltip';
 import GestorAlertas from './GestorAlertas';
+import * as ApresentadorAudicoes from './ApresentadorAudicoes.js';
 import { iniciarOperacaoAudicaoOuEliminacao } from './CoordenadorOperacoesAudicao';
 import { obterEditorMencoes, reporEditorMencoes } from './IntegracaoMencoesComentarios.js';
 import { apresentarTextoComMencoes } from './ApresentadorMencoes.js';
@@ -391,11 +392,15 @@ class GestorInteracoes {
         let libertarOperacaoAudicao = null;
 
         if (tipo === 'alternar-audicao' || eliminacaoDoCartao) {
-            libertarOperacaoAudicao = iniciarOperacaoAudicaoOuEliminacao();
+            libertarOperacaoAudicao = iniciarOperacaoAudicaoOuEliminacao(
+                cartaoMetalThursday,
+            );
 
             if (libertarOperacaoAudicao === null) {
                 void GestorAlertas.mostrarAviso(
-                    'Conclui as alterações aos conteúdos guardados antes de continuares.',
+                    cartaoMetalThursday?.dataset.estadoAvaliacaoIncerto === 'true'
+                        ? 'Atualiza a página para confirmar o estado desta publicação.'
+                        : 'Conclui as operações em curso nesta publicação ou nos conteúdos guardados antes de continuares.',
                 );
 
                 return;
@@ -1094,327 +1099,40 @@ class GestorInteracoes {
     }
 
     /**
-     * Atualiza a apresentação de uma audição.
-     *
-     * @param {HTMLButtonElement} botao Botão da interação.
-     * @param {Record<string, unknown>} dados Dados devolvidos.
-     *
-     * @returns {void}
-     *
-     * @since 2.0.0
+     * Atualiza os estados de audição confirmados pelo servidor.
      */
     atualizarAudicao(botao, dados) {
-        const cartao = botao.closest('.cartao-metal-thursday');
-
-        if (
-            !Object.hasOwn(dados, 'audicoes_sincronizadas')
-            || !(cartao instanceof HTMLElement)
-            || !botao.dataset.identificadorAudivel
-        ) {
-            this.aplicarEstadoAudicao(botao, dados);
-
-            if (botao.hasAttribute('data-conta-progresso-audicao')) {
-                this.atualizarProgressoAudicao(botao);
-            }
-
-            return;
-        }
-
-        const estados = dados.audicoes_sincronizadas;
-        const estadosPorEntidade = new Map();
-
-        if (!Array.isArray(estados) || estados.length === 0) {
-            throw new Error('Resposta de audições sincronizadas inválida.');
-        }
-
-        for (const estado of estados) {
-            if (
-                !this.eObjeto(estado)
-                || !['metal-thursday', 'seccao-metal-thursday'].includes(estado.tipo_audivel)
-                || !Number.isSafeInteger(estado.identificador_audivel)
-                || estado.identificador_audivel < 1
-                || typeof estado.marcado_como_ouvido !== 'boolean'
-                || !Number.isSafeInteger(estado.numero_audicoes)
-                || estado.numero_audicoes < 0
-                || typeof estado.conteudo_indicador_html !== 'string'
-                || estado.conteudo_indicador_html.trim() === ''
-            ) {
-                throw new Error('Estado de audição sincronizado inválido.');
-            }
-
-            const chave = `${estado.tipo_audivel}:${estado.identificador_audivel}`;
-
-            if (estadosPorEntidade.has(chave)) {
-                throw new Error('Estado de audição sincronizado duplicado.');
-            }
-
-            estadosPorEntidade.set(chave, estado);
-        }
-
-        const atualizacoes = new Map();
-
-        // Validar todos os estados necessários antes de modificar a interface.
-        for (const elemento of this.obterBotoesAudicao(cartao)) {
-            const chave = `${elemento.dataset.tipoAudivel}:${elemento.dataset.identificadorAudivel}`;
-            const estado = estadosPorEntidade.get(chave);
-
-            if (!estado) {
-                if (
-                    elemento === botao
-                    || elemento.dataset.tipoAudivel === 'metal-thursday'
-                    || elemento.hasAttribute('data-conta-progresso-audicao')
-                ) {
-                    throw new Error('Resposta de audições incompleta. Atualiza a página.');
-                }
-
-                continue;
-            }
-
-            atualizacoes.set(elemento, estado);
-        }
-
-        const estadoAcionado = atualizacoes.get(botao);
-
-        if (
-            !estadoAcionado
-            || estadoAcionado.marcado_como_ouvido !== dados.marcado_como_ouvido
-            || estadoAcionado.numero_audicoes !== dados.numero_audicoes
-            || estadoAcionado.conteudo_indicador_html !== dados.conteudo_indicador_html
-        ) {
-            throw new Error('Resposta de audições inconsistente.');
-        }
-
-        for (const [elemento, estado] of atualizacoes) {
-            this.aplicarEstadoAudicao(elemento, estado);
-        }
-
-        this.atualizarProgressoAudicao(botao);
-
-        const estadoPublicacao = dados.estado_audicao_publicacao;
-
-        if (
-            cartao.isConnected
-            && ['por_ouvir', 'parcial', 'ouvidas'].includes(estadoPublicacao)
-        ) {
-            cartao.dispatchEvent(new CustomEvent(
-                'metalthursday:audicao-atualizada',
-                {
-                    bubbles: true,
-                    detail: {
-                        estadoPublicacao,
-                    },
-                },
-            ));
-        }
+        ApresentadorAudicoes.atualizarAudicao(
+            botao,
+            dados,
+            (elemento, conteudo) => this.atualizarTooltip(elemento, conteudo),
+            (elemento) => this.atualizarProgressoAudicao(elemento),
+        );
     }
 
     /**
-     * Obtém exclusivamente os botões de audição da publicação indicada.
-     *
-     * @param {HTMLElement} cartao Cartão da publicação.
-     * @returns {Array<HTMLButtonElement>} Botões de audição.
+     * Obtém os botões de audição da publicação.
      */
     obterBotoesAudicao(cartao) {
-        return Array.from(cartao.querySelectorAll(
-            'button[data-tipo-interacao="alternar-audicao"]',
-        )).filter((botao) => botao.closest('.cartao-metal-thursday') === cartao);
+        return ApresentadorAudicoes.obterBotoesAudicao(cartao);
     }
 
     /**
-     * Aplica o estado e os indicadores de uma única entidade audível.
-     *
-     * @param {HTMLButtonElement} botao Botão da entidade.
-     * @param {Record<string, unknown>} dados Estado confirmado pelo servidor.
-     * @returns {void}
+     * Aplica o estado de uma entidade audível.
      */
     aplicarEstadoAudicao(botao, dados) {
-        if (typeof dados.marcado_como_ouvido !== 'boolean') {
-            return;
-        }
-
-        const tipoAudivel = botao.dataset.tipoAudivel;
-
-        if (
-            tipoAudivel !== 'seccao-metal-thursday'
-            && tipoAudivel !== 'metal-thursday'
-        ) {
-            return;
-        }
-
-        const marcadoComoOuvido =
-            dados.marcado_como_ouvido;
-
-        botao.dataset.estadoAudicao =
-            String(marcadoComoOuvido);
-
-        const numeroAudicoes = Number.parseInt(
-            String(dados.numero_audicoes ?? ''),
-            10,
+        ApresentadorAudicoes.aplicarEstadoAudicao(
+            botao,
+            dados,
+            (elemento, conteudo) => this.atualizarTooltip(elemento, conteudo),
         );
-
-        const texto =
-            tipoAudivel === 'seccao-metal-thursday'
-                ? marcadoComoOuvido
-                    ? 'Ouvido'
-                    : 'Marcar como ouvido'
-                : marcadoComoOuvido
-                    ? 'Ouvida'
-                    : 'Marcar como ouvida';
-
-        const descricaoAcao =
-            tipoAudivel === 'seccao-metal-thursday'
-                ? marcadoComoOuvido
-                    ? 'Marcar como não ouvido'
-                    : 'Marcar como ouvido'
-                : marcadoComoOuvido
-                    ? 'Marcar MetalThursday como não ouvida'
-                    : 'Marcar MetalThursday como ouvida';
-
-        const textoBotao = botao.querySelector(
-            '[data-texto-interacao]',
-        );
-
-        if (textoBotao instanceof HTMLElement) {
-            textoBotao.textContent = texto;
-        }
-
-        botao.removeAttribute('aria-pressed');
-
-        botao.setAttribute(
-            'aria-label',
-            descricaoAcao,
-        );
-
-        const contentorInteracoes = botao.closest(
-            '[data-contentor-interacoes]',
-        );
-
-        const apresentacaoAudicoes =
-            contentorInteracoes?.querySelector(
-                '.apresentacao-audicoes',
-            );
-
-        if (!(apresentacaoAudicoes instanceof HTMLElement)) {
-            return;
-        }
-
-        const quantidade = apresentacaoAudicoes.querySelector(
-            '.quantidade-audicoes',
-        );
-
-        if (
-            quantidade instanceof HTMLElement
-            && Number.isInteger(numeroAudicoes)
-            && numeroAudicoes >= 0
-        ) {
-            quantidade.textContent =
-                String(numeroAudicoes);
-        }
-
-        if (
-            Number.isInteger(numeroAudicoes)
-            && numeroAudicoes >= 0
-        ) {
-            apresentacaoAudicoes.setAttribute(
-                'aria-label',
-                `Consultar detalhes das audições. Total: ${numeroAudicoes}.`,
-            );
-        }
-
-        const conteudo =
-            dados.conteudo_indicador_html;
-
-        if (
-            typeof conteudo === 'string'
-            && conteudo.trim() !== ''
-        ) {
-            this.atualizarTooltip(
-                apresentacaoAudicoes,
-                conteudo,
-            );
-        }
     }
 
     /**
-     * Recalcula o progresso a partir dos estados confirmados das secções.
-     *
-     * @param {HTMLButtonElement} botao Botão da audição atualizada.
-     * @returns {void}
+     * Atualiza o progresso de audição da publicação.
      */
     atualizarProgressoAudicao(botao) {
-        const cartao = botao.closest('.cartao-metal-thursday');
-
-        if (!(cartao instanceof HTMLElement) || !cartao.isConnected) {
-            return;
-        }
-
-        const progresso = cartao.querySelector(
-            '[data-progresso-audicao]',
-        );
-
-        if (!(progresso instanceof HTMLElement)) {
-            return;
-        }
-
-        const texto = progresso.querySelector(
-            '[data-progresso-audicao-texto]',
-        );
-
-        const percentagemTexto = progresso.querySelector(
-            '[data-progresso-audicao-percentagem]',
-        );
-
-        const barra = progresso.querySelector(
-            '[data-progresso-audicao-barra]',
-        );
-
-        if (
-            !(texto instanceof HTMLElement)
-            || !(percentagemTexto instanceof HTMLElement)
-            || !(barra instanceof HTMLProgressElement)
-        ) {
-            return;
-        }
-
-        const seccoes = Array.from(cartao.querySelectorAll(
-            'button[data-conta-progresso-audicao]'
-            + '[data-tipo-interacao="alternar-audicao"]'
-            + '[data-tipo-audivel="seccao-metal-thursday"]',
-        ));
-
-        const total = seccoes.length;
-
-        if (
-            total === 0
-            || seccoes.some(
-                (seccao) => !['true', 'false'].includes(
-                    seccao.dataset.estadoAudicao,
-                ),
-            )
-        ) {
-            return;
-        }
-
-        const ouvidas = seccoes.filter(
-            (seccao) => seccao.dataset.estadoAudicao === 'true',
-        ).length;
-
-        const percentagem = ouvidas === 0
-            ? 0
-            : ouvidas === total
-                ? 100
-                : Math.max(1, Math.min(
-                    99,
-                    Math.round(ouvidas * 100 / total),
-                ));
-
-        const unidade = total === 1
-            ? 'secção ouvida'
-            : 'secções ouvidas';
-
-        texto.textContent = `${ouvidas} de ${total} ${unidade}`;
-        percentagemTexto.textContent = `${percentagem}%`;
-        barra.value = percentagem;
+        ApresentadorAudicoes.atualizarProgressoAudicao(botao);
     }
 
     /**

@@ -26,7 +26,7 @@ function criarBotao(
     return `
         <button id="guardado-${origem}"
             type="button"
-            class="btn btn-sm ${guardado ? 'btn-primary' : 'btn-secondary'}"
+            class="btn btn-sm btn-primary"
             data-botao-ouvir-mais-tarde
             data-tipo-origem="${tipoOrigem}"
             data-identificador-origem="${origem}"
@@ -42,7 +42,7 @@ function criarBotao(
             </i>
             ${compacto ? '' : `
                 <span data-texto-ouvir-mais-tarde>
-                    Ouvir mais tarde
+                    ${guardado ? 'Guardado para ouvir mais tarde' : 'Ouvir mais tarde'}
                 </span>
             `}
         </button>
@@ -427,7 +427,9 @@ describe('GestorOuvirMaisTarde', () => {
 
             expect(botao.dataset.estadoOuvirMaisTarde).toBe('false');
             expect(botao.getAttribute('aria-pressed')).toBe('false');
-            expect(botao.classList.contains('btn-secondary')).toBe(true);
+            expect(botao.classList.contains('btn-primary')).toBe(true);
+            expect(botao.classList.contains('btn-secondary')).toBe(false);
+            expect(botao.title).toBe('Ouvir mais tarde');
             expect(botao.querySelector('.bi-bookmark')).not.toBeNull();
             expect(botao.disabled).toBe(false);
         }
@@ -686,7 +688,13 @@ describe('GestorOuvirMaisTarde', () => {
             expect(botao.disabled).toBe(false);
         }
 
-        expect(obterBotao(10).textContent).toContain('Ouvir mais tarde');
+        expect(obterBotao(10).textContent)
+            .toContain('Guardado para ouvir mais tarde');
+
+        expect(obterBotao(10).title).toBe('Remover dos guardados');
+        expect(obterBotao(20).title).toBe('Remover dos guardados');
+        expect(obterBotao(10).classList.contains('btn-secondary'))
+            .toBe(false);
         expect(obterBotao(20).querySelector(
             '[data-texto-ouvir-mais-tarde]',
         )).toBeNull();
@@ -716,7 +724,9 @@ describe('GestorOuvirMaisTarde', () => {
 
             expect(botao.dataset.estadoOuvirMaisTarde).toBe('false');
             expect(botao.getAttribute('aria-pressed')).toBe('false');
-            expect(botao.classList.contains('btn-secondary')).toBe(true);
+            expect(botao.classList.contains('btn-primary')).toBe(true);
+            expect(botao.classList.contains('btn-secondary')).toBe(false);
+            expect(botao.title).toBe('Ouvir mais tarde');
             expect(botao.querySelector('.bi-bookmark')).not.toBeNull();
         }
     });
@@ -805,6 +815,10 @@ describe('GestorOuvirMaisTarde', () => {
             expect(botao.disabled).toBe(true);
             expect(botao.hasAttribute('aria-pressed')).toBe(false);
             expect(botao.hasAttribute('aria-busy')).toBe(false);
+            expect(botao.classList.contains('btn-primary')).toBe(true);
+            expect(botao.classList.contains('btn-secondary')).toBe(false);
+            expect(botao.title)
+                .toBe('Atualiza a página para confirmar o estado.');
             expect(botao.querySelector('.bi-question-circle'))
                 .not.toBeNull();
         }

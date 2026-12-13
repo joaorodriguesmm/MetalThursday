@@ -250,20 +250,148 @@ describe('atualização da listagem após audições', () => {
         expect(navegar).toHaveBeenCalledTimes(1);
     });
 
-    it('preserva alterações aos filtros ainda não aplicadas', async () => {
+    it('aplica os filtros selecionados quando os resultados mudam', async () => {
+        const formulario = document.getElementById(
+            'formulario-filtros-ordenacao',
+        );
+
+        formulario.insertAdjacentHTML('beforeend', `
+            <input name="vista" value="completa">
+            <input name="ordenar_por" value="data">
+            <select name="filtro_estado_audicao">
+                <option value="parcial" selected>Parcialmente ouvidas</option>
+                <option value="ouvidas">Ouvidas</option>
+            </select>
+        `);
+
         iniciar();
 
-        const campo = document.querySelector('[name="pesquisa"]');
+        const pesquisa = formulario.querySelector('[name="pesquisa"]');
+        const estado = formulario.querySelector(
+            '[name="filtro_estado_audicao"]',
+        );
 
-        campo.value = 'outra pesquisa';
+        pesquisa.value = 'outra pesquisa';
+        estado.value = 'ouvidas';
 
-        emitir('ouvidas');
+        let dadosSubmetidos = null;
 
-        await aguardar();
+        const submeter = vi.spyOn(formulario, 'requestSubmit')
+            .mockImplementation(() => {
+                dadosSubmetidos = new FormData(formulario);
 
-        expect(navegar).not.toHaveBeenCalled();
-        expect(obterAviso()).not.toBeNull();
-        expect(campo.value).toBe('outra pesquisa');
+                formulario.dispatchEvent(new Event('submit', {
+                    bubbles: true,
+                    cancelable: true,
+                }));
+            });
+
+        try {
+            emitir('ouvidas');
+
+            await aguardar();
+
+            expect(submeter).toHaveBeenCalledTimes(1);
+            expect(navegar).not.toHaveBeenCalled();
+            expect(obterAviso()).toBeNull();
+
+            expect(dadosSubmetidos.get('pesquisa'))
+                .toBe('outra pesquisa');
+
+            expect(dadosSubmetidos.get('filtro_estado_audicao'))
+                .toBe('ouvidas');
+
+            expect(dadosSubmetidos.get('vista')).toBe('completa');
+            expect(dadosSubmetidos.get('ordenar_por')).toBe('data');
+            expect(dadosSubmetidos.has('page')).toBe(false);
+        } finally {
+            submeter.mockRestore();
+        }
+    });
+
+    it.each([
+        'inválida',
+        'cancelada',
+    ])('permite repetir uma submissão %s dos filtros', async (tipo) => {
+        iniciar();
+
+        const formulario = document.getElementById(
+            'formulario-filtros-ordenacao',
+        );
+
+        formulario.querySelector('[name="pesquisa"]')
+            .value = 'nova pesquisa';
+
+        const submeter = vi.spyOn(formulario, 'requestSubmit')
+            .mockImplementation(() => {
+                formulario.dispatchEvent(new Event('submit', {
+                    bubbles: true,
+                    cancelable: true,
+                }));
+            });
+
+        if (tipo === 'inválida') {
+            submeter.mockImplementationOnce(() => {});
+        } else {
+            formulario.addEventListener(
+                'submit',
+                (evento) => evento.preventDefault(),
+                {once: true},
+            );
+        }
+
+        try {
+            emitir('ouvidas');
+
+            await aguardar();
+
+            expect(submeter).toHaveBeenCalledTimes(1);
+            expect(navegar).not.toHaveBeenCalled();
+            expect(obterAviso()).not.toBeNull();
+
+            expect(obterAviso().textContent)
+                .toContain('Não foi possível aplicar os filtros');
+
+            obterAviso().querySelector('button').click();
+
+            expect(submeter).toHaveBeenCalledTimes(2);
+            expect(navegar).not.toHaveBeenCalled();
+            expect(obterAviso()).toBeNull();
+
+            emitir('ouvidas');
+
+            await aguardar();
+
+            expect(submeter).toHaveBeenCalledTimes(2);
+        } finally {
+            submeter.mockRestore();
+        }
+    });
+
+    it('não aplica filtros sem alterações nos resultados', async () => {
+        iniciar();
+
+        const formulario = document.getElementById(
+            'formulario-filtros-ordenacao',
+        );
+
+        formulario.querySelector('[name="pesquisa"]')
+            .value = 'nova pesquisa';
+
+        const submeter = vi.spyOn(formulario, 'requestSubmit')
+            .mockImplementation(() => {});
+
+        try {
+            emitir('parcial');
+
+            await aguardar();
+
+            expect(submeter).not.toHaveBeenCalled();
+            expect(navegar).not.toHaveBeenCalled();
+            expect(obterAviso()).toBeNull();
+        } finally {
+            submeter.mockRestore();
+        }
     });
 
     it('preserva um modal de avaliação aberto', async () => {

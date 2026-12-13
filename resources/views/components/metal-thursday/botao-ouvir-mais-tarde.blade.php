@@ -27,8 +27,7 @@
         @class([
             'btn',
             'btn-sm',
-            'btn-primary' => $guardado,
-            'btn-secondary' => ! $guardado,
+            'btn-primary',
         ])
         data-botao-ouvir-mais-tarde
         data-tipo-origem="{{ $tipoOrigem }}"
@@ -60,7 +59,7 @@
 
         @unless ($compacto)
             <span data-texto-ouvir-mais-tarde>
-                Ouvir mais tarde
+                {{ $guardado ? 'Guardado para ouvir mais tarde' : 'Ouvir mais tarde' }}
             </span>
         @endunless
     </button>

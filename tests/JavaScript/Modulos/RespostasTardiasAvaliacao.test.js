@@ -12,6 +12,10 @@ import axios from '../../../resources/js/modulos/ClienteHttp.js';
 import GestorAlertas from '../../../resources/js/modulos/GestorAlertas.js';
 import GestorModalAvaliacao
     from '../../../resources/js/modulos/GestorModalAvaliacao.js';
+import {
+    iniciarOperacaoAudicaoOuEliminacao,
+    existemOperacoesAudicaoPendentes,
+} from '../../../resources/js/modulos/CoordenadorOperacoesAudicao.js';
 
 function criarPedidoPendente() {
     let resolver;
@@ -53,6 +57,17 @@ function criarEstrutura() {
                 >
                     <span class="media-avaliacoes">3,8</span>
                     <span class="quantidade-avaliacoes">8</span>
+                </button>
+            </div>
+            <div data-contentor-interacoes>
+                <button
+                    type="button"
+                    data-tipo-interacao="alternar-audicao"
+                    data-tipo-audivel="metal-thursday"
+                    data-identificador-audivel="42"
+                    data-estado-audicao="false"
+                >
+                    <span data-texto-interacao>Marcar como ouvida</span>
                 </button>
             </div>
         </article>
@@ -117,12 +132,37 @@ function removerCartao() {
 }
 
 function dadosAvaliacao(pontuacao) {
-    return {
+    const dados = {
         pontuacao_utilizador: pontuacao,
         media_avaliacoes: 3.8,
         numero_avaliacoes: pontuacao === 0 ? 7 : 8,
-        mensagem: 'Avaliação atualizada com sucesso.',
+        conteudo_indicador_html: 'Outro avaliador: 3,8',
+        mensagem: pontuacao === 0
+            ? 'Avaliação limpa com sucesso.'
+            : 'Avaliação atualizada com sucesso.',
     };
+
+    if (pontuacao > 0) {
+        const estado = {
+            tipo_audivel: 'metal-thursday',
+            identificador_audivel: 42,
+            marcado_como_ouvido: true,
+            numero_audicoes: 1,
+            conteudo_indicador_html: 'Avaliador',
+        };
+
+        dados.avaliacao_alterada = true;
+
+        dados.audicao = {
+            ...estado,
+            audicao_adicionada: true,
+            audicoes_sincronizadas: [estado],
+            guardados_sincronizados: [],
+            estado_audicao_publicacao: 'ouvidas',
+        };
+    }
+
+    return dados;
 }
 
 describe('B25.6 — respostas tardias de avaliacoes', () => {
@@ -392,6 +432,168 @@ describe('B25.6 — conclusao das operacoes de avaliacao', () => {
         expect(gestor.emSubmissao).toBe(false);
     });
 
+    it('coordena a limpeza com as operacoes da publicacao', async () => {
+        const gestor = prepararGestor();
+        const pendente = criarPedidoPendente();
+        const cartao = document.getElementById('metal-thursday-42');
+
+        vi.spyOn(GestorAlertas, 'confirmar').mockResolvedValue(true);
+        vi.spyOn(GestorAlertas, 'mostrarSucesso').mockResolvedValue(undefined);
+        vi.spyOn(GestorAlertas, 'mostrarErro').mockResolvedValue(undefined);
+        vi.spyOn(Modal, 'getOrCreateInstance')
+            .mockReturnValue({hide: vi.fn()});
+
+        const pedido = vi.spyOn(axios, 'delete')
+            .mockReturnValue(pendente.promessa);
+
+        const limpeza = gestor.limparAvaliacao();
+
+        await Promise.resolve();
+
+        let operacaoConcorrente = null;
+
+        try {
+            expect(pedido).toHaveBeenCalledTimes(1);
+
+            operacaoConcorrente = iniciarOperacaoAudicaoOuEliminacao(cartao);
+
+            expect(operacaoConcorrente).toBeNull();
+            expect(existemOperacoesAudicaoPendentes()).toBe(true);
+        } finally {
+            operacaoConcorrente?.();
+
+            pendente.resolver({
+                data: {
+                    pontuacao_utilizador: 0,
+                    media_avaliacoes: 0,
+                    numero_avaliacoes: 0,
+                    conteudo_indicador_html: 'Ainda sem avaliações.',
+                    mensagem: 'Avaliação limpa com sucesso.',
+                },
+            });
+
+            await limpeza;
+        }
+
+        expect(existemOperacoesAudicaoPendentes()).toBe(false);
+        expect(gestor.emSubmissao).toBe(false);
+    });
+
+    it('impede limpar durante uma operacao da mesma publicacao', async () => {
+        const gestor = prepararGestor();
+        const cartao = document.getElementById('metal-thursday-42');
+
+        vi.spyOn(GestorAlertas, 'confirmar').mockResolvedValue(true);
+        vi.spyOn(GestorAlertas, 'mostrarSucesso').mockResolvedValue(undefined);
+        vi.spyOn(GestorAlertas, 'mostrarErro').mockResolvedValue(undefined);
+        vi.spyOn(Modal, 'getOrCreateInstance')
+            .mockReturnValue({hide: vi.fn()});
+
+        const pedido = vi.spyOn(axios, 'delete').mockResolvedValue({
+            data: dadosAvaliacao(0),
+        });
+
+        const libertar = iniciarOperacaoAudicaoOuEliminacao(cartao);
+
+        try {
+            expect(libertar).toBeTypeOf('function');
+
+            await gestor.limparAvaliacao();
+
+            expect(pedido).not.toHaveBeenCalled();
+            expect(gestor.emSubmissao).toBe(false);
+        } finally {
+            libertar?.();
+        }
+    });
+
+    it('protege o cartao substituto apos uma limpeza tardia', async () => {
+        const gestor = prepararGestor();
+        const pendente = criarPedidoPendente();
+
+        vi.spyOn(GestorAlertas, 'confirmar').mockResolvedValue(true);
+        vi.spyOn(GestorAlertas, 'mostrarSucesso').mockResolvedValue(undefined);
+        vi.spyOn(GestorAlertas, 'mostrarErro').mockResolvedValue(undefined);
+
+        const esconder = vi.fn();
+
+        vi.spyOn(Modal, 'getOrCreateInstance')
+            .mockReturnValue({hide: esconder});
+
+        const pedido = vi.spyOn(axios, 'delete')
+            .mockReturnValue(pendente.promessa);
+
+        const limpeza = gestor.limparAvaliacao();
+
+        await Promise.resolve();
+
+        expect(pedido).toHaveBeenCalledTimes(1);
+
+        const original = document.getElementById('metal-thursday-42');
+        const substituto = original.cloneNode(true);
+
+        original.replaceWith(substituto);
+
+        pendente.resolver({
+            data: {
+                pontuacao_utilizador: 0,
+                media_avaliacoes: 0,
+                numero_avaliacoes: 0,
+                conteudo_indicador_html: 'Ainda sem avaliações.',
+                mensagem: 'Avaliação limpa com sucesso.',
+            },
+        });
+
+        await limpeza;
+
+        expect(substituto.dataset.estadoAvaliacaoIncerto).toBe('true');
+
+        expect(
+            substituto.querySelector('[data-aviso-avaliacao-incerta]'),
+        ).not.toBeNull();
+
+        expect(
+            substituto.querySelector('#botao-avaliar')
+                .dataset.pontuacaoUtilizador,
+        ).toBe('3.5');
+
+        expect(esconder).not.toHaveBeenCalled();
+        expect(gestor.emSubmissao).toBe(false);
+    });
+
+    it('impede repetir a limpeza depois de uma falha de comunicacao', async () => {
+        const gestor = prepararGestor();
+        const cartao = document.getElementById('metal-thursday-42');
+
+        vi.spyOn(GestorAlertas, 'confirmar').mockResolvedValue(true);
+        vi.spyOn(GestorAlertas, 'mostrarErro').mockResolvedValue(undefined);
+
+        const erro = new axios.AxiosError(
+            'Ligação interrompida.',
+            'ERR_NETWORK',
+            {},
+            {readyState: 4},
+        );
+
+        const pedido = vi.spyOn(axios, 'delete')
+            .mockRejectedValue(erro);
+
+        await gestor.limparAvaliacao();
+
+        expect(cartao.dataset.estadoAvaliacaoIncerto).toBe('true');
+
+        expect(
+            cartao.querySelector('#botao-avaliar')
+                .dataset.pontuacaoUtilizador,
+        ).toBe('3.5');
+
+        await gestor.limparAvaliacao();
+
+        expect(pedido).toHaveBeenCalledTimes(1);
+        expect(gestor.emSubmissao).toBe(false);
+        expect(existemOperacoesAudicaoPendentes()).toBe(false);
+    });
+
     it('continua a limpar normalmente com o cartao presente', async () => {
         const gestor = prepararGestor();
 
@@ -485,7 +687,7 @@ describe('B25.6 — conclusao das operacoes de avaliacao', () => {
 
             expect(alerta).toHaveBeenCalledWith(
                 'Não foi possível confirmar se a operação foi concluída. '
-                + 'Verifica o resultado antes de tentares novamente.',
+                + 'Atualiza a página antes de tentares novamente.',
                 'Erro ao limpar avaliação',
             );
 

@@ -1120,6 +1120,322 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
         self::assertSame(0, DB::transactionLevel());
     }
 
+    public function test_avaliacoes_concorrentes_com_audicoes_e_guardados(): void
+    {
+        self::assertSame(0, DB::transactionLevel());
+
+        $utilizador = Utilizador::factory()->create([
+            'remover_guardados_ao_ouvir' => true,
+        ]);
+
+        $musica = Musica::factory()->create();
+
+        $tipo = TipoSeccao::factory()
+            ->comDetalhes()
+            ->create(['identificador' => 'musica']);
+
+        $edicao = Edicao::factory()
+            ->comPeriodo(
+                CarbonImmutable::parse('2026-01-01'),
+                CarbonImmutable::parse('2026-01-31'),
+            )
+            ->create();
+
+        $primeiraPublicacao = MetalThursday::factory()
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-08'))
+            ->create();
+
+        $segundaPublicacao = MetalThursday::factory()
+            ->comEdicao($edicao)
+            ->comData(CarbonImmutable::parse('2026-01-15'))
+            ->create();
+
+        $primeira = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->paraMetalThursday($primeiraPublicacao)
+            ->create([
+                'musica_id' => $musica->id,
+                'titulo' => $musica->titulo,
+            ]);
+
+        $segunda = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->paraMetalThursday($segundaPublicacao)
+            ->create([
+                'musica_id' => $musica->id,
+                'titulo' => $musica->titulo,
+            ]);
+
+        self::assertTrue($primeiraPublicacao->estaPublicada());
+        self::assertTrue($segundaPublicacao->estaPublicada());
+
+        $this->actingAs($utilizador, 'sessao');
+
+        $urlAvaliacao = route('avaliacoes.guardar', [
+            'tipoAvaliavel' => 'seccao-metal-thursday',
+            'identificadorAvaliavel' => $primeira->id,
+        ]);
+
+        $urlAudicao = route('audicoes.alternar', [
+            'tipoAudivel' => 'seccao-metal-thursday',
+            'identificadorAudivel' => $primeira->id,
+        ]);
+
+        $avaliar = function () use ($urlAvaliacao): void {
+            $this->postJson($urlAvaliacao, [
+                'pontuacao' => '8,5',
+            ])->assertOk()
+                ->assertJsonPath('audicao.marcado_como_ouvido', true);
+        };
+
+        $alternar = function (bool $estado) use ($urlAudicao): void {
+            $this->postJson($urlAudicao, [
+                'estado_desejado' => $estado,
+            ])->assertOk()
+                ->assertJsonPath('marcado_como_ouvido', $estado);
+        };
+
+        $guardar = static function () use (
+            $segunda,
+            $utilizador,
+            $musica,
+        ): void {
+            self::assertTrue(
+                app(ServicoOuvirMaisTarde::class)->definirEstado(
+                    $segunda,
+                    $utilizador->id,
+                    true,
+                    'musica',
+                    $musica->id,
+                ),
+            );
+        };
+
+        $criarAvaliacao = fn (): Process => $this->criarProcesso(
+            $primeira->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+            avaliacao: true,
+        );
+
+        $guardar();
+
+        $processos = [$criarAvaliacao(), $criarAvaliacao()];
+
+        // Duas avaliações iguais aguardam pelo mesmo bloqueio.
+        try {
+            DB::transaction(function () use (
+                $primeiraPublicacao,
+                $processos,
+            ): void {
+                MetalThursday::query()
+                    ->whereKey($primeiraPublicacao->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                foreach ($processos as $processo) {
+                    $processo->start();
+                }
+
+                $this->aguardarTentativasBloqueio($processos);
+            });
+
+            $ligacoes = [
+                (int) DB::selectOne(
+                    'SELECT CONNECTION_ID() AS identificador',
+                )->identificador,
+            ];
+
+            foreach ($processos as $processo) {
+                $this->confirmarResultadoProcesso($processo, true);
+
+                self::assertSame(
+                    1,
+                    preg_match(
+                        '/^LIGACAO:(\d+)\r?$/m',
+                        $processo->getOutput(),
+                        $capturas,
+                    ),
+                );
+
+                $ligacoes[] = (int) $capturas[1];
+            }
+
+            self::assertCount(3, array_unique($ligacoes));
+        } finally {
+            foreach ($processos as $processo) {
+                if ($processo->isRunning()) {
+                    $processo->stop(1);
+                }
+            }
+        }
+
+        $this->assertDatabaseCount('avaliacoes', 1);
+        $this->assertDatabaseCount('audicoes', 2);
+        $this->assertDatabaseCount(self::TABELA, 0);
+        $this->assertDatabaseCount('trabalhos_fila', 1);
+
+        $avaliacaoAnterior = DB::table('avaliacoes')->sole();
+
+        // A avaliação termina antes da desmarcação concorrente.
+        $alternar(false);
+
+        $desmarcacao = $this->criarProcesso(
+            $primeira->id,
+            $utilizador->id,
+            $musica->id,
+            false,
+            true,
+        );
+
+        $this->executarComOrigemBloqueada(
+            $primeira,
+            $desmarcacao,
+            false,
+            $avaliar,
+        );
+
+        $this->assertDatabaseCount('audicoes', 0);
+        $this->assertDatabaseCount('avaliacoes', 1);
+
+        // A desmarcação termina antes da avaliação concorrente.
+        $alternar(true);
+
+        $this->executarComOrigemBloqueada(
+            $primeira,
+            $criarAvaliacao(),
+            true,
+            static fn () => $alternar(false),
+        );
+
+        $this->assertDatabaseCount('audicoes', 2);
+
+        // Guardar primeiro: a nova audição remove o guardado.
+        $alternar(false);
+
+        $this->executarComOrigemBloqueada(
+            $primeira,
+            $criarAvaliacao(),
+            true,
+            $guardar,
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 0);
+        $this->assertDatabaseCount('audicoes', 2);
+
+        // Avaliar primeiro: o guardado posterior permanece.
+        $alternar(false);
+
+        $processoGuardado = $this->criarProcesso(
+            $segunda->id,
+            $utilizador->id,
+            $musica->id,
+            true,
+        );
+
+        $this->executarComOrigemBloqueada(
+            $segunda,
+            $processoGuardado,
+            true,
+            $avaliar,
+        );
+
+        $this->assertDatabaseCount(self::TABELA, 1);
+        $this->assertDatabaseCount('audicoes', 2);
+
+        $guardadoAnterior = DB::table(self::TABELA)->sole();
+
+        // Repetir a avaliação não remove o novo guardado.
+        $avaliar();
+
+        self::assertEquals(
+            $guardadoAnterior,
+            DB::table(self::TABELA)->sole(),
+        );
+
+        self::assertEquals(
+            $avaliacaoAnterior,
+            DB::table('avaliacoes')->sole(),
+        );
+
+        $this->assertDatabaseCount('avaliacoes', 1);
+        $this->assertDatabaseCount('audicoes', 2);
+        $this->assertDatabaseCount('trabalhos_fila', 1);
+        $this->assertDatabaseCount('trabalhos_fila_falhados', 0);
+
+        $urlEliminacao = route('avaliacoes.eliminar', [
+            'tipoAvaliavel' => 'seccao-metal-thursday',
+            'identificadorAvaliavel' => $primeira->id,
+        ]);
+
+        // Eliminar primeiro: a avaliação concorrente cria um novo registo.
+        $this->executarComOrigemBloqueada(
+            $primeira,
+            $criarAvaliacao(),
+            true,
+            function () use ($urlEliminacao): void {
+                $this->deleteJson($urlEliminacao)
+                    ->assertOk()
+                    ->assertJsonPath('pontuacao_utilizador', 0)
+                    ->assertJsonPath('numero_avaliacoes', 0);
+            },
+        );
+
+        $this->assertDatabaseCount('avaliacoes', 1);
+        $this->assertDatabaseHas('avaliacoes', [
+            'utilizador_id' => $utilizador->id,
+            'tipo_avaliavel' => $primeira->getMorphClass(),
+            'avaliavel_id' => $primeira->id,
+            'pontuacao' => 8.5,
+        ]);
+
+        $this->assertDatabaseCount('audicoes', 2);
+        $this->assertDatabaseCount('trabalhos_fila', 2);
+
+        self::assertEquals(
+            $guardadoAnterior,
+            DB::table(self::TABELA)->sole(),
+        );
+
+        // Avaliar primeiro: a eliminação concorrente remove a avaliação.
+        $eliminacao = $this->criarProcesso(
+            $primeira->id,
+            $utilizador->id,
+            $musica->id,
+            false,
+            avaliacao: true,
+        );
+
+        $this->executarComOrigemBloqueada(
+            $primeira,
+            $eliminacao,
+            false,
+            function () use ($urlAvaliacao): void {
+                $this->postJson($urlAvaliacao, [
+                    'pontuacao' => '9,5',
+                ])->assertOk()
+                    ->assertJsonPath('pontuacao_utilizador', 9.5)
+                    ->assertJsonPath('numero_avaliacoes', 1);
+            },
+        );
+
+        $this->assertDatabaseCount('avaliacoes', 0);
+        $this->assertDatabaseCount('audicoes', 2);
+        $this->assertDatabaseCount('trabalhos_fila', 3);
+        $this->assertDatabaseCount('trabalhos_fila_falhados', 0);
+
+        self::assertEquals(
+            $guardadoAnterior,
+            DB::table(self::TABELA)->sole(),
+        );
+
+        self::assertSame(0, DB::transactionLevel());
+    }
+
     private function criarProcesso(
         int $seccao,
         int $utilizador,
@@ -1127,6 +1443,7 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
         bool $guardar,
         bool $audicao = false,
         ?int $registo = null,
+        bool $avaliacao = false,
     ): Process {
         return new Process(
             [
@@ -1138,7 +1455,7 @@ final class ConcorrenciaOuvirMaisTardeTest extends TestCase
                 $guardar ? '1' : '0',
                 ...($registo !== null
                     ? ['lista', (string) $registo]
-                    : ($audicao ? ['audicao'] : [])),
+                    : ($avaliacao ? ['avaliacao'] : ($audicao ? ['audicao'] : []))),
             ],
             base_path(),
             [

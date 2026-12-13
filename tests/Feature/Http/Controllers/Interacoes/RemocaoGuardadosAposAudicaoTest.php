@@ -226,14 +226,20 @@ final class RemocaoGuardadosAposAudicaoTest extends TestCase
         $this->assertDatabaseCount(self::TABELA, 0);
     }
 
-    public function test_audicao_textual_nao_remove_guardados_musicais(): void
+    public function test_audicao_textual_rejeitada_preserva_guardados(): void
     {
         $this->guardarTodos();
 
-        $this->alternar($this->seccaoTexto, true);
+        $this->postJson(
+            route('audicoes.alternar', [
+                'tipoAudivel' => TipoEntidadeInteracao::SeccaoMetalThursday->value,
+                'identificadorAudivel' => $this->seccaoTexto->id,
+            ]),
+            ['estado_desejado' => true],
+        )->assertNotFound();
 
         $this->assertDatabaseCount(self::TABELA, 3);
-        $this->assertDatabaseCount('audicoes', 1);
+        $this->assertDatabaseCount('audicoes', 0);
     }
 
     public function test_publicacao_sem_seccoes_musicais_remove_guardado_global(): void
@@ -521,7 +527,6 @@ final class RemocaoGuardadosAposAudicaoTest extends TestCase
         $this->utilizador->remover_guardados_ao_ouvir = false;
         $this->utilizador->saveOrFail();
 
-        $this->alternar($this->seccaoTexto, true, []);
         $this->alternar($this->publicacao, true, []);
         $this->alternar($this->publicacao, false, []);
 

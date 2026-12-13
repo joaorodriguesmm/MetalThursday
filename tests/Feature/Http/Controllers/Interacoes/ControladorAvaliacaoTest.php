@@ -9,6 +9,7 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
+use App\Models\MetalThursday\TipoSeccao;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -162,6 +163,12 @@ final class ControladorAvaliacaoTest extends TestCase
             ]);
 
         $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo(
+                TipoSeccao::factory()
+                    ->comDetalhes()
+                    ->create(['identificador' => 'musica']),
+            )
             ->create();
 
         $seccao
@@ -325,6 +332,12 @@ final class ControladorAvaliacaoTest extends TestCase
 
         $seccao =
             SeccaoMetalThursday::factory()
+                ->comDetalhes()
+                ->doTipo(
+                    TipoSeccao::factory()
+                        ->comDetalhes()
+                        ->create(['identificador' => 'musica']),
+                )
                 ->create();
 
         $seccao
@@ -402,6 +415,175 @@ final class ControladorAvaliacaoTest extends TestCase
                 'pontuacao' => 6.5,
             ],
         );
+
+        Notification::assertNothingSent();
+    }
+
+    /**
+     * Confirma que o tipo da secção é bloqueado antes do utilizador,
+     * seguindo a mesma ordem utilizada nos conteúdos guardados.
+     */
+    #[Test]
+    public function avaliacoes_bloqueiam_tipo_antes_do_utilizador(): void
+    {
+        Notification::fake();
+
+        $utilizador = Utilizador::factory()->create();
+
+        $tipo = TipoSeccao::factory()
+            ->comDetalhes()
+            ->create(['identificador' => 'musica']);
+
+        $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->create();
+
+        $tabelaTipo = $tipo->getTable();
+        $tabelaUtilizadores = $utilizador->getTable();
+
+        $nivelInicial = DB::transactionLevel();
+        $bloqueios = [];
+
+        DB::listen(
+            static function (QueryExecuted $consulta) use (
+                &$bloqueios,
+                $nivelInicial,
+                $tabelaTipo,
+                $tabelaUtilizadores,
+            ): void {
+                $sql = mb_strtolower($consulta->sql);
+
+                if (
+                    $consulta->connection->transactionLevel() <= $nivelInicial
+                    || (
+                        ! str_contains($sql, 'for update')
+                        && ! str_contains($sql, 'lock in share mode')
+                        && ! str_contains($sql, 'for share')
+                    )
+                ) {
+                    return;
+                }
+
+                if (str_contains($sql, 'from `'.$tabelaTipo.'`')) {
+                    $bloqueios[] = 'tipo';
+                }
+
+                if (str_contains($sql, 'from `'.$tabelaUtilizadores.'`')) {
+                    $bloqueios[] = 'utilizador';
+                }
+            },
+        );
+
+        $parametros = [
+            'tipoAvaliavel' => TipoEntidadeInteracao::SeccaoMetalThursday->value,
+            'identificadorAvaliavel' => $seccao->getKey(),
+        ];
+
+        $this->actingAs($utilizador, 'sessao');
+
+        $this->postJson(
+            route('avaliacoes.guardar', $parametros),
+            ['pontuacao' => '8,5'],
+        )->assertOk();
+
+        $ordemGravacao = array_values(array_unique($bloqueios));
+
+        $bloqueios = [];
+
+        $this->deleteJson(
+            route('avaliacoes.eliminar', $parametros),
+        )->assertOk();
+
+        $ordemEliminacao = array_values(array_unique($bloqueios));
+
+        self::assertSame(
+            [
+                'gravacao' => ['tipo', 'utilizador'],
+                'eliminacao' => ['tipo', 'utilizador'],
+            ],
+            [
+                'gravacao' => $ordemGravacao,
+                'eliminacao' => $ordemEliminacao,
+            ],
+        );
+    }
+
+    /**
+     * Confirma que os indicadores da eliminação são obtidos
+     * antes de libertar o bloqueio da publicação.
+     */
+    #[Test]
+    public function prepara_indicadores_da_eliminacao_na_transacao(): void
+    {
+        Notification::fake();
+
+        $utilizador = Utilizador::factory()->create();
+
+        $outroUtilizador = Utilizador::factory()->create([
+            'nome' => 'Outro avaliador',
+        ]);
+
+        $metalThursday = MetalThursday::factory()->create();
+
+        $metalThursday->avaliacoes()->createMany([
+            [
+                'utilizador_id' => $utilizador->getKey(),
+                'pontuacao' => 8.5,
+            ],
+            [
+                'utilizador_id' => $outroUtilizador->getKey(),
+                'pontuacao' => 6.5,
+            ],
+        ]);
+
+        $nivelInicial = DB::transactionLevel();
+        $niveisConsultas = [];
+
+        DB::listen(
+            static function (QueryExecuted $consulta) use (&$niveisConsultas): void {
+                $sql = mb_strtolower($consulta->sql);
+
+                if (
+                    str_contains($sql, 'avaliacoes')
+                    && str_contains($sql, 'join')
+                    && str_contains($sql, 'utilizadores')
+                ) {
+                    $niveisConsultas[] =
+                        $consulta->connection->transactionLevel();
+                }
+            },
+        );
+
+        $resposta = $this
+            ->actingAs($utilizador, 'sessao')
+            ->deleteJson(route('avaliacoes.eliminar', [
+                'tipoAvaliavel' => TipoEntidadeInteracao::MetalThursday->value,
+                'identificadorAvaliavel' => $metalThursday->getKey(),
+            ]))
+            ->assertOk()
+            ->assertJsonPath('media_avaliacoes', 6.5)
+            ->assertJsonPath('numero_avaliacoes', 1)
+            ->assertJsonPath('pontuacao_utilizador', 0)
+            ->assertJsonPath(
+                'conteudo_indicador_html',
+                'Outro avaliador: 6,5',
+            );
+
+        self::assertSame(
+            [$nivelInicial + 1],
+            $niveisConsultas,
+            'Os indicadores devem ser preparados dentro da transação de eliminação.',
+        );
+
+        self::assertStringContainsString(
+            'no-store',
+            (string) $resposta->headers->get('Cache-Control'),
+        );
+
+        self::assertSame($nivelInicial, DB::transactionLevel());
+
+        $this->assertDatabaseCount('avaliacoes', 1);
 
         Notification::assertNothingSent();
     }
@@ -671,6 +853,12 @@ final class ControladorAvaliacaoTest extends TestCase
 
         $seccao =
             SeccaoMetalThursday::factory()
+                ->comDetalhes()
+                ->doTipo(
+                    TipoSeccao::factory()
+                        ->comDetalhes()
+                        ->create(['identificador' => 'musica']),
+                )
                 ->paraMetalThursday(
                     $metalThursday,
                 )

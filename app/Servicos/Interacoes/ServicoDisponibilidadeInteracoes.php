@@ -21,6 +21,30 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class ServicoDisponibilidadeInteracoes
 {
     /**
+     * Garante que a entidade suporta avaliações e audições individuais.
+     *
+     * As publicações suportam sempre estas interações. As secções devem
+     * exigir detalhes, tal como acontece na respetiva apresentação.
+     *
+     * A validação decorre dentro da transação, depois de bloquear a entidade.
+     *
+     * @throws NotFoundHttpException
+     */
+    public function garantirSuporteAvaliacaoEAudicao(
+        MetalThursday|SeccaoMetalThursday $entidade,
+    ): void {
+        if (
+            $entidade instanceof SeccaoMetalThursday
+            && $entidade->tipoSeccao()
+                ->where('exige_detalhes', true)
+                ->sharedLock()
+                ->first() === null
+        ) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
      * Obtém a MetalThursday publicada à qual pertence uma entidade.
      *
      * @param  MetalThursday|SeccaoMetalThursday|Comentario  $entidade  Entidade

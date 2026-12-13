@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Interacoes\ControladorAudicao;
+use App\Http\Controllers\Interacoes\ControladorAvaliacao;
+use App\Http\Requests\Interacoes\GuardarAvaliacaoRequest;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
@@ -20,7 +22,7 @@ try {
     if (
         PHP_SAPI !== 'cli'
         || ! in_array(count($argv), [5, 6, 7], true)
-        || (count($argv) === 6 && $argv[5] !== 'audicao')
+        || (count($argv) === 6 && ! in_array($argv[5], ['audicao', 'avaliacao'], true))
         || (count($argv) === 7 && (
             $argv[5] !== 'lista'
             || filter_var(
@@ -119,6 +121,63 @@ try {
             fflush(STDOUT);
             exit(0);
         }
+    } elseif (($argv[5] ?? null) === 'avaliacao' && ! $guardar) {
+        Auth::guard('sessao')->setUser(
+            Utilizador::query()->findOrFail($identificadorUtilizador),
+        );
+
+        $resposta = app(ControladorAvaliacao::class)->eliminar(
+            'seccao-metal-thursday',
+            $identificadorSeccao,
+        );
+
+        $dados = $resposta->getData(true);
+
+        if (
+            $resposta->getStatusCode() !== 200
+            || ($dados['pontuacao_utilizador'] ?? null) !== 0
+            || ($dados['numero_avaliacoes'] ?? null) !== 0
+            || ($dados['conteudo_indicador_html'] ?? null) !== 'Ainda sem avaliações.'
+        ) {
+            throw new RuntimeException('Resposta inesperada da eliminacao.');
+        }
+
+        $estado = false;
+    } elseif (($argv[5] ?? null) === 'avaliacao') {
+        Auth::guard('sessao')->setUser(
+            Utilizador::query()->findOrFail($identificadorUtilizador),
+        );
+
+        $pedido = GuardarAvaliacaoRequest::create(
+            '/avaliacoes',
+            'POST',
+            ['pontuacao' => '8,5'],
+        );
+
+        $pedido->setContainer($app);
+        $pedido->setRedirector($app->make('redirect'));
+        $pedido->setUserResolver(
+            static fn (?string $guard = null) => Auth::guard($guard)->user(),
+        );
+
+        $pedido->validateResolved();
+
+        $resposta = app(ControladorAvaliacao::class)->guardar(
+            $pedido,
+            'seccao-metal-thursday',
+            $identificadorSeccao,
+        );
+
+        $dados = $resposta->getData(true);
+
+        if (
+            $resposta->getStatusCode() !== 200
+            || ($dados['audicao']['marcado_como_ouvido'] ?? null) !== true
+        ) {
+            throw new RuntimeException('Resposta inesperada da avaliacao.');
+        }
+
+        $estado = true;
     } elseif (($argv[5] ?? null) === 'audicao') {
         $estado = DB::transaction(static function () use (
             $origem,

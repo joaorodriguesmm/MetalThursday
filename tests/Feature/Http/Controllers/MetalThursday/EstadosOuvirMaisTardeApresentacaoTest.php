@@ -996,7 +996,7 @@ final class EstadosOuvirMaisTardeApresentacaoTest extends TestCase
             );
 
             self::assertStringContainsString(
-                $guardado ? 'btn-primary' : 'btn-secondary',
+                'btn-primary',
                 $botao->getAttribute('class'),
             );
 
@@ -1014,6 +1014,23 @@ final class EstadosOuvirMaisTardeApresentacaoTest extends TestCase
 
             self::assertNotFalse($textos);
             self::assertCount($compacto ? 0 : 1, $textos);
+
+            self::assertStringNotContainsString(
+                'btn-secondary',
+                $botao->getAttribute('class'),
+            );
+
+            self::assertSame(
+                $guardado ? 'Remover dos guardados' : 'Ouvir mais tarde',
+                $botao->getAttribute('title'),
+            );
+
+            if (! $compacto) {
+                self::assertSame(
+                    $guardado ? 'Guardado para ouvir mais tarde' : 'Ouvir mais tarde',
+                    trim($textos->item(0)?->textContent ?? ''),
+                );
+            }
         }
 
         self::assertEquals($esperados, $encontrados);

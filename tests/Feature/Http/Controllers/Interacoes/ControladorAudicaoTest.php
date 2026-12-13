@@ -9,6 +9,7 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
+use App\Models\MetalThursday\TipoSeccao;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -147,6 +148,12 @@ final class ControladorAudicaoTest extends TestCase
             ->create();
 
         $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo(
+                TipoSeccao::factory()
+                    ->comDetalhes()
+                    ->create(['identificador' => 'musica']),
+            )
             ->create();
 
         $this
@@ -271,6 +278,12 @@ final class ControladorAudicaoTest extends TestCase
             ->create();
 
         $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo(
+                TipoSeccao::factory()
+                    ->comDetalhes()
+                    ->create(['identificador' => 'musica']),
+            )
             ->create();
 
         $seccao
@@ -438,6 +451,12 @@ final class ControladorAudicaoTest extends TestCase
 
         $seccao =
             SeccaoMetalThursday::factory()
+                ->comDetalhes()
+                ->doTipo(
+                    TipoSeccao::factory()
+                        ->comDetalhes()
+                        ->create(['identificador' => 'musica']),
+                )
                 ->paraMetalThursday(
                     $metalThursday,
                 )

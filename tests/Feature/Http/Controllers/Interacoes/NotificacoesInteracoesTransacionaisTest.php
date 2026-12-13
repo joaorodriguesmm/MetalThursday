@@ -7,6 +7,7 @@ namespace Tests\Feature\Http\Controllers\Interacoes;
 use App\Enumeracoes\Interacoes\TipoEntidadeInteracao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
+use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
 use Illuminate\Contracts\Notifications\Dispatcher as DespachanteNotificacoes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -130,8 +131,23 @@ SQL);
     {
         Utilizador::factory()->create();
 
-        $utilizador = Utilizador::factory()->create();
+        $utilizador = Utilizador::factory()->create([
+            'remover_guardados_ao_ouvir' => true,
+        ]);
+
         $alvo = MetalThursday::factory()->create();
+
+        self::assertTrue(
+            app(ServicoOuvirMaisTarde::class)->definirEstado(
+                $alvo,
+                $utilizador->id,
+                true,
+                'metal_thursday',
+                $alvo->id,
+            ),
+        );
+
+        $guardadoAnterior = DB::table('conteudos_ouvir_mais_tarde')->sole();
 
         $this->simularFalhaNoDespacho();
 
@@ -150,6 +166,13 @@ SQL);
             'tipo_avaliavel' => $alvo->getMorphClass(),
             'avaliavel_id' => $alvo->id,
         ]);
+
+        $this->assertDatabaseCount('audicoes', 0);
+
+        self::assertEquals(
+            $guardadoAnterior,
+            DB::table('conteudos_ouvir_mais_tarde')->sole(),
+        );
     }
 
     #[Test]
@@ -215,6 +238,7 @@ SQL);
         ]);
 
         $this->assertDatabaseCount('avaliacoes', 1);
+        $this->assertDatabaseCount('audicoes', 0);
     }
 
     #[Test]
@@ -274,7 +298,24 @@ SQL);
         $depoisDaCriacao = DB::table('jobs')->count();
         self::assertSame($antes + $numeroDestinatarios, $depoisDaCriacao);
 
-        $this->postJson($url, ['pontuacao' => '8,5'])->assertOk();
+        $this->postJson($url, ['pontuacao' => '8,5'])
+            ->assertOk()
+            ->assertJsonPath('audicao.audicao_adicionada', false);
+
+        self::assertSame($depoisDaCriacao, DB::table('jobs')->count());
+
+        $this->postJson(route('audicoes.alternar', [
+            'tipoAudivel' => TipoEntidadeInteracao::MetalThursday->value,
+            'identificadorAudivel' => $alvo->id,
+        ]), [
+            'estado_desejado' => false,
+        ])->assertOk()->assertJsonPath('marcado_como_ouvido', false);
+
+        $this->postJson($url, ['pontuacao' => '8,5'])
+            ->assertOk()
+            ->assertJsonPath('avaliacao_alterada', false)
+            ->assertJsonPath('audicao.audicao_adicionada', true);
+
         self::assertSame($depoisDaCriacao, DB::table('jobs')->count());
 
         $this->postJson($url, ['pontuacao' => '9,0'])->assertOk();

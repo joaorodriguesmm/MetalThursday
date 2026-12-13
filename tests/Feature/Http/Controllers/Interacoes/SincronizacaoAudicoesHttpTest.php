@@ -243,7 +243,7 @@ final class SincronizacaoAudicoesHttpTest extends TestCase
             ]);
     }
 
-    public function test_resposta_preserva_pedidos_legados_e_exclui_seccoes_eliminadas(): void
+    public function test_resposta_exclui_seccoes_eliminadas_e_rejeita_texto(): void
     {
         $this->musica->deleteOrFail();
         $this->lancamento->deleteOrFail();
@@ -257,13 +257,15 @@ final class SincronizacaoAudicoesHttpTest extends TestCase
             ]);
 
         $this->alternar($this->texto, true)
-            ->assertOk()
-            ->assertJsonPath('marcado_como_ouvido', true)
-            ->assertJsonPath('numero_audicoes', 1)
-            ->assertJsonPath('audicoes_sincronizadas', [
-                $this->estadoEsperado($this->publicacao, true, 1, $nome),
-                $this->estadoEsperado($this->texto, true, 1, $nome),
-            ]);
+            ->assertNotFound();
+
+        $this->alternar($this->texto)
+            ->assertNotFound();
+
+        $this->afirmarEstado($this->texto, false);
+        $this->afirmarEstado($this->publicacao, true);
+
+        $this->assertDatabaseCount('audicoes', 1);
     }
 
     /**
@@ -315,6 +317,11 @@ final class SincronizacaoAudicoesHttpTest extends TestCase
         $this->lancamento->deleteOrFail();
 
         $this->alternar($this->texto, true)
+            ->assertNotFound();
+
+        $this->afirmarEstado($this->texto, false);
+
+        $this->alternar($this->publicacao, false)
             ->assertOk()
             ->assertJsonPath('estado_audicao_publicacao', 'por_ouvir');
 
@@ -323,8 +330,10 @@ final class SincronizacaoAudicoesHttpTest extends TestCase
             ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
 
         $this->alternar($this->texto, false)
-            ->assertOk()
-            ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
+            ->assertNotFound();
+
+        $this->afirmarEstado($this->publicacao, true);
+        $this->afirmarEstado($this->texto, false);
 
         $this->alternar($this->publicacao, false)
             ->assertOk()
@@ -348,6 +357,15 @@ final class SincronizacaoAudicoesHttpTest extends TestCase
         $eliminada->deleteOrFail();
 
         $this->alternar($this->texto, true)
+            ->assertNotFound();
+
+        $this->afirmarEstado($this->texto, false);
+
+        $this->texto->audicoes()->create([
+            'utilizador_id' => $this->utilizador->id,
+        ]);
+
+        $this->alternar($this->publicacao, false)
             ->assertOk()
             ->assertJsonPath('estado_audicao_publicacao', 'por_ouvir');
 
@@ -358,6 +376,8 @@ final class SincronizacaoAudicoesHttpTest extends TestCase
         $this->alternar($this->musica, true)
             ->assertOk()
             ->assertJsonPath('estado_audicao_publicacao', 'ouvidas');
+
+        $this->afirmarEstado($this->texto, true);
     }
 
     private function criarSeccao(

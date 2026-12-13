@@ -7,7 +7,7 @@ import {
  * Atualiza a listagem quando uma audição deixa de corresponder
  * ao filtro de estado aplicado.
  *
- * Preserva os controlos e os conteúdos ainda não submetidos.
+ * Aplica os filtros selecionados e protege os conteúdos ainda não submetidos.
  *
  * @since 2.0.0
  */
@@ -79,6 +79,7 @@ export default function iniciarAtualizacaoListagemAudicoes({
     let aviso = null;
     let atualizacaoAgendada = false;
     let navegacaoIniciada = false;
+    let modalAvaliacaoEmFecho = null;
 
     const existemImpedimentos = () => {
         if (existemOperacoesAudicaoPendentes()
@@ -99,9 +100,6 @@ export default function iniciarAtualizacaoListagemAudicoes({
             return true;
         }
 
-        if (obterValoresFormulario() !== valoresIniciais) {
-            return true;
-        }
 
         return Array.from(document.querySelectorAll('textarea'))
             .some((campo) => campo.value !== (
@@ -162,7 +160,18 @@ export default function iniciarAtualizacaoListagemAudicoes({
             return;
         }
 
+        const filtrosAlterados =
+            obterValoresFormulario() !== valoresIniciais;
+
         navegacaoIniciada = true;
+
+        if (filtrosAlterados) {
+            submeterFiltrosSelecionados();
+
+            return;
+        }
+
+        removerAviso();
 
         const destino = new URL(endereco.href);
 
@@ -170,6 +179,47 @@ export default function iniciarAtualizacaoListagemAudicoes({
         destino.hash = '';
 
         navegar(destino.href);
+    }
+
+    /**
+     * Reutiliza a submissão normal dos filtros, incluindo a
+     * validação nativa e a preparação dos parâmetros.
+     */
+    function submeterFiltrosSelecionados() {
+        let eventoSubmissao = null;
+
+        const registarSubmissao = (evento) => {
+            eventoSubmissao = evento;
+        };
+
+        formulario.addEventListener(
+            'submit',
+            registarSubmissao,
+            {capture: true, once: true},
+        );
+
+        try {
+            formulario.requestSubmit();
+        } finally {
+            formulario.removeEventListener(
+                'submit',
+                registarSubmissao,
+                true,
+            );
+
+            if (eventoSubmissao === null
+                || eventoSubmissao.defaultPrevented) {
+                navegacaoIniciada = false;
+
+                apresentarAviso();
+
+                aviso.querySelector('[role="status"]').textContent =
+                    'Não foi possível aplicar os filtros selecionados. '
+                    + 'Verifica os campos e tenta novamente.';
+            } else {
+                removerAviso();
+            }
+        }
     }
 
     function agendarAtualizacao() {
@@ -191,6 +241,41 @@ export default function iniciarAtualizacaoListagemAudicoes({
             atualizar();
         });
     }
+
+    /**
+     * Identifica o fecho da modal associado a uma atualização
+     * automática já agendada, sem recuperar avisos anteriores.
+     */
+    const tratarInicioFechoAvaliacao = (evento) => {
+        if (!ativo
+            || !contentor.isConnected
+            || navegacaoIniciada
+            || evento.defaultPrevented
+            || !(evento.target instanceof HTMLElement)
+            || evento.target.id !== 'modal-avaliacao'
+            || !atualizacaoAgendada
+            || !existemDivergencias()
+            || aviso !== null) {
+            return;
+        }
+
+        modalAvaliacaoEmFecho = evento.target;
+    };
+
+    /**
+     * Volta a verificar todas as proteções depois de terminar
+     * efetivamente a transição da modal.
+     */
+    const tratarFimFechoAvaliacao = (evento) => {
+        if (modalAvaliacaoEmFecho === null
+            || evento.target !== modalAvaliacaoEmFecho) {
+            return;
+        }
+
+        modalAvaliacaoEmFecho = null;
+
+        queueMicrotask(() => atualizar());
+    };
 
     const tratarAudicao = (evento) => {
         if (!ativo
@@ -280,6 +365,16 @@ export default function iniciarAtualizacaoListagemAudicoes({
         tratarAudicao,
     );
 
+    document.addEventListener(
+        'hide.bs.modal',
+        tratarInicioFechoAvaliacao,
+    );
+
+    document.addEventListener(
+        'hidden.bs.modal',
+        tratarFimFechoAvaliacao,
+    );
+
     if (filtraPublicacoesGuardadas || filtraConteudosGuardados) {
         document.addEventListener(
             'metalthursday:guardados-atualizados',
@@ -289,6 +384,17 @@ export default function iniciarAtualizacaoListagemAudicoes({
 
     return () => {
         ativo = false;
+        modalAvaliacaoEmFecho = null;
+
+        document.removeEventListener(
+            'hide.bs.modal',
+            tratarInicioFechoAvaliacao,
+        );
+
+        document.removeEventListener(
+            'hidden.bs.modal',
+            tratarFimFechoAvaliacao,
+        );
 
         contentor.removeEventListener(
             'metalthursday:audicao-atualizada',
