@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -45,9 +46,12 @@ final class PreparacaoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function responsavel_comum_abre_preparacao_da_reserva(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function responsavel_comum_abre_preparacao_da_reserva(PapelUtilizador $papel): void
     {
         $responsavel = Utilizador::factory()
+            ->comPapel($papel)
             ->create([
                 'nome' => 'Responsável Comum',
             ]);
@@ -305,12 +309,15 @@ final class PreparacaoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function outro_utilizador_nao_prepara_reserva(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function outro_utilizador_nao_prepara_reserva(PapelUtilizador $papel): void
     {
         $responsavel = Utilizador::factory()
             ->create();
 
         $outroUtilizador = Utilizador::factory()
+            ->comPapel($papel)
             ->create();
 
         $reserva = ReservaMetalThursday::factory()
@@ -482,9 +489,12 @@ final class PreparacaoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function submissao_da_reserva_impoe_data_e_autor_da_slot(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function submissao_da_reserva_impoe_data_e_autor_da_slot(PapelUtilizador $papel): void
     {
         $responsavel = Utilizador::factory()
+            ->comPapel($papel)
             ->create();
 
         $outroAutor = Utilizador::factory()
@@ -584,12 +594,15 @@ final class PreparacaoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function outro_utilizador_nao_submete_reserva(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function outro_utilizador_nao_submete_reserva(PapelUtilizador $papel): void
     {
         $responsavel = Utilizador::factory()
             ->create();
 
         $outroUtilizador = Utilizador::factory()
+            ->comPapel($papel)
             ->create();
 
         $reserva = ReservaMetalThursday::factory()

@@ -13,6 +13,7 @@ use App\Models\MetalThursday\ReservaMetalThursday;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -37,13 +38,13 @@ final class ListagemReservasMetalThursdayTest extends TestCase
     }
 
     /**
-     * Confirma que as reservas pendentes são apresentadas cronologicamente e
-     * com o estado correspondente à data atual.
+     * Confirma que as reservas futuras permanecem na área operacional
+     * e que os atrasos integram a listagem principal.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function superadministrador_ve_reservas_por_ordem_cronologica(): void
+    public function superadministrador_ve_reservas_futuras_e_atrasos_em_areas_distintas(): void
     {
         $responsavelPrimeira = Utilizador::factory()
             ->create([
@@ -104,17 +105,28 @@ final class ListagemReservasMetalThursdayTest extends TestCase
             ->assertSee(
                 'MetalThursdays por publicar',
             )
+            ->assertSeeHtml('data-total-resultados="1"')
             ->assertSeeInOrder([
+                'MetalThursdays por publicar',
+                'MetalThursday de',
+                '27/08/2026',
+                'Por preparar',
+                'Responsável Segundo',
+                'Pesquisar, filtrar e ordenar',
                 'MetalThursday de',
                 '20/08/2026',
                 'Em atraso',
                 'Por preparar',
                 'Responsável Primeiro',
-                'MetalThursday de',
-                '27/08/2026',
-                'Por preparar',
-                'Responsável Segundo',
+                '1 dia de atraso',
             ]);
+
+        foreach (['20/08/2026', '27/08/2026'] as $data) {
+            self::assertSame(
+                1,
+                substr_count($resposta->getContent(), $data),
+            );
+        }
 
         self::assertSame(
             0,
@@ -126,50 +138,80 @@ final class ListagemReservasMetalThursdayTest extends TestCase
     }
 
     /**
-     * Confirma que um utilizador diferente do responsável não recebe a ação
-     * de preparação da reserva.
+     * Confirma que uma reserva alheia apenas se torna visível quando
+     * entra em atraso, sem disponibilizar ações de preparação.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function utilizador_diferente_do_responsavel_nao_ve_reserva_alheia(): void
+    public function utilizador_ve_atraso_alheio_sem_poder_preparar(): void
     {
-        $utilizadorAutenticado = Utilizador::factory()
+        $utilizadorAutenticado = Utilizador::factory()->create();
+
+        $responsavel = Utilizador::factory()->create([
+            'nome' => 'Responsável da Reserva',
+        ]);
+
+        $reserva = ReservaMetalThursday::factory()
+            ->comData(CarbonImmutable::parse('2026-08-27'))
+            ->comResponsavel($responsavel)
             ->create();
 
-        $responsavel = Utilizador::factory()
-            ->create([
-                'nome' => 'Responsável da Reserva',
-            ]);
+        $marcador = 'id="reserva-metal-thursday-'.$reserva->getKey().'"';
 
-        ReservaMetalThursday::factory()
-            ->comData(
+        $ligacaoPreparacao = 'href="'.route(
+            'metal-thursday.reservas.preparar',
+            $reserva,
+        ).'"';
+
+        $this->actingAs($utilizadorAutenticado, 'sessao');
+
+        foreach (['2026-08-26', '2026-08-27'] as $data) {
+            $this->travelTo(
                 CarbonImmutable::parse(
-                    '2026-08-27',
+                    $data.' 12:00:00',
+                    'Europe/Lisbon',
                 ),
-            )
-            ->comResponsavel(
-                $responsavel,
-            )
-            ->create();
-
-        $this
-            ->actingAs(
-                $utilizadorAutenticado,
-                'sessao',
-            )
-            ->get(
-                route(
-                    'inicio',
-                ),
-            )
-            ->assertOk()
-            ->assertDontSee(
-                'Responsável da Reserva',
-            )
-            ->assertDontSee(
-                'Preparar MetalThursday',
             );
+
+            $this->get(route('inicio'))
+                ->assertOk()
+                ->assertSeeHtml('data-total-resultados="0"')
+                ->assertDontSeeHtml($marcador)
+                ->assertDontSeeHtml($ligacaoPreparacao);
+        }
+
+        $this->travelTo(
+            CarbonImmutable::parse(
+                '2026-08-28 12:00:00',
+                'Europe/Lisbon',
+            ),
+        );
+
+        $resposta = $this->get(route('inicio'));
+
+        $resposta
+            ->assertOk()
+            ->assertSeeHtml('data-total-resultados="1"')
+            ->assertSeeHtml($marcador)
+            ->assertSee('Responsável da Reserva')
+            ->assertSee('Em atraso')
+            ->assertSee('1 dia de atraso')
+            ->assertDontSee('MetalThursdays por publicar')
+            ->assertDontSee('Por preparar')
+            ->assertDontSee('Rascunho')
+            ->assertDontSee('Preparar MetalThursday')
+            ->assertDontSeeHtml($ligacaoPreparacao);
+
+        self::assertSame(
+            1,
+            substr_count($resposta->getContent(), $marcador),
+        );
+
+        $this->get(route(
+            'metal-thursday.reservas.preparar',
+            $reserva,
+        ))->assertForbidden();
     }
 
     /**
@@ -367,10 +409,13 @@ final class ListagemReservasMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function autor_ve_metal_thursday_preparada_com_acao_de_edicao(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function autor_ve_metal_thursday_preparada_com_acao_de_edicao(PapelUtilizador $papel): void
     {
         $autor =
             Utilizador::factory()
+                ->comPapel($papel)
                 ->create([
                     'nome' => 'Autor da Preparada',
                 ]);
@@ -475,7 +520,9 @@ final class ListagemReservasMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function utilizador_sem_permissao_nao_ve_metal_thursday_preparada(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function utilizador_sem_permissao_nao_ve_metal_thursday_preparada(PapelUtilizador $papel): void
     {
         $autor =
             Utilizador::factory()
@@ -483,6 +530,7 @@ final class ListagemReservasMetalThursdayTest extends TestCase
 
         $outroUtilizador =
             Utilizador::factory()
+                ->comPapel($papel)
                 ->create();
 
         $data =

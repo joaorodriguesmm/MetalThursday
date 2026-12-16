@@ -102,14 +102,6 @@ class MetalThursday extends Model
         'publicacao_notificada_em';
 
     /**
-     * Alias utilizado pela subconsulta que calcula a posição na edição.
-     *
-     * @since 2.0.0
-     */
-    private const ALIAS_METAL_THURSDAYS_ANTERIORES =
-        'metal_thursdays_anteriores';
-
-    /**
      * Nome físico da tabela associada ao modelo.
      *
      * @var string
@@ -576,8 +568,12 @@ class MetalThursday extends Model
      * respetiva edição.
      *
      * O cálculo é executado pela base de dados na mesma consulta dos
-     * registos. São consideradas apenas MetalThursdays ativas da mesma
-     * edição com data anterior ou igual à do registo exterior.
+     * registos. São consideradas as MetalThursdays ativas da mesma edição
+     * e as reservas pendentes anteriores pertencentes ao período da edição
+     * que ainda não correspondam a uma MetalThursday ativa.
+     *
+     * Uma publicação tardia substitui a posição anteriormente ocupada pela
+     * reserva, sem alterar a numeração das MetalThursdays posteriores.
      *
      * @param  Builder<MetalThursday>  $construtor  Consulta das
      *                                              MetalThursdays.
@@ -598,36 +594,36 @@ class MetalThursday extends Model
             );
         }
 
-        $subconsulta = DB::table(
-            sprintf(
-                '%s as %s',
-                $modelo->getTable(),
-                self::ALIAS_METAL_THURSDAYS_ANTERIORES,
-            ),
-        )
-            ->selectRaw(
-                'COUNT(*)',
-            )
-            ->whereColumn(
-                self::ALIAS_METAL_THURSDAYS_ANTERIORES.'.edicao_id',
-                $modelo->qualifyColumn(
-                    'edicao_id',
-                ),
-            )
-            ->whereColumn(
-                self::ALIAS_METAL_THURSDAYS_ANTERIORES.'.data',
-                '<=',
-                $modelo->qualifyColumn(
-                    'data',
-                ),
-            )
-            ->whereNull(
-                self::ALIAS_METAL_THURSDAYS_ANTERIORES.'.deleted_at',
-            );
-
-        return $construtor->addSelect([
-            self::COLUNA_NUMERO_SEMANA_NA_EDICAO => $subconsulta,
-        ]);
+        return $construtor->selectRaw(
+            <<<'SQL'
+            (
+                SELECT COUNT(*)
+                FROM metal_thursdays AS metal_thursdays_anteriores
+                WHERE metal_thursdays_anteriores.edicao_id = metal_thursdays.edicao_id
+                  AND metal_thursdays_anteriores.data <= metal_thursdays.data
+                  AND metal_thursdays_anteriores.deleted_at IS NULL
+            ) + (
+                SELECT COUNT(*)
+                FROM reservas_metal_thursday
+                INNER JOIN edicoes
+                    ON edicoes.id = metal_thursdays.edicao_id
+                WHERE edicoes.deleted_at IS NULL
+                  AND reservas_metal_thursday.metal_thursday_id IS NULL
+                  AND reservas_metal_thursday.data < metal_thursdays.data
+                  AND reservas_metal_thursday.data >= edicoes.data_inicio
+                  AND (
+                      edicoes.data_fim IS NULL
+                      OR reservas_metal_thursday.data <= edicoes.data_fim
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM metal_thursdays AS publicacoes_reservadas
+                      WHERE publicacoes_reservadas.data = reservas_metal_thursday.data
+                        AND publicacoes_reservadas.deleted_at IS NULL
+                  )
+            ) AS numero_semana_na_edicao
+            SQL,
+        );
     }
 
     /**

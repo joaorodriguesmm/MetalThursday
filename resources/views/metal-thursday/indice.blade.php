@@ -32,7 +32,9 @@
         >
             <x-estado-sessao class="mb-4" />
 
-            <x-metal-thursday.reservas-pendentes />
+            <x-metal-thursday.reservas-pendentes
+                :identificadores-atrasos-pagina="$identificadoresAtrasosPagina"
+            />
 
             @include(
                 'metal-thursday.parciais._filtros'
@@ -93,12 +95,18 @@
                     $registosMetalThursday
                     as $registoMetalThursday
                 )
-                    <x-metal-thursday.cartao-vista-completa
-                        :registo-metal-thursday="$registoMetalThursday"
-                        :carregar-comentarios-assincronamente="true"
-                        :interacoes-listagem="$dadosInteracoesListagem"
-                        :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
-                    />
+                    @if ($registoMetalThursday instanceof \App\Models\MetalThursday\ReservaMetalThursday)
+                        @include('metal-thursday.parciais._cartao-atraso', [
+                            'reservaAtrasada' => $registoMetalThursday,
+                        ])
+                    @else
+                        <x-metal-thursday.cartao-vista-completa
+                            :registo-metal-thursday="$registoMetalThursday"
+                            :carregar-comentarios-assincronamente="true"
+                            :interacoes-listagem="$dadosInteracoesListagem"
+                            :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
+                        />
+                    @endif
                 @empty
                     <div
                         class="alert alert-info"

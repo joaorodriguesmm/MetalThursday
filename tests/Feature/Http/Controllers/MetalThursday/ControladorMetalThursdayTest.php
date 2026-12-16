@@ -2140,6 +2140,53 @@ final class ControladorMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
+    public function numeracao_com_atraso_no_arquivo_e_detalhes(): void
+    {
+        $this->travelTo(
+            CarbonImmutable::parse(
+                '2026-01-16 12:00:00',
+                'Europe/Lisbon',
+            ),
+        );
+
+        $utilizador = $this->criarUtilizador();
+
+        $this->actingAs($utilizador, 'sessao');
+
+        $edicao = $this->criarEdicao();
+
+        $this->criarMetalThursday(
+            $edicao,
+            $utilizador,
+            '2026-01-01',
+        );
+
+        ReservaMetalThursday::factory()
+            ->comData(CarbonImmutable::parse('2026-01-08'))
+            ->comResponsavel($utilizador)
+            ->create();
+
+        $posterior = $this->criarMetalThursday(
+            $edicao,
+            $utilizador,
+            '2026-01-15',
+        );
+
+        $this->get(route('inicio'))
+            ->assertOk()
+            ->assertSeeHtml('data-total-resultados="3"')
+            ->assertSee('Semana 1')
+            ->assertSee('Semana 3')
+            ->assertSee('Em atraso');
+
+        $this->get(
+            route('metal-thursday.detalhes', $posterior),
+        )
+            ->assertOk()
+            ->assertSee('Semana 3');
+    }
+
+    #[Test]
     public function detalhes_apresentam_numero_semana_na_edicao(): void
     {
         $utilizador = $this->criarUtilizador();

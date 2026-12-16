@@ -28,7 +28,7 @@ final class AutorizacaoTemporalMetalThursdayTest extends TestCase
     }
 
     #[Test]
-    public function administrador_nao_acede_a_preparada_mesmo_sendo_autor_e_criador(): void
+    public function administrador_acede_a_preparada_propria_sem_poder_eliminar(): void
     {
         $administrador = Utilizador::factory()
             ->comPapel(PapelUtilizador::Administrador)
@@ -46,15 +46,17 @@ final class AutorizacaoTemporalMetalThursdayTest extends TestCase
         $this->actingAs($administrador, 'sessao');
 
         $this->get(route('metal-thursday.detalhes', $metalThursday))
-            ->assertNotFound();
+            ->assertOk();
 
         $this->get(route('metal-thursday.editar', $metalThursday))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertViewHas('podeAlterarData', false)
+            ->assertViewHas('podeSelecionarAutor', false);
 
         $this->patchJson(
             route('metal-thursday.atualizar', $metalThursday),
             []
-        )->assertForbidden();
+        )->assertUnprocessable();
 
         $this->deleteJson(
             route('metal-thursday.eliminar', $metalThursday)
@@ -62,7 +64,7 @@ final class AutorizacaoTemporalMetalThursdayTest extends TestCase
 
         $this->get(route('inicio'))
             ->assertOk()
-            ->assertDontSee('19/11/2026');
+            ->assertSee('19/11/2026');
 
         $this->assertNotSoftDeleted('metal_thursdays', [
             'id' => $metalThursday->getKey(),
@@ -138,14 +140,21 @@ final class AutorizacaoTemporalMetalThursdayTest extends TestCase
     }
 
     #[Test]
-    public function administrador_nao_prepara_nem_guarda_reserva_propria(): void
+    public function administrador_com_reserva_nao_prepara_nem_guarda_reserva_alheia(): void
     {
         $administrador = Utilizador::factory()
             ->comPapel(PapelUtilizador::Administrador)
             ->create();
 
+        $outro = Utilizador::factory()->create();
+
         $reserva = ReservaMetalThursday::factory()
             ->comData(CarbonImmutable::parse('2026-11-26'))
+            ->comResponsavel($outro)
+            ->create();
+
+        ReservaMetalThursday::factory()
+            ->comData(CarbonImmutable::parse('2026-12-03'))
             ->comResponsavel($administrador)
             ->create();
 

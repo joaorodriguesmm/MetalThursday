@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Controllers\MetalThursday;
 
+use App\Enumeracoes\PapelUtilizador;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
@@ -15,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -49,10 +51,13 @@ final class RascunhoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function responsavel_guarda_rascunho_vazio(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function responsavel_guarda_rascunho_vazio(PapelUtilizador $papel): void
     {
         $responsavel =
             Utilizador::factory()
+                ->comPapel($papel)
                 ->create();
 
         $reserva =
@@ -337,7 +342,9 @@ final class RascunhoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function outro_utilizador_nao_guarda_rascunho(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function outro_utilizador_nao_guarda_rascunho(PapelUtilizador $papel): void
     {
         $responsavel =
             Utilizador::factory()
@@ -345,6 +352,7 @@ final class RascunhoReservaMetalThursdayTest extends TestCase
 
         $outroUtilizador =
             Utilizador::factory()
+                ->comPapel($papel)
                 ->create();
 
         $reserva =
@@ -747,14 +755,27 @@ final class RascunhoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function preparacao_apresenta_acoes_de_finalizacao_e_rascunho(): void
-    {
+    #[TestWith(['2026-09-03', 'Publicar MetalThursday'])]
+    #[TestWith(['2026-09-10', 'Publicar MetalThursday'])]
+    #[TestWith(['2026-09-17', 'Marcar como preparada'])]
+    public function preparacao_apresenta_acoes_de_finalizacao_e_rascunho(
+        string $dataReserva,
+        string $acaoEsperada,
+    ): void {
+        $this->travelTo(
+            CarbonImmutable::parse(
+                '2026-09-10 12:00:00',
+                'Europe/Lisbon',
+            ),
+        );
+
         $responsavel =
             Utilizador::factory()
                 ->create();
 
         $reserva =
             ReservaMetalThursday::factory()
+                ->comData(CarbonImmutable::parse($dataReserva))
                 ->comResponsavel(
                     $responsavel,
                 )
@@ -772,8 +793,11 @@ final class RascunhoReservaMetalThursdayTest extends TestCase
                 ),
             )
             ->assertOk()
-            ->assertSee(
-                'Marcar como preparada',
+            ->assertSee($acaoEsperada)
+            ->assertDontSee(
+                $acaoEsperada === 'Publicar MetalThursday'
+                    ? 'Marcar como preparada'
+                    : 'Publicar MetalThursday',
             )
             ->assertSee(
                 'Guardar rascunho',
@@ -798,7 +822,9 @@ final class RascunhoReservaMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function finalizacao_elimina_rascunho_e_cumpre_reserva(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function finalizacao_elimina_rascunho_e_cumpre_reserva(PapelUtilizador $papel): void
     {
         $this->travelTo(
             CarbonImmutable::parse(
@@ -809,6 +835,7 @@ final class RascunhoReservaMetalThursdayTest extends TestCase
 
         $responsavel =
             Utilizador::factory()
+                ->comPapel($papel)
                 ->create();
 
         $proximoNomeado =

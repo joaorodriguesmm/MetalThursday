@@ -162,7 +162,12 @@
                             class="btn btn-primary btn-lg"
                             type="submit"
                         >
-                            Marcar como preparada
+                            {{
+                                $reservaPendente->data->toDateString()
+                                    <= now()->toDateString()
+                                    ? 'Publicar MetalThursday'
+                                    : 'Marcar como preparada'
+                            }}
                         </button>
 
                         <button

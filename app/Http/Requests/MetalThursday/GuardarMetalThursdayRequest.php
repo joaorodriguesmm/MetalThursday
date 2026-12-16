@@ -769,14 +769,24 @@ final class GuardarMetalThursdayRequest extends FormRequest
             $this->user(
                 'sessao',
             );
-        if (
-            ! $utilizador instanceof Utilizador
-            || $utilizador->possuiPrivilegiosAdministrativos()
-        ) {
+        if (! $utilizador instanceof Utilizador) {
             return;
         }
+
         $metalThursday =
             $this->obterMetalThursdayDaRota();
+
+        $podeAlterarIdentidade =
+            $metalThursday instanceof MetalThursday
+            ? $utilizador->can(
+                'alterarIdentidade',
+                $metalThursday,
+            )
+            : $utilizador->possuiPrivilegiosAdministrativos();
+
+        if ($podeAlterarIdentidade) {
+            return;
+        }
         if ($metalThursday instanceof MetalThursday) {
             $dataPermitida =
                 $metalThursday->data->format(
@@ -1041,14 +1051,24 @@ final class GuardarMetalThursdayRequest extends FormRequest
             $this->user(
                 'sessao',
             );
-        if (
-            ! $utilizador instanceof Utilizador
-            || $utilizador->possuiPrivilegiosAdministrativos()
-        ) {
+        if (! $utilizador instanceof Utilizador) {
             return;
         }
+
         $metalThursday =
             $this->obterMetalThursdayDaRota();
+
+        $podeAlterarIdentidade =
+            $metalThursday instanceof MetalThursday
+            ? $utilizador->can(
+                'alterarIdentidade',
+                $metalThursday,
+            )
+            : $utilizador->possuiPrivilegiosAdministrativos();
+
+        if ($podeAlterarIdentidade) {
+            return;
+        }
         $autorPermitido =
             $metalThursday instanceof MetalThursday
             ? $metalThursday->autor_id

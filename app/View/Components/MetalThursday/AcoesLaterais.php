@@ -14,8 +14,8 @@ use Illuminate\View\Component;
  *
  * O componente determina qual das páginas representadas se encontra ativa e
  * se a ação genérica de criação deve ser apresentada. Esta ação fica reservada
- * a utilizadores com privilégios administrativos; utilizadores comuns
- * publicam através da respetiva reserva pendente.
+ * ao superadministrador; os restantes utilizadores publicam através
+ * da respetiva reserva pendente.
  *
  * @since 1.0.0
  */
@@ -73,7 +73,7 @@ final class AcoesLaterais extends Component
 
         $this->apresentaAcaoCriacaoMetalThursday =
             $utilizador instanceof Utilizador
-            && $utilizador->possuiPrivilegiosAdministrativos();
+            && $utilizador->eSuperAdministrador();
 
         $this->paginaCriacaoMetalThursdayAtiva =
             $pedido->routeIs(

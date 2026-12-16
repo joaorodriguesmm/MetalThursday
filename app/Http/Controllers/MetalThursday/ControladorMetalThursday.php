@@ -8,6 +8,7 @@ use App\Enumeracoes\OrdenacaoMetalThursday;
 use App\Filtros\FiltrosMetalThursday;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\MetalThursday\ExigirCriacaoAdministrativaMetalThursday;
+use App\Http\Middleware\MetalThursday\GarantirConsistenciaListagemMetalThursday;
 use App\Http\Requests\MetalThursday\GuardarMetalThursdayRequest;
 use App\Http\Requests\MetalThursday\GuardarRascunhoMetalThursdayRequest;
 use App\Models\Autenticacao\Utilizador;
@@ -77,6 +78,10 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
+            new Middleware(
+                GarantirConsistenciaListagemMetalThursday::class,
+                only: ['indice'],
+            ),
             new Middleware(
                 ExigirCriacaoAdministrativaMetalThursday::class,
                 only: [
@@ -195,6 +200,20 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         $identificadorUtilizador =
             $this->obterIdentificadorUtilizadorAutenticado();
 
+        $utilizadorAutenticado = $pedido->user('sessao');
+
+        if (! $utilizadorAutenticado instanceof Utilizador) {
+            throw new AuthenticationException(
+                'Não foi possível identificar o utilizador autenticado.',
+            );
+        }
+
+        $utilizadorESuperAdministrador =
+            $utilizadorAutenticado->eSuperAdministrador();
+
+        /** @var list<int> $identificadoresAtrasosPagina */
+        $identificadoresAtrasosPagina = [];
+
         $registosMetalThursday = null;
         $seccoesSimplificadas = null;
         $dadosInteracoesListagem = [];
@@ -221,22 +240,64 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                         $pedido,
                     );
         } else {
+            /** @var Builder<MetalThursday> $consultaPublicacoes */
+            $consultaPublicacoes = $filtros->aplicar(
+                $this->criarConsultaCompleta(
+                    $identificadorUtilizador,
+                    $dadosControlosListagem['ordenacaoAtual'] === OrdenacaoMetalThursday::Classificacao->value,
+                ),
+            );
+
+            $consultaAtrasos = $filtros->obterConsultaAtrasos(
+                $identificadorUtilizador,
+            );
+
             $registosMetalThursday =
-                $servicoPaginacaoListagem
-                    ->paginar(
-                        $filtros->aplicar(
-                            $this->criarConsultaCompleta(
-                                $identificadorUtilizador,
-                                $dadosControlosListagem['ordenacaoAtual'] === OrdenacaoMetalThursday::Classificacao->value,
-                            ),
-                        ),
+                $consultaAtrasos !== null && $consultaAtrasos->exists()
+                    ? $servicoPaginacaoListagem->paginarComAtrasos(
+                        $consultaPublicacoes,
+                        $consultaAtrasos,
+                        $porPagina,
+                        $pedido,
+                    )
+                    : $servicoPaginacaoListagem->paginar(
+                        $consultaPublicacoes,
                         $porPagina,
                         $pedido,
                     );
 
             /** @var Collection<int, MetalThursday> $registosPagina */
-            $registosPagina =
-                $registosMetalThursday->getCollection();
+            $registosPagina = new Collection;
+
+            /** @var Collection<int, ReservaMetalThursday> $atrasosAutorizados */
+            $atrasosAutorizados = new Collection;
+
+            foreach ($registosMetalThursday as $registo) {
+                if ($registo instanceof MetalThursday) {
+                    $registosPagina->push($registo);
+
+                    continue;
+                }
+
+                if (! $registo instanceof ReservaMetalThursday) {
+                    throw new LogicException(
+                        'Registo inesperado na listagem completa.',
+                    );
+                }
+
+                $identificadoresAtrasosPagina[] = $registo->id;
+
+                if (
+                    $utilizadorESuperAdministrador
+                    || $registo->responsavel_id === $identificadorUtilizador
+                ) {
+                    $atrasosAutorizados->push($registo);
+                }
+            }
+
+            $atrasosAutorizados->load(
+                'rascunho:id,reserva_metal_thursday_id',
+            );
 
             $registosPagina->loadCount([
                 'comentariosComConteudo as comentarios_count',
@@ -295,6 +356,12 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'conteudosGuardadosAplicado' => $filtros->obterConteudosGuardadosAplicado()?->value,
 
                 'registosMetalThursday' => $registosMetalThursday,
+
+                'identificadoresAtrasosPagina' => $identificadoresAtrasosPagina,
+
+                'identificadorUtilizador' => $identificadorUtilizador,
+
+                'utilizadorESuperAdministrador' => $utilizadorESuperAdministrador,
 
                 'seccoesSimplificadas' => $seccoesSimplificadas,
 
@@ -821,7 +888,10 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                     $metalThursdayBloqueada,
                 );
 
-                if (! $utilizador->possuiPrivilegiosAdministrativos()) {
+                if (! Gate::forUser($utilizador)->allows(
+                    'alterarIdentidade',
+                    $metalThursdayBloqueada,
+                )) {
                     if ($dados['autor_id'] !== $metalThursdayBloqueada->autor_id) {
                         throw ValidationException::withMessages([
                             'autor_id' => 'Não tens permissão para definir este autor.',
@@ -1370,6 +1440,17 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         $estaAPrepararReserva =
             $reservaPreparada instanceof ReservaMetalThursday;
 
+        $podeAlterarIdentidade =
+            ! $estaAPrepararReserva
+            && (
+                $metalThursday instanceof MetalThursday
+                ? $utilizadorAutenticado->can(
+                    'alterarIdentidade',
+                    $metalThursday,
+                )
+                : $utilizadorAutenticado->eSuperAdministrador()
+            );
+
         $reservaPendente =
             $estaAPrepararReserva
             ? $reservaPreparada
@@ -1396,11 +1477,9 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
 
             'utilizadorAutenticado' => $utilizadorAutenticado,
 
-            'podeSelecionarAutor' => $possuiPrivilegiosAdministrativos
-                && ! $estaAPrepararReserva,
+            'podeSelecionarAutor' => $podeAlterarIdentidade,
 
-            'podeAlterarData' => $possuiPrivilegiosAdministrativos
-                && ! $estaAPrepararReserva,
+            'podeAlterarData' => $podeAlterarIdentidade,
 
             'autorFormulario' => $metalThursday instanceof MetalThursday
                 ? $metalThursday->autor

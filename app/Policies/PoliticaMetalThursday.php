@@ -12,10 +12,10 @@ use App\Models\MetalThursday\MetalThursday;
  *
  * As publicações são acessíveis aos utilizadores autenticados.
  * Antes da publicação, a consulta e edição ficam limitadas ao autor
- * comum e ao superadministrador.
+ * e ao superadministrador.
  *
  * A criação administrativa pertence exclusivamente ao superadministrador.
- * Os utilizadores comuns preparam publicações através das suas reservas.
+ * Os restantes utilizadores preparam publicações através das suas reservas.
  * Depois da publicação, os administradores também podem editar.
  * A eliminação e restauração obedecem às regras de autorização.
  *
@@ -87,15 +87,14 @@ final class PoliticaMetalThursday
         }
 
         return $utilizador->eSuperAdministrador()
-            || (! $utilizador->possuiPrivilegiosAdministrativos()
-                && $this->utilizadorEAutor($utilizador, $metalThursday));
+            || $this->utilizadorEAutor($utilizador, $metalThursday);
     }
 
     /**
      * Determina se o utilizador pode criar uma MetalThursday.
      *
      * Apenas o superadministrador pode utilizar a criação administrativa.
-     * Um utilizador comum apenas pode criar quando possui uma reserva ainda
+     * Os restantes utilizadores apenas podem criar quando possuem uma reserva ainda
      * pendente, isto é, sem MetalThursday associada.
      *
      * O nome permanece em inglês por corresponder à capacidade convencional
@@ -109,8 +108,8 @@ final class PoliticaMetalThursday
     public function create(
         Utilizador $utilizador,
     ): bool {
-        if ($utilizador->possuiPrivilegiosAdministrativos()) {
-            return $utilizador->eSuperAdministrador();
+        if ($utilizador->eSuperAdministrador()) {
+            return true;
         }
 
         return $utilizador
@@ -124,7 +123,7 @@ final class PoliticaMetalThursday
     /**
      * Determina se o utilizador pode alterar uma MetalThursday.
      *
-     * Antes da publicação, apenas o autor comum e o superadministrador podem editar.
+     * Antes da publicação, apenas o autor e o superadministrador podem editar.
      * Depois da publicação, os administradores também podem editar.
      *
      * O nome permanece em inglês por corresponder à capacidade convencional
@@ -142,13 +141,29 @@ final class PoliticaMetalThursday
     ): bool {
         if (! $metalThursday->estaPublicada()) {
             return $utilizador->eSuperAdministrador()
-                || (! $utilizador->possuiPrivilegiosAdministrativos()
-                    && $this->utilizadorEAutor($utilizador, $metalThursday));
+                || $this->utilizadorEAutor($utilizador, $metalThursday);
         }
 
         return $utilizador->possuiPrivilegiosAdministrativos()
             || $this->utilizadorEAutor($utilizador, $metalThursday)
             || $this->utilizadorECriador($utilizador, $metalThursday);
+    }
+
+    /**
+     * Determina se o autor e a data podem ser alterados.
+     *
+     * Antes da publicação, apenas o superadministrador pode alterar
+     * a identidade de uma MetalThursday.
+     *
+     * @since 2.0.0
+     */
+    public function alterarIdentidade(
+        Utilizador $utilizador,
+        MetalThursday $metalThursday,
+    ): bool {
+        return $utilizador->eSuperAdministrador()
+            || ($utilizador->possuiPrivilegiosAdministrativos()
+                && $metalThursday->estaPublicada());
     }
 
     /**

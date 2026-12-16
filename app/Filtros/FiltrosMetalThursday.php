@@ -8,7 +8,9 @@ use App\Enumeracoes\DirecaoOrdenacao;
 use App\Enumeracoes\EstadoAudicaoMetalThursday;
 use App\Enumeracoes\OrdenacaoMetalThursday;
 use App\Enumeracoes\RespostaBinaria;
+use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
+use App\Models\MetalThursday\ReservaMetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\Musica\Genero;
 use App\Servicos\MetalThursday\ServicoProgressoAudicao;
@@ -133,6 +135,8 @@ final class FiltrosMetalThursday
 
     private ?RespostaBinaria $conteudosGuardadosAplicado = null;
 
+    private bool $generoAplicado = false;
+
     /**
      * Construtor de consultas ao qual são aplicados os filtros.
      *
@@ -185,6 +189,7 @@ final class FiltrosMetalThursday
         $this->estadoAudicaoAplicado = null;
         $this->guardadosAplicado = null;
         $this->conteudosGuardadosAplicado = null;
+        $this->generoAplicado = false;
 
         $this->garantirModeloSuportado();
         $this->aplicarPesquisaTextual();
@@ -216,6 +221,173 @@ final class FiltrosMetalThursday
     public function obterConteudosGuardadosAplicado(): ?RespostaBinaria
     {
         return $this->conteudosGuardadosAplicado;
+    }
+
+    /**
+     * Prepara a consulta dos atrasos elegíveis para a vista completa.
+     *
+     * Uma reserva não representa conteúdo publicado e, por isso, não
+     * participa em pesquisas ou filtros relativos ao conteúdo e às
+     * interações sociais.
+     *
+     * @return Builder<ReservaMetalThursday>|null
+     *
+     * @since 2.0.0
+     */
+    public function obterConsultaAtrasos(
+        int $identificadorUtilizador,
+    ): ?Builder {
+        $ordenacao = OrdenacaoMetalThursday::tentarCriar(
+            $this->pedido->query('ordenar_por'),
+        ) ?? OrdenacaoMetalThursday::Data;
+
+        if (
+            $ordenacao !== OrdenacaoMetalThursday::Data
+            || $this->normalizarPesquisa(
+                $this->pedido->query(self::PARAMETRO_PESQUISA),
+            ) !== null
+        ) {
+            return null;
+        }
+
+        // O género só exclui atrasos se tiver sido aplicado à
+        // consulta das publicações pelo método aplicar().
+        if (
+            $this->converterParaIdentificador(
+                $this->pedido->query('filtro_artista'),
+            ) !== null
+            || $this->generoAplicado
+        ) {
+            return null;
+        }
+
+        foreach ([
+            'filtro_nomeacao',
+            'filtro_avaliacao',
+            'filtro_guardados',
+            'filtro_conteudos_guardados',
+        ] as $parametro) {
+            if ($this->converterParaBooleano(
+                $this->pedido->query($parametro),
+            ) !== null) {
+                return null;
+            }
+        }
+
+        $estadoAudicao = EstadoAudicaoMetalThursday::tentarCriar(
+            $this->pedido->query('filtro_estado_audicao'),
+        );
+
+        if (
+            $estadoAudicao !== null
+            && $estadoAudicao !== EstadoAudicaoMetalThursday::Todas
+        ) {
+            return null;
+        }
+
+        $fusoHorario = config('app.timezone');
+
+        if (! is_string($fusoHorario)) {
+            throw new \LogicException(
+                'O fuso horário da aplicação não é válido.',
+            );
+        }
+
+        $hoje = CarbonImmutable::today($fusoHorario);
+
+        $consulta = ReservaMetalThursday::query()
+            ->whereNull('metal_thursday_id')
+            ->where('data', '<', $hoje->toDateString())
+            ->whereNotExists(
+                MetalThursday::query()
+                    ->selectRaw('1')
+                    ->whereColumn(
+                        'metal_thursdays.data',
+                        'reservas_metal_thursday.data',
+                    )
+                    ->publicadas($hoje)
+                    ->toBase(),
+            );
+
+        $autor = $this->converterParaIdentificador(
+            $this->pedido->query('filtro_autor'),
+        );
+
+        if ($autor !== null) {
+            $consulta->where('responsavel_id', $autor);
+        }
+
+        $autoria = $this->converterParaBooleano(
+            $this->pedido->query('filtro_autoria_utilizador'),
+        );
+
+        if ($autoria === true) {
+            $consulta->where(
+                'responsavel_id',
+                $identificadorUtilizador,
+            );
+        } elseif ($autoria === false) {
+            $consulta->where(
+                static function (Builder $grupo) use (
+                    $identificadorUtilizador,
+                ): void {
+                    $grupo->whereNull('responsavel_id')
+                        ->orWhere(
+                            'responsavel_id',
+                            '!=',
+                            $identificadorUtilizador,
+                        );
+                },
+            );
+        }
+
+        foreach ([
+            'filtro_data' => '=',
+            'filtro_data_desde' => '>=',
+            'filtro_data_ate' => '<=',
+        ] as $parametro => $operador) {
+            $data = $this->converterParaData(
+                $this->pedido->query($parametro),
+            );
+
+            if ($data !== null) {
+                $consulta->where(
+                    'data',
+                    $operador,
+                    $data->toDateString(),
+                );
+            }
+        }
+
+        $edicao = $this->converterParaIdentificador(
+            $this->pedido->query('filtro_edicao'),
+        );
+
+        if ($edicao !== null) {
+            $consulta->whereExists(
+                Edicao::query()
+                    ->selectRaw('1')
+                    ->whereKey($edicao)
+                    ->whereColumn(
+                        'edicoes.data_inicio',
+                        '<=',
+                        'reservas_metal_thursday.data',
+                    )
+                    ->where(
+                        static function (Builder $grupo): void {
+                            $grupo->whereNull('edicoes.data_fim')
+                                ->orWhereColumn(
+                                    'edicoes.data_fim',
+                                    '>=',
+                                    'reservas_metal_thursday.data',
+                                );
+                        },
+                    )
+                    ->toBase(),
+            );
+        }
+
+        return $consulta;
     }
 
     /**
@@ -1021,6 +1193,8 @@ final class FiltrosMetalThursday
         if ($genero === null) {
             return;
         }
+
+        $this->generoAplicado = true;
 
         $identificadoresGeneros =
             $genero

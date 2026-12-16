@@ -24,8 +24,8 @@ use LogicException;
  * MetalThursdays já finalizadas cuja data de publicação ainda não chegou.
  * Conteúdo de uma MetalThursday preparada não é exposto pelo componente.
  *
- * As reservas pendentes só são visíveis ao respetivo responsável ou a utilizadores
- * com privilégios administrativos. Uma
+ * As reservas pendentes só são visíveis ao respetivo responsável ou ao
+ * superadministrador. Uma
  * MetalThursday preparada apenas é incluída quando o utilizador autenticado
  * possui permissão para a alterar.
  *
@@ -55,6 +55,8 @@ final class ReservasPendentes extends Component
     /**
      * Cria uma nova instância do componente.
      *
+     * @param  list<int>  $identificadoresAtrasosPagina  Reservas já apresentadas na página.
+     *
      * @throws AuthenticationException Quando não existe um utilizador
      *                                 autenticado válido.
      * @throws LogicException Quando um registo possui dados persistidos
@@ -62,8 +64,9 @@ final class ReservasPendentes extends Component
      *
      * @since 2.0.0
      */
-    public function __construct()
-    {
+    public function __construct(
+        array $identificadoresAtrasosPagina = [],
+    ) {
         $utilizador =
             Auth::guard(
                 'sessao',
@@ -95,6 +98,7 @@ final class ReservasPendentes extends Component
             $this->obterReservasPendentes(
                 $utilizador,
                 $hoje,
+                $identificadoresAtrasosPagina,
             );
 
         array_push(
@@ -132,6 +136,7 @@ final class ReservasPendentes extends Component
      *
      * @param  Utilizador  $utilizador  Utilizador autenticado.
      * @param  CarbonInterface  $hoje  Data local atual.
+     * @param  list<int>  $identificadoresAtrasosPagina  Reservas já apresentadas na página.
      * @return array<int, array{
      *     idElemento: string,
      *     dataOrdenacao: string,
@@ -151,6 +156,7 @@ final class ReservasPendentes extends Component
     private function obterReservasPendentes(
         Utilizador $utilizador,
         CarbonInterface $hoje,
+        array $identificadoresAtrasosPagina,
     ): array {
         $consultaReservas =
             ReservaMetalThursday::query()
@@ -164,14 +170,17 @@ final class ReservasPendentes extends Component
                 );
 
         if (! $utilizador->eSuperAdministrador()) {
-            if ($utilizador->possuiPrivilegiosAdministrativos()) {
-                $consultaReservas->whereRaw('1 = 0');
-            } else {
-                $consultaReservas->where(
-                    'responsavel_id',
-                    $utilizador->id,
-                );
-            }
+            $consultaReservas->where(
+                'responsavel_id',
+                $utilizador->id,
+            );
+        }
+
+        if ($identificadoresAtrasosPagina !== []) {
+            $consultaReservas->whereNotIn(
+                'id',
+                $identificadoresAtrasosPagina,
+            );
         }
 
         $reservas =

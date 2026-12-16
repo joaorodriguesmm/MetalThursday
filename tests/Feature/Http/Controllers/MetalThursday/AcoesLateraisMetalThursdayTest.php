@@ -10,6 +10,7 @@ use App\Models\MetalThursday\ReservaMetalThursday;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -40,9 +41,12 @@ final class AcoesLateraisMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function utilizador_comum_com_reserva_nao_ve_acao_generica_criacao(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function responsavel_com_reserva_nao_ve_acao_generica_criacao(PapelUtilizador $papel): void
     {
         $utilizador = Utilizador::factory()
+            ->comPapel($papel)
             ->create();
 
         ReservaMetalThursday::factory()

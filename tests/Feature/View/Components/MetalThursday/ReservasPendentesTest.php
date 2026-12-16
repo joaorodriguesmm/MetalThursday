@@ -10,6 +10,7 @@ use App\Models\MetalThursday\ReservaMetalThursday;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 final class ReservasPendentesTest extends TestCase
@@ -17,9 +18,11 @@ final class ReservasPendentesTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function utilizador_comum_ve_apenas_as_suas_reservas(): void
+    #[TestWith([PapelUtilizador::Utilizador])]
+    #[TestWith([PapelUtilizador::Administrador])]
+    public function utilizador_comum_ve_apenas_as_suas_reservas(PapelUtilizador $papel): void
     {
-        $responsavel = Utilizador::factory()->create();
+        $responsavel = Utilizador::factory()->comPapel($papel)->create();
         $outro = Utilizador::factory()->create();
         $semReserva = Utilizador::factory()->create();
 
