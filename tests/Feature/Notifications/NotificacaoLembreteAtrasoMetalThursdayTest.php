@@ -8,6 +8,7 @@ use App\Enumeracoes\IdentificadorPermissaoEmail;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Comunicacao\PermissaoEmail;
 use App\Models\MetalThursday\ReservaMetalThursday;
+use App\Notifications\Canais\CanalEmailLembreteAtrasoMetalThursday;
 use App\Notifications\NotificacaoLembreteAtrasoMetalThursday;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PermissaoEmailSeeder;
@@ -211,7 +212,7 @@ final class NotificacaoLembreteAtrasoMetalThursdayTest extends TestCase
 
         self::assertSame(
             [
-                'mail',
+                CanalEmailLembreteAtrasoMetalThursday::class,
             ],
             $notificacao->via(
                 $responsavel,
@@ -243,7 +244,7 @@ final class NotificacaoLembreteAtrasoMetalThursdayTest extends TestCase
 
         self::assertSame(
             [
-                'mail',
+                CanalEmailLembreteAtrasoMetalThursday::class,
             ],
             $notificacao->via(
                 $responsavel,

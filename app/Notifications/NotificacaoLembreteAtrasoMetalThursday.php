@@ -7,6 +7,7 @@ namespace App\Notifications;
 use App\Enumeracoes\IdentificadorPermissaoEmail;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\ReservaMetalThursday;
+use App\Notifications\Canais\CanalEmailLembreteAtrasoMetalThursday;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -89,6 +90,18 @@ final class NotificacaoLembreteAtrasoMetalThursday extends NotificacaoAplicacao
     }
 
     /**
+     * Utiliza exclusivamente o canal de e-mail com deduplicação diária.
+     *
+     * @return array<int, string> Canais autorizados.
+     */
+    public function via(object $notificavel): array
+    {
+        return in_array('mail', parent::via($notificavel), true)
+            ? [CanalEmailLembreteAtrasoMetalThursday::class]
+            : [];
+    }
+
+    /**
      * Revalida a reserva e o acesso do responsável antes de cada entrega.
      *
      * A reserva pode ter sido transferida ou cumprida durante a espera na fila.
@@ -126,7 +139,12 @@ final class NotificacaoLembreteAtrasoMetalThursday extends NotificacaoAplicacao
             return false;
         }
 
-        return parent::shouldSend($notificavel, $canal);
+        return parent::shouldSend(
+            $notificavel,
+            $canal === CanalEmailLembreteAtrasoMetalThursday::class
+                ? 'mail'
+                : $canal,
+        );
     }
 
     /**

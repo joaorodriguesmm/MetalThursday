@@ -18,6 +18,8 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel as KernelConsola;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
@@ -269,6 +271,104 @@ final class AgendamentoLembretesAtrasosMetalThursdayTest extends TestCase
         self::assertArrayNotHasKey(
             'exception',
             $contextoRegistado,
+        );
+    }
+
+    /**
+     * Confirma que cada responsável recebe no máximo um lembrete por dia,
+     * sem impedir novos envios no dia seguinte ou após ativar a preferência.
+     *
+     * @since 2.0.0
+     */
+    #[Test]
+    public function repeticao_do_agendamento_nao_duplica_lembretes_diarios(): void
+    {
+        $primeiro = Utilizador::factory()->create();
+        $segundo = Utilizador::factory()->create();
+
+        $this->atribuirPermissaoAtrasos($primeiro);
+
+        ReservaMetalThursday::factory()
+            ->comData(CarbonImmutable::parse('2026-08-13'))
+            ->comResponsavel($primeiro)
+            ->create();
+
+        ReservaMetalThursday::factory()
+            ->comData(CarbonImmutable::parse('2026-08-20'))
+            ->comResponsavel($segundo)
+            ->create();
+
+        $envios = [
+            $primeiro->email => 0,
+            $segundo->email => 0,
+        ];
+
+        Event::listen(
+            MessageSent::class,
+            static function (
+                MessageSent $evento,
+            ) use (&$envios): void {
+                if ($evento->message->getSubject() !==
+                    'Lembrete: tens uma MetalThursday em atraso') {
+                    return;
+                }
+
+                foreach ($evento->message->getTo() as $endereco) {
+                    $email = $endereco->getAddress();
+
+                    self::assertArrayHasKey($email, $envios);
+
+                    $envios[$email]++;
+                }
+            },
+        );
+
+        $resultados = [];
+
+        try {
+            CarbonImmutable::setTestNow(
+                CarbonImmutable::parse(
+                    '2026-08-27 08:05:00',
+                    'Europe/Lisbon',
+                ),
+            );
+
+            $this->executarAgendamentoLembreteAtrasos();
+
+            $resultados[] = array_values($envios);
+
+            $this->atribuirPermissaoAtrasos($segundo);
+
+            $this->executarAgendamentoLembreteAtrasos();
+
+            $resultados[] = array_values($envios);
+
+            $this->executarAgendamentoLembreteAtrasos();
+
+            $resultados[] = array_values($envios);
+
+            CarbonImmutable::setTestNow(
+                CarbonImmutable::parse(
+                    '2026-08-28 08:05:00',
+                    'Europe/Lisbon',
+                ),
+            );
+
+            $this->executarAgendamentoLembreteAtrasos();
+
+            $resultados[] = array_values($envios);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+
+        self::assertSame(
+            [
+                [1, 0],
+                [1, 1],
+                [1, 1],
+                [2, 2],
+            ],
+            $resultados,
         );
     }
 
