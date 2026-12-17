@@ -105,7 +105,7 @@
                         data-conteudo-comentario
                     >
                         <p class="mb-0 text-white-50">
-                            {{ \App\Servicos\Interacoes\FormatadorMencoes::renderizar($comentario->conteudo, $comentario->obterMencoesAtivas(), $comentario->obterEnderecosPerfisMencionados()) }}
+                            {{ \App\Servicos\Interacoes\FormatadorMencoes::renderizar($comentario->conteudo, $comentario->obterMencoesAtivas(), $comentario->obterEnderecosPerfisMencionados(), reconhecerLigacoes: true) }}
                         </p>
                     </div>
 
@@ -407,9 +407,19 @@
                                 ></div>
                             </div>
 
-                            <button class="btn btn-sm btn-warning" type="submit">
-                                Enviar denúncia
-                            </button>
+                            <div class="d-flex justify-content-end flex-wrap gap-2">
+                                <button
+                                    class="btn btn-sm btn-secondary"
+                                    type="button"
+                                    data-cancelar-denuncia-comentario
+                                >
+                                    Cancelar
+                                </button>
+
+                                <button class="btn btn-sm btn-warning" type="submit">
+                                    Enviar denúncia
+                                </button>
+                            </div>
                         </form>
                     </div>
 

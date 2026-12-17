@@ -44,8 +44,8 @@ final class ApresentacaoMencoesSeccoesTest extends TestCase
             DB::flushQueryLog();
             try {
                 $this->get($endereco)->assertOk()
-                    ->assertSeeHtml('href="'.route('utilizadores.perfil', $destinatario, false).'" data-mencao-utilizador="'.$destinatario->id.'">@Álvaro</a> e @Álvaro.')
-                    ->assertSeeHtml('href="'.route('utilizadores.perfil', $homonimo, false).'" data-mencao-utilizador="'.$homonimo->id.'">@Álvaro</a> e @Álvaro.')
+                    ->assertSeeHtml('target="_blank" rel="noopener noreferrer" aria-label="@Álvaro (abre num novo separador)" href="'.route('utilizadores.perfil', $destinatario, false).'" data-mencao-utilizador="'.$destinatario->id.'">@Álvaro</a> e @Álvaro.')
+                    ->assertSeeHtml('target="_blank" rel="noopener noreferrer" aria-label="@Álvaro (abre num novo separador)" href="'.route('utilizadores.perfil', $homonimo, false).'" data-mencao-utilizador="'.$homonimo->id.'">@Álvaro</a> e @Álvaro.')
                     ->assertSeeHtml('&lt;script&gt;alert(1)&lt;/script&gt;')
                     ->assertDontSeeHtml('<script>alert(1)</script>');
 

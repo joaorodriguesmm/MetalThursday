@@ -1467,6 +1467,62 @@ a.mencao-utilizador {
     }
 }
 
+/**
+ * Ligações web reconhecidas no conteúdo dos comentários.
+ *
+ * A quebra de palavras e a largura mínima do contentor impedem
+ * que endereços compridos deformem a árvore de comentários.
+ */
+.comentario
+    > .d-flex
+    > .flex-grow-1 {
+    min-width: 0;
+}
+
+.conteudo-comentario {
+    overflow-wrap: anywhere;
+}
+
+.conteudo-comentario a.ligacao-comentario {
+    color: #dfb8b9;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+
+    &:hover,
+    &:focus-visible {
+        color: #f4d8d9;
+    }
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+        border-radius: 0.15rem;
+    }
+}
+
+// Altura automática dos campos de comentários.
+@supports (field-sizing: content) {
+    textarea.form-control[name="conteudo"][data-endereco-mencoes] {
+        field-sizing: content;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        min-height: calc(2lh + 0.75rem + 2px);
+        max-height: min(20rem, 50vh);
+        max-height: min(20rem, 50dvh);
+        overflow-y: auto;
+        resize: none;
+
+        &.form-control-sm {
+            min-height: calc(2lh + 0.5rem + 2px);
+        }
+
+        &[data-campo-conteudo-comentario] {
+            min-height: calc(3lh + 0.5rem + 2px);
+        }
+    }
+}
+
 // Progresso individual de audição.
 .progresso-audicao-barra {
     --cor-progresso-audicao: #a55f61;

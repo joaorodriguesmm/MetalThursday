@@ -37,7 +37,7 @@ final class ApresentacaoMencoesComentariosTest extends TestCase
             'mencoes' => [['utilizador_id' => $destinatario->id, 'inicio' => 2, 'comprimento' => 7]],
         ];
         $endereco = route('utilizadores.perfil', $destinatario, false);
-        $destaque = 'href="'.$endereco.'" data-mencao-utilizador="'.$destinatario->id.'">@Álvaro</a> e @Álvaro.';
+        $destaque = 'target="_blank" rel="noopener noreferrer" aria-label="@Álvaro (abre num novo separador)" href="'.$endereco.'" data-mencao-utilizador="'.$destinatario->id.'">@Álvaro</a> e @Álvaro.';
         $this->actingAs($autor, 'sessao');
         $html = $this->postJson(route('comentarios.guardar', $parametros), $dados)
             ->assertCreated()->json('comentario_html');
@@ -100,7 +100,7 @@ final class ApresentacaoMencoesComentariosTest extends TestCase
         DB::table('utilizadores')->where('id', $destinatario->id)->update(['nome' => 'Nome Atual']);
         $html = $this->getJson(route('comentarios.indice', $parametros))->assertOk()->json('comentarios_html');
         self::assertIsString($html);
-        self::assertStringContainsString('href="'.$endereco.'" data-mencao-utilizador="'.$destinatario->id.'">@Álvaro</a>', $html);
+        self::assertStringContainsString('target="_blank" rel="noopener noreferrer" aria-label="@Álvaro (abre num novo separador)" href="'.$endereco.'" data-mencao-utilizador="'.$destinatario->id.'">@Álvaro</a>', $html);
         $this->patchJson(route('comentarios.atualizar', $comentario), ['conteudo' => '@Álvaro'])
             ->assertOk()->assertJsonPath('comentario.perfis_mencionados.'.$destinatario->id, $endereco);
 

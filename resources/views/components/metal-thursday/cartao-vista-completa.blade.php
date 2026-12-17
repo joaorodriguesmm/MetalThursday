@@ -243,21 +243,19 @@
                                         $seccaoPreparada['identificadorComentarios']
                                     }}"
                                     aria-expanded="false"
-                                    @if ($carregarComentariosAssincronamente)
-                                        data-acao-comentarios="alternar-seccao"
-                                        data-endereco-comentarios="{{
-                                            route(
-                                                'comentarios.indice',
-                                                [
-                                                    'tipoComentavel' =>
-                                                        $seccaoPreparada['tipoInteracao'],
+                                    data-acao-comentarios="alternar-seccao"
+                                    data-endereco-comentarios="{{
+                                        route(
+                                            'comentarios.indice',
+                                            [
+                                                'tipoComentavel' =>
+                                                    $seccaoPreparada['tipoInteracao'],
 
-                                                    'identificadorComentavel' =>
-                                                        $seccaoPreparada['identificador'],
-                                                ],
-                                            )
-                                        }}"
-                                    @endif
+                                                'identificadorComentavel' =>
+                                                    $seccaoPreparada['identificador'],
+                                            ],
+                                        )
+                                    }}"
                                 >
                                     <i
                                         class="bi bi-chat-dots"
@@ -430,9 +428,7 @@
                                 $seccaoPreparada['identificadorComentarios']
                             }}"
                             class="collapse mt-3"
-                            @if ($carregarComentariosAssincronamente)
-                                data-comentarios-carregados="false"
-                            @endif
+                            data-comentarios-carregados="{{ $carregarComentariosAssincronamente ? 'false' : 'true' }}"
                         >
                             @if (! $carregarComentariosAssincronamente)
                                 <x-seccao-comentarios
@@ -483,21 +479,19 @@
                         data-bs-target="#{{ $identificadorComentariosMetalThursday }}"
                         aria-controls="{{ $identificadorComentariosMetalThursday }}"
                         aria-expanded="false"
-                        @if ($carregarComentariosAssincronamente)
-                            data-acao-comentarios="alternar-seccao"
-                            data-endereco-comentarios="{{
-                                route(
-                                    'comentarios.indice',
-                                    [
-                                        'tipoComentavel' =>
-                                            $tipoInteracaoMetalThursday,
+                        data-acao-comentarios="alternar-seccao"
+                        data-endereco-comentarios="{{
+                            route(
+                                'comentarios.indice',
+                                [
+                                    'tipoComentavel' =>
+                                        $tipoInteracaoMetalThursday,
 
-                                        'identificadorComentavel' =>
-                                            $identificadorMetalThursday,
-                                    ],
-                                )
-                            }}"
-                        @endif
+                                    'identificadorComentavel' =>
+                                        $identificadorMetalThursday,
+                                ],
+                            )
+                        }}"
                     >
                         <i
                             class="bi bi-chat-dots"
@@ -650,9 +644,7 @@
         <div
             id="{{ $identificadorComentariosMetalThursday }}"
             class="collapse p-3"
-            @if ($carregarComentariosAssincronamente)
-                data-comentarios-carregados="false"
-            @endif
+            data-comentarios-carregados="{{ $carregarComentariosAssincronamente ? 'false' : 'true' }}"
         >
             @if (! $carregarComentariosAssincronamente)
                 <x-seccao-comentarios

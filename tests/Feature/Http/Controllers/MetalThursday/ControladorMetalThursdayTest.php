@@ -2128,8 +2128,14 @@ final class ControladorMetalThursdayTest extends TestCase
             ->assertSee(
                 'Comentário carregado apenas sob pedido.',
             )
-            ->assertDontSeeHtml(
+            ->assertSeeHtml(
                 'data-acao-comentarios="alternar-seccao"',
+            )
+            ->assertSeeHtml(
+                'data-comentarios-carregados="true"',
+            )
+            ->assertDontSeeHtml(
+                'data-comentarios-carregados="false"',
             );
     }
 

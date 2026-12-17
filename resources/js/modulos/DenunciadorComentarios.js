@@ -22,6 +22,14 @@ export default class DenunciadorComentarios {
             return;
         }
 
+        const cancelar = evento.target.closest('[data-cancelar-denuncia-comentario]');
+
+        if (cancelar instanceof HTMLButtonElement) {
+            evento.preventDefault();
+            this.cancelarDenuncia(cancelar);
+            return;
+        }
+
         const botao = evento.target.closest('[data-abrir-denuncia-comentario]');
 
         if (!(botao instanceof HTMLButtonElement)) {
@@ -42,21 +50,72 @@ export default class DenunciadorComentarios {
             return;
         }
 
+        const formulario = contentor.querySelector(
+            '[data-formulario-denuncia-comentario]',
+        );
+
         evento.preventDefault();
+
+        if (formulario instanceof HTMLFormElement
+            && this.submissoesAtivas.has(formulario)) {
+            return;
+        }
+
         contentor.hidden = !contentor.hidden;
         botao.setAttribute('aria-expanded', String(!contentor.hidden));
 
         if (!contentor.hidden) {
-            const formulario = contentor.querySelector(
-                '[data-formulario-denuncia-comentario]',
-            );
-
             if (formulario instanceof HTMLFormElement) {
                 this.inicializarValidacao(formulario);
             }
 
             contentor.querySelector('select[name="motivo"]')?.focus();
         }
+    }
+
+    /**
+     * Descarta uma denúncia ainda não submetida e repõe o foco.
+     *
+     * @param {HTMLButtonElement} botao Botão de cancelamento.
+     * @returns {void}
+     */
+    cancelarDenuncia(botao) {
+        const formulario = botao.closest('[data-formulario-denuncia-comentario]');
+        const contentor = formulario?.closest('[data-contentor-denuncia-comentario]');
+        const comentario = contentor?.closest('.comentario');
+
+        if (
+            !(formulario instanceof HTMLFormElement)
+            || !(contentor instanceof HTMLElement)
+            || !(comentario instanceof HTMLElement)
+            || botao.disabled
+            || this.submissoesAtivas.has(formulario)
+        ) {
+            return;
+        }
+
+        const acionador = Array.from(
+            comentario.querySelectorAll('[data-abrir-denuncia-comentario]'),
+        ).find((elemento) =>
+            elemento.closest('.comentario') === comentario
+            && elemento.getAttribute('aria-controls') === contentor.id,
+        );
+
+        if (!(acionador instanceof HTMLButtonElement)) {
+            return;
+        }
+
+        formulario.reset();
+
+        const motivo = formulario.querySelector('select[name="motivo"]');
+
+        if (motivo instanceof HTMLSelectElement) {
+            motivo.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        contentor.hidden = true;
+        acionador.setAttribute('aria-expanded', 'false');
+        acionador.focus();
     }
 
     /** @param {Event} evento Alteração ao motivo selecionado. */
@@ -166,8 +225,14 @@ export default class DenunciadorComentarios {
             return;
         }
 
+        const cancelar = formulario.querySelector('[data-cancelar-denuncia-comentario]');
+
         this.submissoesAtivas.add(formulario);
         botao.disabled = true;
+
+        if (cancelar instanceof HTMLButtonElement) {
+            cancelar.disabled = true;
+        }
         let sucesso = false;
 
         try {
@@ -244,6 +309,10 @@ export default class DenunciadorComentarios {
 
             if (!sucesso && formulario.isConnected) {
                 botao.disabled = false;
+
+                if (cancelar instanceof HTMLButtonElement) {
+                    cancelar.disabled = false;
+                }
             }
         }
     }

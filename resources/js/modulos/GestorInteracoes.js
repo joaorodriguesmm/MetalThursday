@@ -803,6 +803,7 @@ class GestorInteracoes {
                 conteudoAtualizado,
                 resposta.data?.comentario?.mencoes,
                 resposta.data?.comentario?.perfis_mencionados,
+                resposta.data?.comentario?.ligacoes,
             );
 
             campoConteudo.value = conteudoAtualizado;
@@ -2232,8 +2233,15 @@ class GestorInteracoes {
         texto,
         mencoes = [],
         perfisMencionados = {},
+        ligacoes = [],
     ) {
-        apresentarTextoComMencoes(elemento, texto, mencoes, perfisMencionados);
+        apresentarTextoComMencoes(
+            elemento,
+            texto,
+            mencoes,
+            perfisMencionados,
+            ligacoes,
+        );
     }
 
     /**

@@ -18,6 +18,15 @@ describe('ApresentadorMencoes', () => {
         apresentarTextoComMencoes(elemento, '@<img>\n<script>alert(1)</script>', [mencao(7, 0, 6)]);
         expect(elemento.querySelector('img, script')).toBeNull();
         expect(elemento.querySelector('span').textContent).toBe('@<img>');
+
+        apresentarTextoComMencoes(elemento, '@<img>', [mencao(7, 0, 6)], {
+            7: '/utilizadores/7/perfil',
+        });
+        expect(elemento.querySelector('img')).toBeNull();
+        expect(elemento.querySelector('a').textContent).toBe('@<img>');
+        expect(elemento.querySelector('a').getAttribute('aria-label')).toBe('@<img> (abre num novo separador)');
+
+        apresentarTextoComMencoes(elemento, '@<img>\n<script>alert(1)</script>', [mencao(7, 0, 6)]);
         expect(elemento.querySelectorAll('br')).toHaveLength(1);
     });
 
@@ -53,6 +62,11 @@ describe('ApresentadorMencoes', () => {
             7: '/utilizadores/7/perfil',
         });
         expect(elemento.querySelector('a').getAttribute('href')).toBe('/utilizadores/7/perfil');
+        expect(elemento.querySelector('a').getAttribute('target')).toBe('_blank');
+        expect(elemento.querySelector('a').getAttribute('rel')).toBe('noopener noreferrer');
+        expect(elemento.querySelector('a').getAttribute('aria-label')).toBe('@Álvaro (abre num novo separador)');
+        expect(elemento.querySelector('span').hasAttribute('target')).toBe(false);
+        expect(elemento.querySelector('span').hasAttribute('aria-label')).toBe(false);
         expect(elemento.querySelector('a').textContent).toBe('@Álvaro');
         expect(elemento.querySelector('span').dataset.mencaoUtilizador).toBe('8');
         apresentarTextoComMencoes(elemento, '@Álvaro', [mencao(7, 0)], []);

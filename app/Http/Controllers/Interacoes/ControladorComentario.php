@@ -13,6 +13,7 @@ use App\Models\Interacoes\Comentario;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Notifications\NotificacaoInteracaoUtilizador;
+use App\Servicos\Interacoes\ReconhecedorLigacoesComentarios;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
 use App\Servicos\Interacoes\ServicoEliminacaoComentarios;
 use App\Servicos\Interacoes\ServicoIdempotenciaComentarios;
@@ -834,12 +835,16 @@ final class ControladorComentario extends Controller
             $comentarioAtualizado,
         );
 
+        $dadosComentario = $this->serializarComentario($comentarioAtualizado);
+
+        $dadosComentario['ligacoes'] = $dadosComentario['conteudo_eliminado']
+            ? []
+            : ReconhecedorLigacoesComentarios::reconhecer($dadosComentario['conteudo']);
+
         return response()->json([
             'mensagem' => 'Comentário atualizado com sucesso.',
 
-            'comentario' => $this->serializarComentario(
-                $comentarioAtualizado,
-            ),
+            'comentario' => $dadosComentario,
         ]);
     }
 

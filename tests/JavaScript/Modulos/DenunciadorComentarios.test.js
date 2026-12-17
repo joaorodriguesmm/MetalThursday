@@ -44,6 +44,7 @@ describe('DenunciadorComentarios', () => {
                                       aria-describedby="erro-detalhes-denuncia-teste"></textarea>
                             <div class="invalid-feedback" id="erro-detalhes-denuncia-teste"></div>
                         </div>
+                        <button type="button" data-cancelar-denuncia-comentario>Cancelar</button>
                         <button type="submit">Enviar</button>
                     </form>
                 </div>
@@ -131,6 +132,88 @@ describe('DenunciadorComentarios', () => {
         expect(axios.post).not.toHaveBeenCalled();
         expect(raiz.querySelector('#erro-detalhes-denuncia-teste').textContent)
             .toBe('Os detalhes não podem ultrapassar 1000 caracteres.');
+    });
+
+    it('cancela sem enviar, limpa o formulário e devolve o foco', async () => {
+        const acionador = raiz.querySelector('[data-abrir-denuncia-comentario]');
+        const contentor = raiz.querySelector('[data-contentor-denuncia-comentario]');
+        const formulario = raiz.querySelector('form');
+        const motivo = formulario.querySelector('select[name="motivo"]');
+        const detalhes = formulario.querySelector('textarea[name="detalhes"]');
+
+        acionador.click();
+
+        motivo.value = 'outro';
+        motivo.dispatchEvent(new Event('change', { bubbles: true }));
+        detalhes.value = 'A'.repeat(1001);
+
+        formulario.dispatchEvent(new Event('submit', {
+            bubbles: true,
+            cancelable: true,
+        }));
+
+        expect(detalhes.classList.contains('is-invalid')).toBe(true);
+
+        formulario.querySelector('[data-cancelar-denuncia-comentario]').click();
+
+        expect(contentor.hidden).toBe(true);
+        expect(acionador.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(acionador);
+        expect(motivo.value).toBe('');
+        expect(detalhes.value).toBe('');
+        expect(detalhes.required).toBe(false);
+        expect(axios.post).not.toHaveBeenCalled();
+
+        await vi.waitFor(() => {
+            expect(detalhes.classList.contains('is-invalid')).toBe(false);
+            expect(raiz.querySelector('#erro-detalhes-denuncia-teste').textContent).toBe('');
+        });
+
+        acionador.click();
+
+        expect(contentor.hidden).toBe(false);
+        expect(document.activeElement).toBe(motivo);
+        expect(detalhes.required).toBe(false);
+    });
+
+    it('impede o cancelamento enquanto o envio está em curso', async () => {
+        let terminarPedido;
+
+        axios.post.mockImplementationOnce(() => new Promise((resolver) => {
+            terminarPedido = resolver;
+        }));
+
+        const acionador = raiz.querySelector('[data-abrir-denuncia-comentario]');
+        const contentor = raiz.querySelector('[data-contentor-denuncia-comentario]');
+        const formulario = raiz.querySelector('form');
+        const cancelar = formulario.querySelector('[data-cancelar-denuncia-comentario]');
+
+        acionador.click();
+        formulario.querySelector('select[name="motivo"]').value = 'spam';
+
+        formulario.dispatchEvent(new Event('submit', {
+            bubbles: true,
+            cancelable: true,
+        }));
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+
+        try {
+            expect(cancelar.disabled).toBe(true);
+
+            cancelar.click();
+            acionador.click();
+
+            expect(contentor.hidden).toBe(false);
+        } finally {
+            terminarPedido({
+                data: { nova: true, mensagem: 'Denúncia registada.' },
+            });
+
+            await vi.waitFor(() => {
+                expect(raiz.querySelector('[data-denuncia-ja-enviada]')).not.toBeNull();
+            });
+        }
     });
 
     it('envia uma vez e desativa novas denúncias após sucesso', async () => {

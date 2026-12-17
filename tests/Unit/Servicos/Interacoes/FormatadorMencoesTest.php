@@ -38,6 +38,14 @@ final class FormatadorMencoesTest extends TestCase
         self::assertStringNotContainsString('<img>', $html);
         self::assertStringNotContainsString('<script>', $html);
         self::assertSame($texto, html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8'));
+
+        $html = FormatadorMencoes::renderizar('@<img>', [
+            ['utilizador_id' => 7, 'inicio' => 0, 'comprimento' => 6],
+        ], [7 => '/utilizadores/7/perfil'])->toHtml();
+
+        self::assertStringContainsString('aria-label="@&lt;img&gt; (abre num novo separador)"', $html);
+        self::assertStringContainsString('>@&lt;img&gt;</a>', $html);
+        self::assertStringNotContainsString('<img>', $html);
     }
 
     #[Test]
@@ -88,12 +96,14 @@ final class FormatadorMencoesTest extends TestCase
             ['utilizador_id' => 8, 'inicio' => 8, 'comprimento' => 5],
         ];
         $html = FormatadorMencoes::renderizar('@Nome e @Nome', $mencoes, [7 => '/utilizadores/7/perfil'])->toHtml();
-        self::assertStringContainsString('href="/utilizadores/7/perfil" data-mencao-utilizador="7">@Nome</a>', $html);
+        self::assertStringContainsString('target="_blank" rel="noopener noreferrer" aria-label="@Nome (abre num novo separador)" href="/utilizadores/7/perfil" data-mencao-utilizador="7">@Nome</a>', $html);
         self::assertStringContainsString('data-mencao-utilizador="8">@Nome</span>', $html);
 
         foreach (['javascript:alert(1)', '//exemplo.pt/utilizadores/7/perfil', '/utilizadores/8/perfil', '/utilizadores/7/perfil?x=1'] as $endereco) {
             $html = FormatadorMencoes::renderizar('@Nome e @Nome', $mencoes, [7 => $endereco])->toHtml();
             self::assertStringNotContainsString('href=', $html);
+            self::assertStringNotContainsString('target=', $html);
+            self::assertStringNotContainsString('aria-label=', $html);
             self::assertSame(2, substr_count($html, '<span '));
         }
     }

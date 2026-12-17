@@ -162,6 +162,9 @@ final class InterfaceModeracaoComentariosTest extends TestCase
 
         self::assertIsString($respostaTerceiro);
         self::assertStringContainsString('data-formulario-denuncia-comentario', $respostaTerceiro);
+
+        self::assertMatchesRegularExpression('/<button\b[^>]*type="button"[^>]*data-cancelar-denuncia-comentario\b[^>]*>\s*Cancelar\s*<\/button>/', $respostaTerceiro);
+        self::assertStringNotContainsString('data-cancelar-denuncia-comentario', $respostaAutor);
     }
 
     #[Test]
