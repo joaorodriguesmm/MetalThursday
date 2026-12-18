@@ -1,11 +1,28 @@
-import { describe, expect, it } from 'vitest';
-import { apresentarTextoComMencoes } from '../../../resources/js/modulos/ApresentadorMencoes.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+    apresentarTextoComMencoes,
+    prepararValidadorIdna,
+} from '../../../resources/js/modulos/ApresentadorMencoes.js';
 
 const ligacao = (rotulo, url = rotulo, inicio = 0) => ({
     inicio,
     comprimento: Array.from(rotulo).length,
     url,
 });
+
+async function apresentarComIdna(elemento, rotulo, url = rotulo) {
+    const ligacoes = [ligacao(rotulo, url)];
+    const validador = await prepararValidadorIdna(ligacoes);
+
+    apresentarTextoComMencoes(
+        elemento,
+        rotulo,
+        [],
+        {},
+        ligacoes,
+        validador,
+    );
+}
 
 describe('SegurancaApresentadorLigacoesComentarios', () => {
     it('rejeita enderecos IPv4 em formatos nao convencionais', () => {
@@ -27,7 +44,7 @@ describe('SegurancaApresentadorLigacoesComentarios', () => {
         }
     });
 
-    it('rejeita dominios malformados e prefixos www sem dominio', () => {
+    it('rejeita dominios malformados e prefixos www sem dominio', async () => {
         const elemento = document.createElement('p');
 
         for (const [rotulo, url] of [
@@ -37,12 +54,53 @@ describe('SegurancaApresentadorLigacoesComentarios', () => {
             ['https://www..example.com', 'https://www..example.com'],
             ['https://xn--a.example/', 'https://xn--a.example/'],
         ]) {
-            apresentarTextoComMencoes(elemento, rotulo, [], {}, [
-                ligacao(rotulo, url),
-            ]);
+            await apresentarComIdna(elemento, rotulo, url);
 
             expect(elemento.querySelector('a'), rotulo).toBeNull();
             expect(elemento.textContent).toBe(rotulo);
+        }
+    });
+
+    it('valida Punycode independentemente do interpretador de URLs', async () => {
+        class URLPermissivo {
+            constructor(endereco) {
+                this.protocol = 'https:';
+                this.hostname = endereco.split('/')[2].toLowerCase();
+                this.username = '';
+                this.password = '';
+            }
+        }
+
+        vi.stubGlobal('URL', URLPermissivo);
+
+        try {
+            const elemento = document.createElement('p');
+
+            for (const url of [
+                'https://xn--msica-7ua.example/',
+                'https://XN--MSICA-7UA.EXAMPLE/',
+                'https://example.com/',
+            ]) {
+                await apresentarComIdna(elemento, url);
+
+                expect(elemento.querySelector('a')?.getAttribute('href'), url)
+                    .toBe(url);
+
+                expect(elemento.textContent).toBe(url);
+            }
+
+            for (const url of [
+                'https://xn--a.example/',
+                'https://xn--abc.example/',
+                'https://xn--.example/',
+            ]) {
+                await apresentarComIdna(elemento, url);
+
+                expect(elemento.querySelector('a'), url).toBeNull();
+                expect(elemento.textContent).toBe(url);
+            }
+        } finally {
+            vi.unstubAllGlobals();
         }
     });
 
@@ -70,7 +128,7 @@ describe('SegurancaApresentadorLigacoesComentarios', () => {
         }
     });
 
-    it('preserva enderecos validos sem alterar o destino original', () => {
+    it('preserva enderecos validos sem alterar o destino original', async () => {
         const elemento = document.createElement('p');
 
         for (const [rotulo, url] of [
@@ -84,9 +142,7 @@ describe('SegurancaApresentadorLigacoesComentarios', () => {
             ['https://example.com/%C3%A1lbum', 'https://example.com/%C3%A1lbum'],
             ['https://example.com./album', 'https://example.com./album'],
         ]) {
-            apresentarTextoComMencoes(elemento, rotulo, [], {}, [
-                ligacao(rotulo, url),
-            ]);
+            await apresentarComIdna(elemento, rotulo, url);
 
             expect(elemento.querySelector('a')?.getAttribute('href'), rotulo)
                 .toBe(url);

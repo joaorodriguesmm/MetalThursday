@@ -9,6 +9,7 @@ import {
 
 import axios from '../../../resources/js/modulos/ClienteHttp.js';
 import GestorInteracoes from '../../../resources/js/modulos/GestorInteracoes.js';
+import * as ApresentadorMencoes from '../../../resources/js/modulos/ApresentadorMencoes.js';
 
 const ligacao = (prefixo, rotulo, url = rotulo) => ({
     inicio: Array.from(prefixo).length,
@@ -189,6 +190,193 @@ describe('IntegracaoLigacoesComentarios', () => {
         expect(campo.dataset.valorOriginal).toBe(texto);
         expect(gestor.mostrarErroPedido).not.toHaveBeenCalled();
     });
+
+    it('valida dominios Punycode na edicao real de comentarios', async () => {
+        for (const [url, valido] of [
+            ['https://xn--msica-7ua.example/', true],
+            ['https://xn--a.example/', false],
+        ]) {
+            await editar(url, {
+                ligacoes: [ligacao('', url)],
+            });
+
+            expect(Boolean(apresentacao.querySelector('a')), url)
+                .toBe(valido);
+
+            expect(apresentacao.textContent).toBe(url);
+            expect(campo.dataset.valorOriginal).toBe(url);
+        }
+
+        expect(pedido).toHaveBeenCalledTimes(2);
+        expect(gestor.mostrarErroPedido).not.toHaveBeenCalled();
+    });
+
+    it('conclui a edicao mesmo quando a importacao IDNA falha', async () => {
+        const preparar = ApresentadorMencoes.prepararValidadorIdna;
+
+        const carregar = vi.fn().mockRejectedValue(
+            new Error('Falha de carregamento.'),
+        );
+
+        vi.spyOn(ApresentadorMencoes, 'prepararValidadorIdna')
+            .mockImplementation((ligacoes) => preparar(ligacoes, carregar));
+
+        const prefixo = '@Nome ';
+        const url = 'https://xn--msica-7ua.example/';
+        const texto = prefixo + url;
+
+        await editar(texto, {
+            mencoes: [{
+                utilizador_id: 7,
+                inicio: 0,
+                comprimento: 5,
+            }],
+            perfis_mencionados: {
+                7: '/utilizadores/7/perfil',
+            },
+            ligacoes: [ligacao(prefixo, url)],
+        });
+
+        expect(carregar).toHaveBeenCalledTimes(1);
+        expect(apresentacao.querySelectorAll('a')).toHaveLength(1);
+        expect(apresentacao.querySelector('.mencao-utilizador'))
+            .not.toBeNull();
+
+        expect(apresentacao.querySelector('.ligacao-comentario'))
+            .toBeNull();
+
+        expect(apresentacao.textContent).toBe(texto);
+        expect(campo.dataset.valorOriginal).toBe(texto);
+        expect(formulario.getAttribute('aria-busy')).toBeNull();
+        expect(campo.readOnly).toBe(false);
+
+        expect(gestor.mostrarMensagemSucesso).toHaveBeenCalledTimes(1);
+        expect(gestor.mostrarErroPedido).not.toHaveBeenCalled();
+    });
+
+    it('impede submissoes duplicadas durante a preparacao IDNA', async () => {
+        const url = 'https://xn--msica-7ua.example/';
+        const ligacoes = [ligacao('', url)];
+
+        const validador = await ApresentadorMencoes
+            .prepararValidadorIdna(ligacoes);
+
+        expect(typeof validador).toBe('function');
+
+        let resolver;
+
+        const preparacao = new Promise((resolve) => {
+            resolver = resolve;
+        });
+
+        const preparar = vi.spyOn(
+            ApresentadorMencoes,
+            'prepararValidadorIdna',
+        ).mockReturnValue(preparacao);
+
+        const edicao = editar(url, { ligacoes });
+
+        try {
+            await vi.waitFor(() => {
+                expect(preparar).toHaveBeenCalledTimes(1);
+            }, { timeout: 2000 });
+
+            expect(formulario.getAttribute('aria-busy')).toBe('true');
+            expect(campo.readOnly).toBe(true);
+            expect(apresentacao.textContent).toBe('Texto inicial.');
+
+            await gestor.submeterEdicaoComentario(formulario);
+
+            expect(pedido).toHaveBeenCalledTimes(1);
+        } finally {
+            resolver(validador);
+            await edicao;
+        }
+
+        expect(apresentacao.querySelector('a')?.getAttribute('href'))
+            .toBe(url);
+
+        expect(campo.dataset.valorOriginal).toBe(url);
+        expect(campo.readOnly).toBe(false);
+        expect(formulario.getAttribute('aria-busy')).toBeNull();
+
+        expect(gestor.elementosEmProcessamento.has(formulario))
+            .toBe(false);
+
+        expect(gestor.elementosEmProcessamento.has(comentario))
+            .toBe(false);
+
+        expect(gestor.mostrarErroPedido).not.toHaveBeenCalled();
+    });
+
+    it.each(['removido', 'deslocado'])(
+        'ignora a preparacao tardia quando o formulario foi %s',
+        async (estado) => {
+            const url = 'https://xn--msica-7ua.example/';
+            const ligacoes = [ligacao('', url)];
+
+            const validador = await ApresentadorMencoes
+                .prepararValidadorIdna(ligacoes);
+
+            let resolver;
+
+            const preparacao = new Promise((resolve) => {
+                resolver = resolve;
+            });
+
+            const preparar = vi.spyOn(
+                ApresentadorMencoes,
+                'prepararValidadorIdna',
+            ).mockReturnValue(preparacao);
+
+            const edicao = editar(url, { ligacoes });
+
+            const outro = document.createElement('article');
+            outro.className = 'comentario';
+
+            const outroConteudo = document.createElement('div');
+            outroConteudo.setAttribute('data-conteudo-comentario', '');
+
+            const outroTexto = document.createElement('p');
+            outroTexto.textContent = 'Outro comentario.';
+            outroConteudo.append(outroTexto);
+            outro.append(outroConteudo);
+
+            try {
+                await vi.waitFor(() => {
+                    expect(preparar).toHaveBeenCalledTimes(1);
+                }, { timeout: 2000 });
+
+                if (estado === 'removido') {
+                    comentario.remove();
+                } else {
+                    document.querySelector('#interacoes').append(outro);
+                    outro.append(formulario);
+
+                    expect(formulario.isConnected).toBe(true);
+                }
+            } finally {
+                resolver(validador);
+                await edicao;
+            }
+
+            expect(apresentacao.textContent).toBe('Texto inicial.');
+            expect(apresentacao.querySelector('a')).toBeNull();
+            expect(outroTexto.textContent).toBe('Outro comentario.');
+            expect(outroTexto.querySelector('a')).toBeNull();
+
+            expect(gestor.mostrarMensagemSucesso).not.toHaveBeenCalled();
+            expect(gestor.mostrarErroPedido).not.toHaveBeenCalled();
+
+            expect(gestor.elementosEmProcessamento.has(formulario))
+                .toBe(false);
+
+            expect(gestor.elementosEmProcessamento.has(comentario))
+                .toBe(false);
+
+            expect(campo.readOnly).toBe(false);
+        },
+    );
 
     it('ignora ligacoes de uma resposta recebida apos remover o comentario', async () => {
         const url = 'https://example.com/album';

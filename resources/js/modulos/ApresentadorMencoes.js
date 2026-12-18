@@ -1,3 +1,50 @@
+/**
+ * Prepara a validacao IDNA apenas quando existem dominios Punycode.
+ * Uma falha de carregamento nunca autoriza ligacoes nao validadas.
+ */
+export function prepararValidadorIdna(
+    ligacoes,
+    carregar = () => import('tr46'),
+) {
+    const necessario = Array.isArray(ligacoes)
+        && ligacoes.some((ligacao) => {
+            if (typeof ligacao?.url !== 'string') {
+                return false;
+            }
+
+            const autoridade = /^https?:\/\/([^/?#]+)/iu
+                .exec(ligacao.url)?.[1];
+
+            return typeof autoridade === 'string'
+                && !autoridade.includes('@')
+                && !autoridade.startsWith('[')
+                && /(?:^|\.)xn--/iu.test(autoridade);
+        });
+
+    if (!necessario) {
+        return null;
+    }
+
+    return Promise.resolve()
+        .then(() => carregar())
+        .then(({ default: biblioteca }) => {
+            if (typeof biblioteca?.toASCII !== 'function') {
+                return null;
+            }
+
+            return (dominio) => biblioteca.toASCII(dominio, {
+                checkHyphens: true,
+                checkBidi: true,
+                checkJoiners: true,
+                useSTD3ASCIIRules: true,
+                verifyDNSLength: true,
+                transitionalProcessing: false,
+                ignoreInvalidPunycode: false,
+            }) === dominio;
+        })
+        .catch(() => null);
+}
+
 /** Acrescenta texto simples, preservando as quebras de linha. */
 function acrescentarTexto(elemento, texto) {
     texto.split(/\r\n|\r|\n/u).forEach((linha, indice) => {
@@ -9,7 +56,7 @@ function acrescentarTexto(elemento, texto) {
 }
 
 /** Valida defensivamente um endereço recebido do servidor. */
-function enderecoLigacaoValido(url, rotulo) {
+function enderecoLigacaoValido(url, rotulo, validadorIdna) {
     if (typeof url !== 'string'
         || !/^https?:\/\//iu.test(url)
         || /[^\x21-\x7e]/u.test(url)
@@ -59,6 +106,13 @@ function enderecoLigacaoValido(url, rotulo) {
                 || (/^www\./iu.test(rotulo) && hostOriginal === 'www')) {
                 return false;
             }
+
+            // Dominios Punycode exigem validacao IDNA explicita.
+            if (/(?:^|\.)xn--/u.test(hostOriginal)
+                && (typeof validadorIdna !== 'function'
+                    || !validadorIdna(hostOriginal))) {
+                return false;
+            }
         }
 
         return ['http:', 'https:'].includes(endereco.protocol)
@@ -74,7 +128,7 @@ function enderecoLigacaoValido(url, rotulo) {
  * Valida os metadados das ligações sem reconhecer novos endereços.
  * Uma lista inconsistente é integralmente ignorada.
  */
-function validarLigacoes(caracteres, ligacoes) {
+function validarLigacoes(caracteres, ligacoes, validadorIdna) {
     if (!Array.isArray(ligacoes) || ligacoes.length > caracteres.length) {
         return [];
     }
@@ -95,7 +149,7 @@ function validarLigacoes(caracteres, ligacoes) {
         const fim = ligacao.inicio + ligacao.comprimento;
         const rotulo = caracteres.slice(ligacao.inicio, fim).join('');
 
-        if (!enderecoLigacaoValido(ligacao.url, rotulo)) {
+        if (!enderecoLigacaoValido(ligacao.url, rotulo, validadorIdna)) {
             return [];
         }
 
@@ -171,6 +225,7 @@ export function apresentarTextoComMencoes(
     mencoes = [],
     perfisMencionados = {},
     ligacoes = [],
+    validadorIdna = null,
 ) {
     const simples = () => {
         elemento.replaceChildren();
@@ -187,7 +242,11 @@ export function apresentarTextoComMencoes(
     }
 
     const caracteres = Array.from(texto);
-    const ligacoesValidadas = validarLigacoes(caracteres, ligacoes);
+    const ligacoesValidadas = validarLigacoes(
+        caracteres,
+        ligacoes,
+        validadorIdna,
+    );
     const fragmento = document.createDocumentFragment();
     const limite = /[\p{L}\p{N}\p{M}_@]/u;
     let posicao = 0;

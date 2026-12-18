@@ -4,7 +4,10 @@ import GestorAlertas from './GestorAlertas';
 import * as ApresentadorAudicoes from './ApresentadorAudicoes.js';
 import { iniciarOperacaoAudicaoOuEliminacao } from './CoordenadorOperacoesAudicao';
 import { obterEditorMencoes, reporEditorMencoes } from './IntegracaoMencoesComentarios.js';
-import { apresentarTextoComMencoes } from './ApresentadorMencoes.js';
+import {
+    apresentarTextoComMencoes,
+    prepararValidadorIdna,
+} from './ApresentadorMencoes.js';
 
 /**
  * Gere as interações assíncronas e os controlos dos comentários.
@@ -758,6 +761,19 @@ class GestorInteracoes {
                 return;
             }
 
+            const preparacaoIdna = prepararValidadorIdna(
+                resposta.data?.comentario?.ligacoes,
+            );
+
+            const validadorIdna = preparacaoIdna === null
+                ? null
+                : await preparacaoIdna;
+
+            if (!formulario.isConnected
+                || formulario.closest('.comentario') !== comentarioEmEdicao) {
+                return;
+            }
+
             const conteudoAtualizado = resposta.data
                 ?.comentario
                 ?.conteudo;
@@ -804,6 +820,7 @@ class GestorInteracoes {
                 resposta.data?.comentario?.mencoes,
                 resposta.data?.comentario?.perfis_mencionados,
                 resposta.data?.comentario?.ligacoes,
+                validadorIdna,
             );
 
             campoConteudo.value = conteudoAtualizado;
@@ -2234,6 +2251,7 @@ class GestorInteracoes {
         mencoes = [],
         perfisMencionados = {},
         ligacoes = [],
+        validadorIdna = null,
     ) {
         apresentarTextoComMencoes(
             elemento,
@@ -2241,6 +2259,7 @@ class GestorInteracoes {
             mencoes,
             perfisMencionados,
             ligacoes,
+            validadorIdna,
         );
     }
 
