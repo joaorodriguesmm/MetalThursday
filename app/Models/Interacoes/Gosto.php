@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace App\Models\Interacoes;
 
+use App\Enumeracoes\Interacoes\TipoReacaoComentario;
 use App\Models\Autenticacao\Utilizador;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Representa um gosto atribuído por um utilizador a um comentário.
+ * Representa uma reação atribuída por um utilizador a um comentário.
  *
- * Cada utilizador pode atribuir apenas um gosto a cada comentário. Essa
+ * Cada utilizador pode atribuir apenas uma reação a cada comentário. Essa
  * unicidade é garantida pela base de dados através do par
  * `utilizador_id` e `comentario_id`.
  *
  * @property int $id
  * @property int $utilizador_id
  * @property int $comentario_id
+ * @property TipoReacaoComentario $tipo_reacao
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property-read Utilizador $utilizador
@@ -38,10 +40,17 @@ class Gosto extends Model
     protected $table = 'gostos';
 
     /**
+     * Mantém o comportamento dos gostos existentes por predefinição.
+     */
+    protected $attributes = [
+        'tipo_reacao' => TipoReacaoComentario::Gosto->value,
+    ];
+
+    /**
      * Atributos permitidos em operações de atribuição em massa.
      *
      * Os identificadores são definidos exclusivamente pelo fluxo responsável
-     * por alternar o gosto de um utilizador autenticado.
+     * pela reação de um utilizador autenticado.
      *
      * @var list<string>
      *
@@ -50,10 +59,11 @@ class Gosto extends Model
     protected $fillable = [
         'utilizador_id',
         'comentario_id',
+        'tipo_reacao',
     ];
 
     /**
-     * Define as conversões automáticas dos identificadores.
+     * Define as conversões automáticas dos identificadores e da reação.
      *
      * @return array<string, string> Conversões dos atributos.
      *
@@ -65,6 +75,8 @@ class Gosto extends Model
             'utilizador_id' => 'integer',
 
             'comentario_id' => 'integer',
+
+            'tipo_reacao' => TipoReacaoComentario::class,
         ];
     }
 

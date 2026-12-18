@@ -32,6 +32,10 @@ final class SuspensaoDuranteInteracoesTest extends TestCase
         return [
             'adicionar gosto' => ['gosto_adicionar'],
             'remover gosto' => ['gosto_remover'],
+            'adicionar reacao positiva' => ['gosto_reagir_positivo'],
+            'adicionar reacao negativa' => ['gosto_reagir_negativo'],
+            'alterar reacao' => ['gosto_alterar_reacao'],
+            'remover reacao' => ['gosto_remover_reacao'],
             'criar avaliacao' => ['avaliacao_criar'],
             'alterar avaliacao' => ['avaliacao_atualizar'],
             'limpar avaliacao' => ['avaliacao_eliminar'],
@@ -66,6 +70,8 @@ final class SuspensaoDuranteInteracoesTest extends TestCase
 
         $existia = in_array($cenario, [
             'gosto_remover',
+            'gosto_alterar_reacao',
+            'gosto_remover_reacao',
             'avaliacao_atualizar',
             'avaliacao_eliminar',
             'audicao_remover',
@@ -137,6 +143,13 @@ final class SuspensaoDuranteInteracoesTest extends TestCase
         $resposta = match ($tipo) {
             'gosto' => $this->postJson(
                 route('gostos.alternar', $comentario),
+                match ($cenario) {
+                    'gosto_reagir_positivo' => ['reacao_desejada' => 'metal'],
+                    'gosto_reagir_negativo' => ['reacao_desejada' => 'nao_gosto'],
+                    'gosto_alterar_reacao' => ['reacao_desejada' => 'adoro'],
+                    'gosto_remover_reacao' => ['reacao_desejada' => 'nenhuma'],
+                    default => [],
+                },
             ),
             'avaliacao' => $cenario === 'avaliacao_eliminar'
                 ? $this->deleteJson(route('avaliacoes.eliminar', $parametros))
@@ -179,6 +192,10 @@ final class SuspensaoDuranteInteracoesTest extends TestCase
         };
 
         if ($existia) {
+            if ($tipo === 'gosto') {
+                $registo['tipo_reacao'] = 'gosto';
+            }
+
             $this->assertDatabaseHas($tabela, $registo);
         } else {
             $this->assertDatabaseMissing($tabela, $registo);

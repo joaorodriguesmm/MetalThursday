@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Interacoes;
 
+use App\Enumeracoes\Interacoes\TipoReacaoComentario;
 use App\Http\Controllers\Controller;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Comentario;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -128,16 +130,33 @@ final class ControladorGosto extends Controller
 
         $dadosValidados = $pedido->validate([
             'estado_desejado' => ['sometimes', 'required', 'boolean'],
+            'reacao_desejada' => [
+                'sometimes',
+                'required',
+                'string',
+                'prohibits:estado_desejado',
+                Rule::in([
+                    ...array_column(TipoReacaoComentario::cases(), 'value'),
+                    'nenhuma',
+                ]),
+            ],
         ]);
 
         $estadoDesejado = array_key_exists('estado_desejado', $dadosValidados)
             ? (bool) $dadosValidados['estado_desejado']
             : null;
 
+        $reacaoDesejada = $dadosValidados['reacao_desejada'] ?? null;
+        $pedidoReacao = is_string($reacaoDesejada);
+        $tipoDesejado = is_string($reacaoDesejada)
+            ? TipoReacaoComentario::tryFrom($reacaoDesejada)
+            : null;
+
         /**
          * @var array{
          *     comentario: Comentario,
-         *     adicionado: bool
+         *     adicionado: bool,
+         *     tipo_reacao: TipoReacaoComentario|null
          * } $resultado
          */
         $resultado =
@@ -147,6 +166,8 @@ final class ControladorGosto extends Controller
                     $identificadorUtilizador,
                     $utilizador,
                     $estadoDesejado,
+                    $pedidoReacao,
+                    $tipoDesejado,
                 ): array {
                     $comentarioBloqueado =
                         Comentario::query()
@@ -184,25 +205,41 @@ final class ControladorGosto extends Controller
                             )
                             ->first();
 
-                    $adicionado =
-                        $estadoDesejado
-                        ?? ! ($gosto instanceof Gosto);
+                    $tipoAtual = $gosto instanceof Gosto
+                        ? $gosto->tipo_reacao
+                        : null;
+
+                    $tipoReacao = $pedidoReacao
+                        ? $tipoDesejado
+                        : (
+                            ($estadoDesejado ?? ($tipoAtual === null))
+                                ? ($tipoAtual ?? TipoReacaoComentario::Gosto)
+                                : null
+                        );
+
+                    $adicionado = $tipoReacao !== null;
 
                     $gostoCriado = false;
 
-                    if ($adicionado && ! ($gosto instanceof Gosto)) {
+                    if ($tipoReacao !== null && ! ($gosto instanceof Gosto)) {
                         $comentarioBloqueado
                             ->gostos()
                             ->create([
                                 'utilizador_id' => $identificadorUtilizador,
+                                'tipo_reacao' => $tipoReacao,
                             ]);
 
                         $gostoCriado = true;
-                    } elseif (! $adicionado && $gosto instanceof Gosto) {
-                        $gosto->deleteOrFail();
+                    } elseif ($gosto instanceof Gosto) {
+                        if ($tipoReacao === null) {
+                            $gosto->deleteOrFail();
+                        } elseif ($tipoAtual !== $tipoReacao) {
+                            $gosto->tipo_reacao = $tipoReacao;
+                            $gosto->saveOrFail();
+                        }
                     }
 
-                    if ($gostoCriado) {
+                    if ($gostoCriado && $tipoReacao?->ePositiva() === true) {
                         $this->notificadorInteracoes
                             ->notificarOutrosUtilizadores(
                                 sujeito: $comentarioBloqueado,
@@ -216,6 +253,8 @@ final class ControladorGosto extends Controller
                         'comentario' => $comentarioBloqueado,
 
                         'adicionado' => $adicionado,
+
+                        'tipo_reacao' => $tipoReacao,
                     ];
                 },
                 self::TENTATIVAS_TRANSACAO,
@@ -226,6 +265,27 @@ final class ControladorGosto extends Controller
 
         $adicionado =
             $resultado['adicionado'];
+
+        if ($pedidoReacao) {
+            $contagens = $this->obterContagensReacoes($comentarioAtualizado);
+
+            $numeroPositivas = 0;
+
+            foreach (TipoReacaoComentario::cases() as $tipo) {
+                if ($tipo->ePositiva()) {
+                    $numeroPositivas += $contagens[$tipo->value];
+                }
+            }
+
+            return response()->json([
+                'adicionado' => $adicionado,
+                'tipo_reacao' => $resultado['tipo_reacao']?->value,
+                'numero_reacoes' => array_sum($contagens),
+                'numero_reacoes_positivas' => $numeroPositivas,
+                'contagens_reacoes' => $contagens,
+                'mensagem' => $adicionado ? 'Reação definida.' : 'Reação removida.',
+            ]);
+        }
 
         $dadosIndicador =
             $this->obterDadosIndicador(
@@ -282,8 +342,40 @@ final class ControladorGosto extends Controller
         return response()->json([
             'nomes' => $dadosIndicador['nomes'],
 
+            'utilizadores_por_reacao' => $dadosIndicador['utilizadores_por_reacao'],
+
             'conteudo_indicador_html' => $dadosIndicador['conteudo_html'],
         ]);
+    }
+
+    /**
+     * Obtém os contadores numa única consulta, sem carregar utilizadores.
+     *
+     * @return array<string, int>
+     */
+    private function obterContagensReacoes(Comentario $comentario): array
+    {
+        $contagens = [];
+
+        foreach (TipoReacaoComentario::cases() as $tipo) {
+            $contagens[$tipo->value] = 0;
+        }
+
+        $registos = DB::table('gostos')
+            ->where('comentario_id', $comentario->id)
+            ->selectRaw('tipo_reacao, COUNT(*) AS quantidade')
+            ->groupBy('tipo_reacao')
+            ->pluck('quantidade', 'tipo_reacao');
+
+        foreach ($registos as $tipo => $quantidade) {
+            if (! is_string($tipo) || ! isset($contagens[$tipo]) || ! is_numeric($quantidade)) {
+                throw new LogicException('Contagem de reações inválida.');
+            }
+
+            $contagens[$tipo] = (int) $quantidade;
+        }
+
+        return $contagens;
     }
 
     /**
@@ -296,6 +388,7 @@ final class ControladorGosto extends Controller
      * @param  Comentario  $comentario  Comentário consultado.
      * @return array{
      *     nomes: list<string>,
+     *     utilizadores_por_reacao: array<string, list<string>>,
      *     numero_gostos: int,
      *     conteudo_html: string
      * } Dados preparados.
@@ -323,14 +416,28 @@ final class ControladorGosto extends Controller
                 ->orderBy(
                     'utilizadores.id',
                 )
-                ->pluck(
+                ->toBase()
+                ->get([
                     'utilizadores.nome',
-                )
+                    'gostos.tipo_reacao',
+                ])
                 ->all();
 
         $nomes = [];
+        $utilizadoresPorReacao = [];
 
-        foreach ($nomesObtidos as $nome) {
+        foreach (TipoReacaoComentario::cases() as $tipo) {
+            $utilizadoresPorReacao[$tipo->value] = [];
+        }
+
+        foreach ($nomesObtidos as $registo) {
+            $nome = $registo->nome;
+            $tipo = $registo->tipo_reacao;
+
+            if (! is_string($tipo) || ! isset($utilizadoresPorReacao[$tipo])) {
+                throw new LogicException('Tipo de reação persistido inválido.');
+            }
+
             if (! is_string($nome)) {
                 throw new LogicException(
                     'Foi encontrado um utilizador com um nome persistido inválido.',
@@ -350,6 +457,8 @@ final class ControladorGosto extends Controller
 
             $nomes[] =
                 $nomeNormalizado;
+
+            $utilizadoresPorReacao[$tipo][] = $nomeNormalizado;
         }
 
         $nomesEscapados =
@@ -364,6 +473,8 @@ final class ControladorGosto extends Controller
 
         return [
             'nomes' => $nomes,
+
+            'utilizadores_por_reacao' => $utilizadoresPorReacao,
 
             'numero_gostos' => count(
                 $nomes,
