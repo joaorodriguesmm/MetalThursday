@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models\Interacoes;
 
+use App\Enumeracoes\Interacoes\TipoReacaoComentario;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,6 +39,8 @@ use InvalidArgumentException;
  * @property CarbonInterface|null $updated_at
  * @property CarbonInterface|null $deleted_at
  * @property int $quantidade_gostos
+ * @property int $quantidade_reacoes_positivas
+ * @property TipoReacaoComentario|null $tipo_reacao_utilizador_autenticado
  * @property bool $gostado_pelo_utilizador_autenticado
  * @property bool $denunciado_pelo_utilizador_autenticado
  * @property-read Utilizador|null $utilizador
@@ -117,6 +121,10 @@ class Comentario extends Model
             'comentario_pai_id' => 'integer',
 
             'quantidade_gostos' => 'integer',
+
+            'quantidade_reacoes_positivas' => 'integer',
+
+            'tipo_reacao_utilizador_autenticado' => TipoReacaoComentario::class,
 
             'gostado_pelo_utilizador_autenticado' => 'boolean',
 
@@ -453,6 +461,56 @@ class Comentario extends Model
     }
 
     /**
+     * Define as contagens de reações utilizadas nas consultas de apresentação.
+     *
+     * @return array<string, Closure>
+     */
+    public static function consultasContagensReacoes(): array
+    {
+        $consultas = [];
+        $positivas = [];
+
+        foreach (TipoReacaoComentario::cases() as $tipo) {
+            $consultas['gostos as quantidade_reacao_'.$tipo->value] =
+                static fn (Builder $consulta): Builder => $consulta
+                    ->where('tipo_reacao', $tipo->value);
+
+            if ($tipo->ePositiva()) {
+                $positivas[] = $tipo->value;
+            }
+        }
+
+        $consultas['gostos as quantidade_reacoes_positivas'] =
+            static fn (Builder $consulta): Builder => $consulta
+                ->whereIn('tipo_reacao', $positivas);
+
+        return $consultas;
+    }
+
+    /**
+     * Devolve os contadores carregados, sem executar consultas adicionais.
+     *
+     * @return array<string, int>
+     */
+    public function obterContagensReacoes(): array
+    {
+        $contagens = [];
+        $atributos = $this->temConteudoEliminado()
+            ? []
+            : $this->getAttributes();
+
+        foreach (TipoReacaoComentario::cases() as $tipo) {
+            $quantidade = $atributos['quantidade_reacao_'.$tipo->value] ?? 0;
+
+            $contagens[$tipo->value] = is_numeric($quantidade)
+                ? max(0, (int) $quantidade)
+                : 0;
+        }
+
+        return $contagens;
+    }
+
+    /**
      * Carrega os dados necessários para apresentar os comentários.
      *
      * A consulta inclui o utilizador, as quantidades de gostos e respostas
@@ -482,6 +540,7 @@ class Comentario extends Model
             ->withCount([
                 'gostos as quantidade_gostos',
                 'respostas as quantidade_respostas',
+                ...self::consultasContagensReacoes(),
             ]);
 
         if ($identificadorUtilizador === null) {
@@ -493,6 +552,15 @@ class Comentario extends Model
                 'O identificador do utilizador deve ser positivo.',
             );
         }
+
+        $construtor->withAggregate([
+            'gostos as tipo_reacao_utilizador_autenticado' => static fn (
+                Builder $consulta,
+            ): Builder => $consulta->where(
+                'utilizador_id',
+                $identificadorUtilizador,
+            ),
+        ], 'tipo_reacao');
 
         return $construtor->withExists([
             'gostos as gostado_pelo_utilizador_autenticado' => static fn (

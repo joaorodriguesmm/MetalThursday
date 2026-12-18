@@ -2,6 +2,8 @@ import axios from './ClienteHttp';
 import Tooltip from 'bootstrap/js/dist/tooltip';
 import GestorAlertas from './GestorAlertas';
 import * as ApresentadorAudicoes from './ApresentadorAudicoes.js';
+import * as ApresentadorReacoes from './ApresentadorReacoes.js';
+import * as ListaUtilizadoresReacoes from './ListaUtilizadoresReacoes.js';
 import { iniciarOperacaoAudicaoOuEliminacao } from './CoordenadorOperacoesAudicao';
 import { obterEditorMencoes, reporEditorMencoes } from './IntegracaoMencoesComentarios.js';
 import {
@@ -38,6 +40,7 @@ class GestorInteracoes {
      */
     static TIPOS_REMOTOS = Object.freeze([
         'alternar-gosto',
+        'definir-reacao',
         'alternar-audicao',
         'eliminar',
     ]);
@@ -92,6 +95,26 @@ class GestorInteracoes {
         this.contentor.addEventListener(
             'focusin',
             (evento) => this.tratarAtivacaoTooltipGostos(evento),
+        );
+
+        this.contentor.addEventListener(
+            'show.bs.dropdown',
+            (evento) => {
+                const botao = evento.target;
+
+                if (
+                    !(botao instanceof HTMLButtonElement)
+                    || botao.disabled
+                    || !botao.matches('[data-abrir-utilizadores-reacoes]')
+                ) {
+                    return;
+                }
+
+                void ListaUtilizadoresReacoes.carregarLista(
+                    botao,
+                    this.normalizarEndereco(botao.dataset.enderecoUtilizadoresReacoes),
+                );
+            },
         );
     }
 
@@ -279,9 +302,13 @@ class GestorInteracoes {
      *
      * @param {HTMLButtonElement} botao Botão acionado.
      * @param {string} tipo Tipo de interação.
-     * @returns {{estado_desejado: boolean}|Record<string, never>}
+     * @returns {{estado_desejado: boolean}|{reacao_desejada: string}|Record<string, never>}
      */
     obterDadosAlternancia(botao, tipo) {
+        if (tipo === 'definir-reacao') {
+            return ApresentadorReacoes.obterDadosReacao(botao);
+        }
+
         const estadoAtual = tipo === 'alternar-gosto'
             ? botao.getAttribute('aria-pressed')
             : tipo === 'alternar-audicao'
@@ -329,6 +356,7 @@ class GestorInteracoes {
 
         const comentarioEmProcessamento = (
             tipo === 'alternar-gosto'
+            || tipo === 'definir-reacao'
             || tipo === 'eliminar'
         )
             ? botao.closest('.comentario')
@@ -434,7 +462,7 @@ class GestorInteracoes {
             );
         }
 
-        const estadosBotoesAudicao = new Map();
+        const estadosOutrosBotoes = new Map();
         let pedidoIniciado = false;
         let elementoEliminado = false;
         let respostaAudicaoRecebida = false;
@@ -457,7 +485,38 @@ class GestorInteracoes {
                         continue;
                     }
 
-                    estadosBotoesAudicao.set(outroBotao, {
+                    estadosOutrosBotoes.set(outroBotao, {
+                        desativado: outroBotao.disabled,
+                        ariaBusy: outroBotao.getAttribute('aria-busy'),
+                    });
+                    this.definirBotaoOcupado(outroBotao);
+                }
+            }
+
+            if (tipo === 'definir-reacao') {
+                if (document.activeElement === botao) {
+                    botao.closest('[data-reacoes-comentario]')
+                        ?.querySelector('[data-alternador-reacoes]')
+                        ?.focus({
+                            preventScroll: true,
+                        });
+                }
+
+                const botoes = ApresentadorReacoes.obterBotoesReacao(botao);
+
+                const resumo = botao.closest('[data-reacoes-comentario]')
+                    ?.querySelector('[data-abrir-utilizadores-reacoes]');
+
+                if (resumo instanceof HTMLButtonElement) {
+                    botoes.push(resumo);
+                }
+
+                for (const outroBotao of botoes) {
+                    if (outroBotao === botao) {
+                        continue;
+                    }
+
+                    estadosOutrosBotoes.set(outroBotao, {
                         desativado: outroBotao.disabled,
                         ariaBusy: outroBotao.getAttribute('aria-busy'),
                     });
@@ -593,7 +652,7 @@ class GestorInteracoes {
                 }
             }
 
-            for (const [outroBotao, estado] of estadosBotoesAudicao) {
+            for (const [outroBotao, estado] of estadosOutrosBotoes) {
                 this.restaurarEstadoBotao(outroBotao, estado);
             }
 
@@ -966,6 +1025,11 @@ class GestorInteracoes {
         dados = {},
     ) {
         switch (tipo) {
+            case 'definir-reacao':
+                ApresentadorReacoes.aplicarReacao(botao, dados);
+                ListaUtilizadoresReacoes.invalidarLista(botao);
+                break;
+
             case 'alternar-gosto':
                 this.atualizarGosto(
                     botao,

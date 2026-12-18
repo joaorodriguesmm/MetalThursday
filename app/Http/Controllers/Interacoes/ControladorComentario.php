@@ -21,6 +21,7 @@ use App\Servicos\Interacoes\ServicoMencoesUtilizadores;
 use App\Servicos\Notificacoes\NotificadorInteracoes;
 use App\Servicos\Notificacoes\NotificadorMencoes;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -1127,7 +1128,22 @@ final class ControladorComentario extends Controller
         $comentario->loadCount([
             'gostos as quantidade_gostos',
             'respostas as quantidade_respostas',
+            ...Comentario::consultasContagensReacoes(),
         ]);
+
+        $identificadorUtilizador = $this->obterUtilizadorAutenticado()->id;
+
+        $comentario->loadAggregate([
+            'gostos as tipo_reacao_utilizador_autenticado' => static fn (
+                Builder $consulta,
+            ): Builder => $consulta->where(
+                'utilizador_id',
+                $identificadorUtilizador,
+            ),
+        ], 'tipo_reacao');
+
+        $comentario->gostado_pelo_utilizador_autenticado =
+            $comentario->tipo_reacao_utilizador_autenticado !== null;
     }
 
     /**
@@ -1184,6 +1200,10 @@ final class ControladorComentario extends Controller
      *     conteudo_eliminado: bool,
      *     comentario_pai_id: int|null,
      *     numero_gostos: int,
+     *     tipo_reacao: string|null,
+     *     numero_reacoes: int,
+     *     numero_reacoes_positivas: int,
+     *     contagens_reacoes: array<string, int>,
      *     numero_respostas: int,
      *     criado_em: string|null,
      *     atualizado_em: string|null,
@@ -1207,6 +1227,8 @@ final class ControladorComentario extends Controller
             $comentario
                 ->temConteudoEliminado();
 
+        $contagensReacoes = $comentario->obterContagensReacoes();
+
         return [
             'id' => $comentario->id,
 
@@ -1222,10 +1244,21 @@ final class ControladorComentario extends Controller
 
             'comentario_pai_id' => $comentario->comentario_pai_id,
 
-            'numero_gostos' => (int) (
-                $comentario->quantidade_gostos
-                ?? 0
-            ),
+            'numero_gostos' => $conteudoEliminado
+                ? 0
+                : (int) ($comentario->quantidade_gostos ?? 0),
+
+            'tipo_reacao' => $conteudoEliminado
+                ? null
+                : $comentario->tipo_reacao_utilizador_autenticado?->value,
+
+            'numero_reacoes' => array_sum($contagensReacoes),
+
+            'numero_reacoes_positivas' => $conteudoEliminado
+                ? 0
+                : (int) ($comentario->quantidade_reacoes_positivas ?? 0),
+
+            'contagens_reacoes' => $contagensReacoes,
 
             'numero_respostas' => (int) (
                 $comentario->quantidade_respostas

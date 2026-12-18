@@ -197,50 +197,7 @@
                     role="group"
                     aria-label="Ações do comentário"
                 >
-                    <button
-                        class="btn btn-sm btn-link text-muted text-decoration-none p-0"
-                        type="button"
-                        data-tipo-interacao="alternar-gosto"
-                        data-endereco="{{
-                            route(
-                                'gostos.alternar',
-                                $comentario,
-                            )
-                        }}"
-                        data-endereco-utilizadores-gosto="{{
-                            route(
-                                'comentarios.utilizadores-gosto',
-                                $comentario,
-                            )
-                        }}"
-                        data-identificador-comentario="{{
-                            $identificadorComentario
-                        }}"
-                        data-bs-toggle="tooltip"
-                        data-bs-html="true"
-                        data-bs-title="A carregar..."
-                        aria-label="{{ $descricaoAcaoGosto }}"
-                        aria-pressed="{{ $temGosto ? 'true' : 'false' }}"
-                    >
-                        <i
-                            class="bi {{
-                                $temGosto
-                                    ? 'bi-heart-fill text-danger'
-                                    : 'bi-heart'
-                            }}"
-                            data-icone-gosto
-                            aria-hidden="true"
-                        ></i>
-
-                        <span data-texto-gosto>
-                            Gosto
-                        </span>
-
-                        <span aria-hidden="true">(</span><span
-                            class="quantidade-gostos"
-                            data-quantidade-gostos
-                        >{{ $quantidadeGostos }}</span><span aria-hidden="true">)</span>
-                    </button>
+                    @include('components.reacoes-comentario')
 
                     <span
                         class="text-muted mx-1"
