@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Models\Interacoes;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Comentario;
 use App\Models\MetalThursday\MetalThursday;
@@ -90,7 +90,7 @@ final class ApresentacaoReacoesComentarioTest extends TestCase
 
         self::assertSame(2, $comReacoes->quantidade_reacoes_positivas);
         self::assertSame(
-            TipoReacaoComentario::Metal,
+            TipoReacao::Metal,
             $comReacoes->tipo_reacao_utilizador_autenticado,
         );
 

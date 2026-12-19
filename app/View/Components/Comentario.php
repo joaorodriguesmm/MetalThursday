@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\View\Components;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Comentario as ModeloComentario;
 use App\Models\Interacoes\DenunciaComentario;
@@ -77,13 +77,13 @@ final class Comentario extends Component
      */
     public readonly int $quantidadeGostos;
 
-    /** @var list<TipoReacaoComentario> */
+    /** @var list<TipoReacao> */
     public readonly array $tiposReacao;
 
     /** @var array<string, int> */
     public readonly array $contagensReacoes;
 
-    public readonly ?TipoReacaoComentario $tipoReacaoAtual;
+    public readonly ?TipoReacao $tipoReacaoAtual;
 
     public readonly int $numeroReacoes;
 
@@ -155,7 +155,7 @@ final class Comentario extends Component
             ? $nomeUtilizador
             : 'Utilizador removido';
 
-        $this->tiposReacao = TipoReacaoComentario::cases();
+        $this->tiposReacao = TipoReacao::cases();
         $this->contagensReacoes = $comentario->obterContagensReacoes();
         $this->numeroReacoes = array_sum($this->contagensReacoes);
         $this->tipoReacaoAtual = $comentario->temConteudoEliminado()

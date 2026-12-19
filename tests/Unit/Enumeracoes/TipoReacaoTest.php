@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Enumeracoes;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-final class TipoReacaoComentarioTest extends TestCase
+final class TipoReacaoTest extends TestCase
 {
     #[Test]
     public function define_exatamente_os_tipos_de_reacao_aprovados(): void
     {
-        self::assertTrue(enum_exists(TipoReacaoComentario::class));
+        self::assertTrue(enum_exists(TipoReacao::class));
 
         $tipos = [];
 
-        foreach (TipoReacaoComentario::cases() as $tipo) {
+        foreach (TipoReacao::cases() as $tipo) {
             $tipos[$tipo->value] = [
                 $tipo->emoji(),
                 $tipo->designacao(),

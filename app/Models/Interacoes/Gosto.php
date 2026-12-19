@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Interacoes;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $utilizador_id
  * @property int $comentario_id
- * @property TipoReacaoComentario $tipo_reacao
+ * @property TipoReacao $tipo_reacao
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property-read Utilizador $utilizador
@@ -43,7 +43,7 @@ class Gosto extends Model
      * Mantém o comportamento dos gostos existentes por predefinição.
      */
     protected $attributes = [
-        'tipo_reacao' => TipoReacaoComentario::Gosto->value,
+        'tipo_reacao' => TipoReacao::Gosto->value,
     ];
 
     /**
@@ -76,7 +76,7 @@ class Gosto extends Model
 
             'comentario_id' => 'integer',
 
-            'tipo_reacao' => TipoReacaoComentario::class,
+            'tipo_reacao' => TipoReacao::class,
         ];
     }
 

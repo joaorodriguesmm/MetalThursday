@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Enumeracoes\IdentificadorPermissaoEmail;
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
@@ -294,7 +294,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
             $this->acao === 'gostou'
                 && $sujeito instanceof Comentario => $sujeito->gostos()
                     ->where('utilizador_id', $this->identificadorCausador)
-                    ->where('tipo_reacao', '!=', TipoReacaoComentario::NaoGosto->value)
+                    ->where('tipo_reacao', '!=', TipoReacao::NaoGosto->value)
                     ->value('id'),
 
             default => null,
@@ -391,7 +391,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
                 ->whereKey($this->identificadorRegistoAcao)
                 ->where('utilizador_id', $this->identificadorCausador)
                 ->where('comentario_id', $this->identificadorSujeito)
-                ->where('tipo_reacao', '!=', TipoReacaoComentario::NaoGosto->value)
+                ->where('tipo_reacao', '!=', TipoReacao::NaoGosto->value)
                 ->whereIn(
                     'comentario_id',
                     Comentario::query()

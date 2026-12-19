@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Interacoes;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
@@ -40,7 +40,7 @@ use InvalidArgumentException;
  * @property CarbonInterface|null $deleted_at
  * @property int $quantidade_gostos
  * @property int $quantidade_reacoes_positivas
- * @property TipoReacaoComentario|null $tipo_reacao_utilizador_autenticado
+ * @property TipoReacao|null $tipo_reacao_utilizador_autenticado
  * @property bool $gostado_pelo_utilizador_autenticado
  * @property bool $denunciado_pelo_utilizador_autenticado
  * @property-read Utilizador|null $utilizador
@@ -124,7 +124,7 @@ class Comentario extends Model
 
             'quantidade_reacoes_positivas' => 'integer',
 
-            'tipo_reacao_utilizador_autenticado' => TipoReacaoComentario::class,
+            'tipo_reacao_utilizador_autenticado' => TipoReacao::class,
 
             'gostado_pelo_utilizador_autenticado' => 'boolean',
 
@@ -470,7 +470,7 @@ class Comentario extends Model
         $consultas = [];
         $positivas = [];
 
-        foreach (TipoReacaoComentario::cases() as $tipo) {
+        foreach (TipoReacao::cases() as $tipo) {
             $consultas['gostos as quantidade_reacao_'.$tipo->value] =
                 static fn (Builder $consulta): Builder => $consulta
                     ->where('tipo_reacao', $tipo->value);
@@ -499,7 +499,7 @@ class Comentario extends Model
             ? []
             : $this->getAttributes();
 
-        foreach (TipoReacaoComentario::cases() as $tipo) {
+        foreach (TipoReacao::cases() as $tipo) {
             $quantidade = $atributos['quantidade_reacao_'.$tipo->value] ?? 0;
 
             $contagens[$tipo->value] = is_numeric($quantidade)

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Models\Interacoes;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Gosto;
 use App\Models\MetalThursday\MetalThursday;
@@ -32,7 +32,7 @@ final class TipoReacaoGostoTest extends TestCase
     public function converte_e_persiste_o_tipo_de_reacao(): void
     {
         self::assertSame(
-            TipoReacaoComentario::Gosto,
+            TipoReacao::Gosto,
             (new Gosto)->tipo_reacao,
         );
 
@@ -50,9 +50,9 @@ final class TipoReacaoGostoTest extends TestCase
             'utilizador_id' => $utilizador->id,
         ]);
 
-        self::assertSame(TipoReacaoComentario::Gosto, $gosto->tipo_reacao);
+        self::assertSame(TipoReacao::Gosto, $gosto->tipo_reacao);
 
-        foreach (TipoReacaoComentario::cases() as $tipo) {
+        foreach (TipoReacao::cases() as $tipo) {
             $gosto->update(['tipo_reacao' => $tipo]);
 
             self::assertSame($tipo, $gosto->refresh()->tipo_reacao);

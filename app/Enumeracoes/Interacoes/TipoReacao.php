@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Enumeracoes\Interacoes;
 
 /**
- * Define as reações disponíveis nos comentários.
+ * Define as reações disponíveis nas interações dos utilizadores.
  */
-enum TipoReacaoComentario: string
+enum TipoReacao: string
 {
     case Gosto = 'gosto';
     case Adoro = 'adoro';

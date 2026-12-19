@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Database\Migrations;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
 use Illuminate\Database\QueryException;
@@ -55,7 +55,7 @@ final class TiposReacaoComentarioTest extends TestCase
 
         self::assertSame('gosto', $consulta->value('tipo_reacao'));
 
-        foreach (TipoReacaoComentario::cases() as $tipo) {
+        foreach (TipoReacao::cases() as $tipo) {
             $consulta->update(['tipo_reacao' => $tipo->value]);
 
             self::assertSame($tipo->value, $consulta->value('tipo_reacao'));

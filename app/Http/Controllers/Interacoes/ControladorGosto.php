@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Interacoes;
 
-use App\Enumeracoes\Interacoes\TipoReacaoComentario;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Http\Controllers\Controller;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Comentario;
@@ -136,7 +136,7 @@ final class ControladorGosto extends Controller
                 'string',
                 'prohibits:estado_desejado',
                 Rule::in([
-                    ...array_column(TipoReacaoComentario::cases(), 'value'),
+                    ...array_column(TipoReacao::cases(), 'value'),
                     'nenhuma',
                 ]),
             ],
@@ -149,14 +149,14 @@ final class ControladorGosto extends Controller
         $reacaoDesejada = $dadosValidados['reacao_desejada'] ?? null;
         $pedidoReacao = is_string($reacaoDesejada);
         $tipoDesejado = is_string($reacaoDesejada)
-            ? TipoReacaoComentario::tryFrom($reacaoDesejada)
+            ? TipoReacao::tryFrom($reacaoDesejada)
             : null;
 
         /**
          * @var array{
          *     comentario: Comentario,
          *     adicionado: bool,
-         *     tipo_reacao: TipoReacaoComentario|null
+         *     tipo_reacao: TipoReacao|null
          * } $resultado
          */
         $resultado =
@@ -213,7 +213,7 @@ final class ControladorGosto extends Controller
                         ? $tipoDesejado
                         : (
                             ($estadoDesejado ?? ($tipoAtual === null))
-                                ? ($tipoAtual ?? TipoReacaoComentario::Gosto)
+                                ? ($tipoAtual ?? TipoReacao::Gosto)
                                 : null
                         );
 
@@ -271,7 +271,7 @@ final class ControladorGosto extends Controller
 
             $numeroPositivas = 0;
 
-            foreach (TipoReacaoComentario::cases() as $tipo) {
+            foreach (TipoReacao::cases() as $tipo) {
                 if ($tipo->ePositiva()) {
                     $numeroPositivas += $contagens[$tipo->value];
                 }
@@ -357,7 +357,7 @@ final class ControladorGosto extends Controller
     {
         $contagens = [];
 
-        foreach (TipoReacaoComentario::cases() as $tipo) {
+        foreach (TipoReacao::cases() as $tipo) {
             $contagens[$tipo->value] = 0;
         }
 
@@ -426,7 +426,7 @@ final class ControladorGosto extends Controller
         $nomes = [];
         $utilizadoresPorReacao = [];
 
-        foreach (TipoReacaoComentario::cases() as $tipo) {
+        foreach (TipoReacao::cases() as $tipo) {
             $utilizadoresPorReacao[$tipo->value] = [];
         }
 
