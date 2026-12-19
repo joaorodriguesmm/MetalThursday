@@ -1,3 +1,4 @@
+import Dropdown from 'bootstrap/js/dist/dropdown';
 import axios from './ClienteHttp.js';
 
 const estados = new WeakMap();
@@ -130,6 +131,13 @@ export async function carregarLista(botao, endereco) {
             || (botao.isConnected && !estados.has(botao))
         ) {
             lista.removeAttribute('aria-busy');
+
+            if (
+                lista.isConnected
+                && botao.getAttribute('aria-expanded') === 'true'
+            ) {
+                Dropdown.getInstance(botao)?.update();
+            }
         }
     }
 }

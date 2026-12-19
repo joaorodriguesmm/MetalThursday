@@ -7,6 +7,7 @@ import {
     vi,
 } from 'vitest';
 
+import Dropdown from 'bootstrap/js/dist/dropdown';
 import axios from '../../../resources/js/modulos/ClienteHttp.js';
 import GestorInteracoes
     from '../../../resources/js/modulos/GestorInteracoes.js';
@@ -120,6 +121,33 @@ describe('Lista de utilizadores por reação', () => {
     afterEach(() => {
         vi.restoreAllMocks();
         document.body.replaceChildren();
+    });
+
+    it('recalcula a posicao do menu depois de apresentar os nomes', async () => {
+        const pendente = pedidoPendente();
+
+        vi.spyOn(axios, 'get')
+            .mockReturnValue(pendente.promessa);
+
+        const atualizar = vi.fn(() => {
+            expect(lista.textContent).toContain('Utilizador 1');
+        });
+
+        vi.spyOn(Dropdown, 'getInstance')
+            .mockReturnValue({update: atualizar});
+
+        abrir(botao);
+        botao.setAttribute('aria-expanded', 'true');
+
+        expect(atualizar).not.toHaveBeenCalled();
+
+        pendente.resolver(respostaLista(['Utilizador 1']));
+
+        await pendente.promessa;
+        await Promise.resolve();
+
+        expect(lista.textContent).toContain('Utilizador 1');
+        expect(atualizar).toHaveBeenCalledTimes(1);
     });
 
     it('preserva a navegacao por teclado durante uma reacao', async () => {
