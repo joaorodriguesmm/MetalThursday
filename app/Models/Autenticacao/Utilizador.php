@@ -13,6 +13,7 @@ use App\Models\Interacoes\Avaliacao;
 use App\Models\Interacoes\Comentario;
 use App\Models\Interacoes\ConteudoOuvirMaisTarde;
 use App\Models\Interacoes\Gosto;
+use App\Models\Interacoes\ReacaoConteudo;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\MusicaFavoritaEdicao;
@@ -87,6 +88,7 @@ use SensitiveParameter;
  * @property-read Collection<int, MetalThursday> $metalThursdaysCriadas
  * @property-read Collection<int, Comentario> $comentarios
  * @property-read Collection<int, Gosto> $gostos
+ * @property-read Collection<int, ReacaoConteudo> $reacoesConteudos
  * @property-read Collection<int, Audicao> $audicoes
  * @property-read Collection<int, ConteudoOuvirMaisTarde> $conteudosOuvirMaisTarde
  * @property-read Collection<int, Avaliacao> $avaliacoes
@@ -1094,6 +1096,21 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(
             Gosto::class,
+            'utilizador_id',
+        );
+    }
+
+    /**
+     * Obtém as reações do utilizador aos MetalThursdays e às secções.
+     *
+     * @return HasMany<ReacaoConteudo, $this>
+     *
+     * @since 2.0.0
+     */
+    public function reacoesConteudos(): HasMany
+    {
+        return $this->hasMany(
+            ReacaoConteudo::class,
             'utilizador_id',
         );
     }

@@ -8,6 +8,7 @@ use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
 use App\Models\Interacoes\Comentario;
 use App\Models\Interacoes\MencaoSeccao;
+use App\Models\Interacoes\ReacaoConteudo;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Lancamento;
 use App\Models\Musica\Musica;
@@ -63,6 +64,7 @@ use InvalidArgumentException;
  * @property-read Musica|null $musica
  * @property-read Collection<int, LigacaoSeccaoMetalThursday> $ligacoes
  * @property-read Collection<int, Comentario> $comentarios
+ * @property-read Collection<int, ReacaoConteudo> $reacoes
  * @property-read Collection<int, MencaoSeccao> $mencoesAtivas
  * @property-read Collection<int, Avaliacao> $avaliacoes
  * @property-read Collection<int, Audicao> $audicoes
@@ -532,6 +534,21 @@ class SeccaoMetalThursday extends Model
                 'metal_thursday_id',
             )
             ->withTrashed();
+    }
+
+    /**
+     * Obtém as reações atribuídas diretamente à secção.
+     *
+     * @return HasMany<ReacaoConteudo, $this>
+     *
+     * @since 2.0.0
+     */
+    public function reacoes(): HasMany
+    {
+        return $this->hasMany(
+            ReacaoConteudo::class,
+            'seccao_metal_thursday_id',
+        );
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
 use App\Models\Interacoes\Comentario;
+use App\Models\Interacoes\ReacaoConteudo;
 use App\Traits\Auditoria\RegistaAutoria;
 use App\Traits\Interacoes\TemAudicoes;
 use App\Traits\Interacoes\TemAvaliacoes;
@@ -55,6 +56,7 @@ use LogicException;
  * @property-read Utilizador|null $proximoNomeado
  * @property-read Collection<int, SeccaoMetalThursday> $seccoes
  * @property-read Collection<int, Comentario> $comentarios
+ * @property-read Collection<int, ReacaoConteudo> $reacoes
  * @property-read Collection<int, Avaliacao> $avaliacoes
  * @property-read Collection<int, Audicao> $audicoes
  * @property-read Avaliacao|null $avaliacaoUtilizadorAutenticado
@@ -384,6 +386,21 @@ class MetalThursday extends Model
             ->orderBy(
                 'id',
             );
+    }
+
+    /**
+     * Obtém as reações atribuídas diretamente à MetalThursday.
+     *
+     * @return HasMany<ReacaoConteudo, $this>
+     *
+     * @since 2.0.0
+     */
+    public function reacoes(): HasMany
+    {
+        return $this->hasMany(
+            ReacaoConteudo::class,
+            'metal_thursday_id',
+        );
     }
 
     /**
