@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Enumeracoes\IdentificadorPermissaoEmail;
-use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
 use App\Models\Interacoes\Comentario;
 use App\Models\Interacoes\Gosto;
+use App\Models\Interacoes\ReacaoConteudo;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
@@ -242,9 +242,13 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
                 $this->identificadorAutorMetalThursday,
             ],
 
-            'respondeu', 'gostou' => $this->tipoSujeito === self::TIPO_COMENTARIO
+            'respondeu' => $this->tipoSujeito === self::TIPO_COMENTARIO
                 ? [$this->identificadorAutorComentario]
                 : [],
+
+            'gostou' => $this->tipoSujeito === self::TIPO_COMENTARIO
+                ? [$this->identificadorAutorComentario]
+                : [$this->identificadorAutorMetalThursday],
 
             default => [],
         };
@@ -294,7 +298,11 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
             $this->acao === 'gostou'
                 && $sujeito instanceof Comentario => $sujeito->gostos()
                     ->where('utilizador_id', $this->identificadorCausador)
-                    ->where('tipo_reacao', '!=', TipoReacao::NaoGosto->value)
+                    ->value('id'),
+
+            $this->acao === 'gostou'
+                && ! $sujeito instanceof Comentario => $sujeito->reacoes()
+                    ->where('utilizador_id', $this->identificadorCausador)
                     ->value('id'),
 
             default => null,
@@ -387,19 +395,20 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
                 ->where('audivel_id', $this->identificadorSujeito)
                 ->exists(),
 
-            'gostou' => Gosto::query()
-                ->whereKey($this->identificadorRegistoAcao)
-                ->where('utilizador_id', $this->identificadorCausador)
-                ->where('comentario_id', $this->identificadorSujeito)
-                ->where('tipo_reacao', '!=', TipoReacao::NaoGosto->value)
-                ->whereIn(
-                    'comentario_id',
-                    Comentario::query()
-                        ->whereKey($this->identificadorSujeito)
-                        ->whereNull('conteudo_eliminado_em')
-                        ->select('id'),
-                )
-                ->exists(),
+            'gostou' => $this->tipoSujeito !== self::TIPO_COMENTARIO
+                ? $this->registoReacaoConteudoAindaExiste()
+                : Gosto::query()
+                    ->whereKey($this->identificadorRegistoAcao)
+                    ->where('utilizador_id', $this->identificadorCausador)
+                    ->where('comentario_id', $this->identificadorSujeito)
+                    ->whereIn(
+                        'comentario_id',
+                        Comentario::query()
+                            ->whereKey($this->identificadorSujeito)
+                            ->whereNull('conteudo_eliminado_em')
+                            ->select('id'),
+                    )
+                    ->exists(),
 
             default => false,
         };
@@ -416,6 +425,26 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
      *
      * @since 2.0.0
      */
+    private function registoReacaoConteudoAindaExiste(): bool
+    {
+        $coluna = match ($this->tipoSujeito) {
+            self::TIPO_METAL_THURSDAY => 'metal_thursday_id',
+            self::TIPO_SECCAO => 'seccao_metal_thursday_id',
+            default => null,
+        };
+
+        return $coluna !== null
+            && $this->identificadorRegistoAcao !== null
+            && ReacaoConteudo::query()
+                ->whereKey($this->identificadorRegistoAcao)
+                ->where('utilizador_id', $this->identificadorCausador)
+                ->where($coluna, $this->identificadorSujeito)
+                ->exists();
+    }
+
+    /**
+     * Revalida a disponibilidade da secção da interação.
+     */
     private function seccaoDaInteracaoAindaDisponivel(): bool
     {
         if ($this->tipoSujeito === self::TIPO_METAL_THURSDAY) {
@@ -423,10 +452,15 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
         }
 
         if ($this->tipoSujeito === self::TIPO_SECCAO) {
-            return SeccaoMetalThursday::query()
+            $consulta = SeccaoMetalThursday::query()
                 ->whereKey($this->identificadorSujeito)
-                ->where('metal_thursday_id', $this->identificadorMetalThursday)
-                ->exists();
+                ->where('metal_thursday_id', $this->identificadorMetalThursday);
+
+            if ($this->acao === 'gostou') {
+                $consulta->whereRelation('tipoSeccao', 'exige_detalhes', true);
+            }
+
+            return $consulta->exists();
         }
 
         if ($this->tipoSujeito !== self::TIPO_COMENTARIO) {

@@ -19,8 +19,8 @@ use LogicException;
  * Envia notificações pessoais relacionadas com interações dos utilizadores.
  *
  * Só os autores diretamente envolvidos recebem avisos: o autor da
- * publicação para comentários e avaliações, ou o autor do comentário para
- * respostas e gostos. As audições não geram notificações pessoais.
+ * publicação para comentários, avaliações e reações aos conteúdos, ou
+ * o autor do comentário para respostas e reações. As audições não geram notificações pessoais.
  * O serviço exclui o causador e processa os destinatários por lotes.
  *
  * As permissões de e-mail são carregadas juntamente com cada lote. A

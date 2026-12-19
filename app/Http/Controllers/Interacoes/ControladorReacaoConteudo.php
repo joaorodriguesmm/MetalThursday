@@ -14,6 +14,7 @@ use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
 use App\Servicos\Interacoes\ServicoResumoReacoes;
+use App\Servicos\Notificacoes\NotificadorInteracoes;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,7 @@ final class ControladorReacaoConteudo extends Controller
         private readonly ServicoAcessoInteracoes $servicoAcessoInteracoes,
         private readonly ServicoDisponibilidadeInteracoes $servicoDisponibilidadeInteracoes,
         private readonly ServicoResumoReacoes $servicoResumoReacoes,
+        private readonly NotificadorInteracoes $notificadorInteracoes,
     ) {}
 
     /**
@@ -123,6 +125,13 @@ final class ControladorReacaoConteudo extends Controller
                         'utilizador_id' => $utilizador->id,
                         'tipo_reacao' => $tipoReacao,
                     ]);
+
+                    $this->notificadorInteracoes->notificarOutrosUtilizadores(
+                        $conteudoBloqueado,
+                        $utilizador,
+                        'gostou',
+                        enfileirarNaTransacao: true,
+                    );
                 }
 
                 return $this->servicoResumoReacoes->obterResumo(

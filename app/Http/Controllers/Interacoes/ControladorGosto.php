@@ -241,7 +241,7 @@ final class ControladorGosto extends Controller
                         }
                     }
 
-                    if ($gostoCriado && $tipoReacao?->ePositiva() === true) {
+                    if ($gostoCriado) {
                         $this->notificadorInteracoes
                             ->notificarOutrosUtilizadores(
                                 sujeito: $comentarioBloqueado,

@@ -76,7 +76,7 @@ final class ControladorReacoesComentariosTest extends TestCase
     }
 
     #[Test]
-    public function reacao_negativa_nao_gera_notificacao(): void
+    public function reacao_negativa_gera_notificacao(): void
     {
         Notification::fake();
 
@@ -97,7 +97,7 @@ final class ControladorReacoesComentariosTest extends TestCase
             'tipo_reacao' => 'nao_gosto',
         ]);
 
-        Notification::assertNothingSent();
+        Notification::assertCount(1);
     }
 
     #[Test]

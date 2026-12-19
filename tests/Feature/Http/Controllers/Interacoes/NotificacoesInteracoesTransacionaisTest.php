@@ -7,11 +7,14 @@ namespace Tests\Feature\Http\Controllers\Interacoes;
 use App\Enumeracoes\Interacoes\TipoEntidadeInteracao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
+use App\Models\MetalThursday\SeccaoMetalThursday;
+use App\Notifications\NotificacaoInteracaoUtilizador;
 use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
 use Illuminate\Contracts\Notifications\Dispatcher as DespachanteNotificacoes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\TestCase;
@@ -19,6 +22,131 @@ use Tests\TestCase;
 final class NotificacoesInteracoesTransacionaisTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * Obtém a quantidade atual de trabalhos na fila.
+     *
+     * @phpstan-impure
+     */
+    private function contarTrabalhosFila(): int
+    {
+        return DB::table('jobs')->count();
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function tiposConteudos(): array
+    {
+        return [
+            'MetalThursday' => [false],
+            'Secção musical' => [true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('tiposConteudos')]
+    public function reacoes_aos_conteudos_respeitam_notificacoes(
+        bool $usarSeccao,
+    ): void {
+        $this->prepararFilaTemporaria();
+
+        $autor = Utilizador::factory()->create();
+        $causador = Utilizador::factory()->create();
+        $publicacao = MetalThursday::factory()->comAutor($autor)->create();
+
+        $alvo = $usarSeccao
+            ? SeccaoMetalThursday::factory()
+                ->paraMetalThursday($publicacao)->comDetalhes()->create()
+            : $publicacao;
+
+        $url = route('reacoes-conteudos.definir', [
+            'tipoReagivel' => TipoEntidadeInteracao::deModelo($alvo)->value,
+            'identificadorReagivel' => $alvo->id,
+        ]);
+
+        $antes = $this->contarTrabalhosFila();
+
+        $this->actingAs($causador, 'sessao')
+            ->postJson($url, ['reacao_desejada' => 'nao_gosto'])
+            ->assertOk();
+        $this->assertDatabaseCount('jobs', $antes + 1);
+
+        $this->postJson($url, ['reacao_desejada' => 'metal'])->assertOk();
+        $this->assertDatabaseCount('jobs', $antes + 1);
+
+        $this->postJson($url, ['reacao_desejada' => 'nenhuma'])->assertOk();
+        $this->assertDatabaseCount('jobs', $antes + 1);
+
+        $this->postJson($url, ['reacao_desejada' => 'metal'])->assertOk();
+        $this->assertDatabaseCount('jobs', $antes + 2);
+
+        $notificacao = new NotificacaoInteracaoUtilizador(
+            $alvo, $causador, 'gostou',
+        );
+
+        self::assertSame([$autor->id], $notificacao->obterDestinatariosPessoais());
+        self::assertSame('Nova reação', $notificacao->toArray($autor)['titulo']);
+        self::assertTrue($notificacao->shouldSend($autor, 'database'));
+        self::assertFalse($notificacao->shouldSend($causador, 'database'));
+
+        $this->postJson($url, ['reacao_desejada' => 'metal'])->assertOk();
+        $this->postJson($url, ['reacao_desejada' => 'adoro'])->assertOk();
+        $this->assertDatabaseCount('jobs', $antes + 2);
+        self::assertTrue($notificacao->shouldSend($autor, 'database'));
+
+        $this->postJson($url, ['reacao_desejada' => 'nao_gosto'])->assertOk();
+        $this->assertDatabaseCount('jobs', $antes + 2);
+        self::assertTrue($notificacao->shouldSend($autor, 'database'));
+
+        $this->postJson($url, ['reacao_desejada' => 'nenhuma'])->assertOk();
+        self::assertFalse($notificacao->shouldSend($autor, 'database'));
+
+        $this->postJson($url, ['reacao_desejada' => 'gosto'])->assertOk();
+        $this->assertDatabaseCount('jobs', $antes + 3);
+        self::assertFalse($notificacao->shouldSend($autor, 'database'));
+
+        $novaNotificacao = new NotificacaoInteracaoUtilizador(
+            $alvo, $causador, 'gostou',
+        );
+
+        self::assertTrue($novaNotificacao->shouldSend($autor, 'database'));
+
+        $this->actingAs($autor, 'sessao')
+            ->postJson($url, ['reacao_desejada' => 'metal'])
+            ->assertOk();
+
+        $this->assertDatabaseCount('jobs', $antes + 3);
+
+        if ($alvo instanceof SeccaoMetalThursday) {
+            $alvo->tipoSeccao()->update(['exige_detalhes' => false]);
+
+            self::assertFalse($novaNotificacao->shouldSend($autor, 'database'));
+            self::assertFalse($novaNotificacao->shouldSend($autor, 'mail'));
+        }
+    }
+
+    #[Test]
+    public function falha_no_despacho_reverte_reacao_ao_conteudo(): void
+    {
+        $autor = Utilizador::factory()->create();
+        $causador = Utilizador::factory()->create();
+        $publicacao = MetalThursday::factory()->comAutor($autor)->create();
+
+        $this->simularFalhaNoDespacho();
+
+        $this->actingAs($causador, 'sessao')
+            ->postJson(route('reacoes-conteudos.definir', [
+                'tipoReagivel' => 'metal-thursday',
+                'identificadorReagivel' => $publicacao->id,
+            ]), ['reacao_desejada' => 'metal'])
+            ->assertInternalServerError();
+
+        $this->assertDatabaseMissing('reacoes_conteudos', [
+            'metal_thursday_id' => $publicacao->id,
+            'utilizador_id' => $causador->id,
+        ]);
+    }
 
     /**
      * Indica se existe uma tabela jobs temporária nesta ligação de testes.
@@ -86,12 +214,12 @@ SQL);
             DB::getDefaultConnection(),
         );
 
-        $despachante = Mockery::mock(DespachanteNotificacoes::class);
+        $despachante = $this->createMock(DespachanteNotificacoes::class);
 
         $despachante
-            ->shouldReceive('send')
-            ->once()
-            ->andThrow(
+            ->expects($this->once())
+            ->method('send')
+            ->willThrowException(
                 new RuntimeException('Falha simulada B24-25.'),
             );
 
@@ -258,21 +386,21 @@ SQL);
         $url = route('gostos.alternar', $comentario);
         // Apenas o autor do comentário recebe o gosto.
         $numeroDestinatarios = 1;
-        $antes = DB::table('jobs')->count();
+        $antes = $this->contarTrabalhosFila();
 
         $this->actingAs($utilizador, 'sessao')
             ->postJson($url)
             ->assertOk()
             ->assertJsonPath('adicionado', true);
 
-        $depoisDaAdicao = DB::table('jobs')->count();
+        $depoisDaAdicao = $this->contarTrabalhosFila();
         self::assertSame($antes + $numeroDestinatarios, $depoisDaAdicao);
 
         $this->postJson($url)
             ->assertOk()
             ->assertJsonPath('adicionado', false);
 
-        self::assertSame($depoisDaAdicao, DB::table('jobs')->count());
+        $this->assertDatabaseCount('jobs', $depoisDaAdicao);
     }
 
     #[Test]
@@ -289,20 +417,20 @@ SQL);
         ]);
         // Apenas o autor da publicação recebe a avaliação.
         $numeroDestinatarios = 1;
-        $antes = DB::table('jobs')->count();
+        $antes = $this->contarTrabalhosFila();
 
         $this->actingAs($utilizador, 'sessao')
             ->postJson($url, ['pontuacao' => '8,5'])
             ->assertOk();
 
-        $depoisDaCriacao = DB::table('jobs')->count();
+        $depoisDaCriacao = $this->contarTrabalhosFila();
         self::assertSame($antes + $numeroDestinatarios, $depoisDaCriacao);
 
         $this->postJson($url, ['pontuacao' => '8,5'])
             ->assertOk()
             ->assertJsonPath('audicao.audicao_adicionada', false);
 
-        self::assertSame($depoisDaCriacao, DB::table('jobs')->count());
+        $this->assertDatabaseCount('jobs', $depoisDaCriacao);
 
         $this->postJson(route('audicoes.alternar', [
             'tipoAudivel' => TipoEntidadeInteracao::MetalThursday->value,
@@ -316,10 +444,10 @@ SQL);
             ->assertJsonPath('avaliacao_alterada', false)
             ->assertJsonPath('audicao.audicao_adicionada', true);
 
-        self::assertSame($depoisDaCriacao, DB::table('jobs')->count());
+        $this->assertDatabaseCount('jobs', $depoisDaCriacao);
 
         $this->postJson($url, ['pontuacao' => '9,0'])->assertOk();
-        self::assertSame($depoisDaCriacao + $numeroDestinatarios, DB::table('jobs')->count());
+        $this->assertDatabaseCount('jobs', $depoisDaCriacao + $numeroDestinatarios);
     }
 
     #[Test]
@@ -336,20 +464,20 @@ SQL);
         ]);
         // Uma audição não enfileira notificações.
         $numeroDestinatarios = 0;
-        $antes = DB::table('jobs')->count();
+        $antes = $this->contarTrabalhosFila();
 
         $this->actingAs($utilizador, 'sessao')
             ->postJson($url)
             ->assertOk()
             ->assertJsonPath('marcado_como_ouvido', true);
 
-        $depoisDaAdicao = DB::table('jobs')->count();
+        $depoisDaAdicao = $this->contarTrabalhosFila();
         self::assertSame($antes + $numeroDestinatarios, $depoisDaAdicao);
 
         $this->postJson($url)
             ->assertOk()
             ->assertJsonPath('marcado_como_ouvido', false);
 
-        self::assertSame($depoisDaAdicao, DB::table('jobs')->count());
+        $this->assertDatabaseCount('jobs', $depoisDaAdicao);
     }
 }

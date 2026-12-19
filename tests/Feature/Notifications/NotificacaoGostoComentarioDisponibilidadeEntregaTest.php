@@ -75,7 +75,7 @@ final class NotificacaoGostoComentarioDisponibilidadeEntregaTest extends TestCas
     }
 
     #[Test]
-    public function reacao_alterada_para_negativa_bloqueia_entrega(): void
+    public function alterar_tipo_reacao_preserva_entrega(): void
     {
         [$publicacao, $causador, $destinatario] = $this->criarCenario();
         $comentario = $this->criarComentario($publicacao, $destinatario);
@@ -95,8 +95,7 @@ final class NotificacaoGostoComentarioDisponibilidadeEntregaTest extends TestCas
         self::assertTrue($notificacao->shouldSend($destinatario, 'database'));
 
         $reacao->update(['tipo_reacao' => 'nao_gosto']);
-        self::assertFalse($notificacao->shouldSend($destinatario, 'database'));
-        self::assertFalse($notificacao->shouldSend($destinatario, 'mail'));
+        self::assertTrue($notificacao->shouldSend($destinatario, 'database'));
     }
 
     #[Test]
