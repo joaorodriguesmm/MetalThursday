@@ -162,7 +162,7 @@ final class ControladorComentario extends Controller
             $consulta->ordenadosCronologicamente();
         } elseif ($ordenacao === 'populares') {
             $consulta
-                ->orderByDesc('quantidade_gostos')
+                ->orderByDesc('quantidade_reacoes_positivas')
                 ->ordenadosMaisRecentes();
         } else {
             $consulta->ordenadosMaisRecentes();

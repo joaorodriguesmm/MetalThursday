@@ -102,6 +102,67 @@ final class PaginacaoOrdenacaoComentariosTest extends TestCase
     }
 
     #[Test]
+    public function ordena_populares_apenas_por_reacoes_positivas(): void
+    {
+        $autor = Utilizador::factory()->create();
+        $utilizadores = Utilizador::factory()->count(3)->create();
+        $publicacao = MetalThursday::factory()->create();
+
+        $cenarios = [
+            1 => ['gosto', 'metal'],
+            2 => ['adoro', 'nao_gosto', 'nao_gosto'],
+            3 => ['excelente'],
+            4 => [],
+            5 => ['nao_gosto', 'nao_gosto', 'nao_gosto'],
+        ];
+
+        foreach ($cenarios as $dia => $reacoes) {
+            $comentario = $publicacao->comentarios()->create([
+                'utilizador_id' => $autor->id,
+                'conteudo' => "Comentário de popularidade {$dia}.",
+                'comentario_pai_id' => null,
+            ]);
+
+            $comentario->forceFill([
+                'created_at' => "2026-01-0{$dia} 12:00:00",
+            ])->save();
+
+            foreach ($reacoes as $indice => $reacao) {
+                $utilizador = $utilizadores->get($indice);
+                self::assertInstanceOf(Utilizador::class, $utilizador);
+
+                $comentario->gostos()->create([
+                    'utilizador_id' => $utilizador->id,
+                    'tipo_reacao' => $reacao,
+                ]);
+            }
+        }
+
+        $endereco = route('comentarios.indice', [
+            'tipoComentavel' => TipoEntidadeInteracao::MetalThursday->value,
+            'identificadorComentavel' => $publicacao->id,
+        ]);
+
+        $this->actingAs($autor, 'sessao');
+
+        $resposta = $this->getJson($endereco.'?ordenacao=populares')
+            ->assertOk()
+            ->assertJsonPath('ordenacao', 'populares');
+
+        $html = $resposta->json('comentarios_html');
+        self::assertIsString($html);
+
+        $anterior = -1;
+
+        foreach ([1, 3, 2, 5, 4] as $dia) {
+            $posicao = strpos($html, "Comentário de popularidade {$dia}.");
+            self::assertNotFalse($posicao);
+            self::assertGreaterThan($anterior, $posicao);
+            $anterior = $posicao;
+        }
+    }
+
+    #[Test]
     public function pagina_respostas_diretas_sem_perder_o_total(): void
     {
         $utilizador = Utilizador::factory()->create();
@@ -129,7 +190,9 @@ final class PaginacaoOrdenacaoComentariosTest extends TestCase
             ->assertJsonPath('proxima_pagina', 2)
             ->assertJsonPath('numero_respostas', 25);
 
-        self::assertCount(20, $primeira->json('respostas'));
+        $respostas = $primeira->json('respostas');
+        self::assertIsArray($respostas);
+        self::assertCount(20, $respostas);
         $this->getJson($endereco.'?pagina=2')
             ->assertOk()
             ->assertJsonPath('pagina', 2)
