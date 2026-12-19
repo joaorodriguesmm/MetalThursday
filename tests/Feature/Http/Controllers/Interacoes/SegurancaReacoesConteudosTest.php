@@ -61,6 +61,7 @@ final class SegurancaReacoesConteudosTest extends TestCase
 
         $seccao = SeccaoMetalThursday::factory()
             ->paraMetalThursday($metalThursday)
+            ->comDetalhes()
             ->create();
 
         $this->actingAs($utilizador, 'sessao');
@@ -92,6 +93,7 @@ final class SegurancaReacoesConteudosTest extends TestCase
 
         $seccao = SeccaoMetalThursday::factory()
             ->paraMetalThursday($metalThursday)
+            ->comDetalhes()
             ->create();
 
         $seccao->delete();
@@ -124,6 +126,38 @@ final class SegurancaReacoesConteudosTest extends TestCase
     }
 
     #[Test]
+    public function impede_reacoes_em_seccoes_exclusivamente_textuais(): void
+    {
+        Notification::fake();
+
+        $utilizador = Utilizador::factory()->create();
+        $metalThursday = MetalThursday::factory()->create();
+
+        $seccao = SeccaoMetalThursday::factory()
+            ->paraMetalThursday($metalThursday)
+            ->create();
+
+        $this->actingAs($utilizador, 'sessao');
+
+        $endereco = "/reacoes-conteudos/seccao-metal-thursday/{$seccao->id}";
+
+        $this->postJson($endereco, [
+            'reacao_desejada' => 'metal',
+        ])->assertNotFound();
+
+        $this->postJson($endereco, [
+            'reacao_desejada' => 'nenhuma',
+        ])->assertNotFound();
+
+        $this->getJson("{$endereco}/utilizadores")
+            ->assertNotFound();
+
+        $this->assertDatabaseCount('reacoes_conteudos', 0);
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
     public function revalida_a_suspensao_com_bloqueios_na_ordem_correta(): void
     {
         Notification::fake();
@@ -134,6 +168,7 @@ final class SegurancaReacoesConteudosTest extends TestCase
 
         $seccao = SeccaoMetalThursday::factory()
             ->paraMetalThursday($metalThursday)
+            ->comDetalhes()
             ->create();
 
         $seccao->reacoes()->create([

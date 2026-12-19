@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\View\Components\MetalThursday;
 
 use App\Enumeracoes\Interacoes\TipoEntidadeInteracao;
+use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Enumeracoes\ModoVisualizacaoLigacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\Edicao;
@@ -213,6 +214,10 @@ final class CartaoVistaCompleta extends Component
      *     identificador_conteudo: int,
      *     guardado_para_ouvir_mais_tarde: bool
      * }>>  $estadosOuvirMaisTarde
+     * @param  array<string, array<int, array{
+     *     tipoReacaoAtual: TipoReacao|null,
+     *     contagensReacoes: array<string, int>
+     * }>>  $dadosReacoesConteudos
      * @param  MetalThursday  $registoMetalThursday  MetalThursday apresentada.
      * @param  MapaInteracoesListagem|null  $interacoesListagem  Dados leves
      *                                                           exclusivos da
@@ -228,6 +233,7 @@ final class CartaoVistaCompleta extends Component
         bool $carregarComentariosAssincronamente = false,
         ?array $interacoesListagem = null,
         public readonly array $estadosOuvirMaisTarde = [],
+        public readonly array $dadosReacoesConteudos = [],
     ) {
         $this->registoMetalThursday =
             $registoMetalThursday;

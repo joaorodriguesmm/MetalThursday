@@ -34,6 +34,7 @@ final class ResumoReacoesConteudosTest extends TestCase
 
         $seccao = SeccaoMetalThursday::factory()
             ->paraMetalThursday($metalThursday)
+            ->comDetalhes()
             ->create();
 
         foreach ([$primeiro, $segundo] as $utilizador) {

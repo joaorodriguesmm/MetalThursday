@@ -21,6 +21,7 @@ use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\Musica\Artista;
 use App\Notifications\NotificacaoUtilizadorNomeado;
 use App\Resultados\MetalThursday\MetalThursdayCriada;
+use App\Servicos\Interacoes\ServicoApresentacaoReacoesConteudos;
 use App\Servicos\Interacoes\ServicoDesativacaoMencoes;
 use App\Servicos\Interacoes\ServicoEstadosOuvirMaisTarde;
 use App\Servicos\MetalThursday\ServicoConfiguracaoInterfaceMetalThursday;
@@ -174,6 +175,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         ServicoPaginacaoListagemMetalThursday $servicoPaginacaoListagem,
         ServicoInteracoesListagemMetalThursday $servicoInteracoesListagem,
         ServicoEstadosOuvirMaisTarde $servicoEstadosOuvirMaisTarde,
+        ServicoApresentacaoReacoesConteudos $servicoApresentacaoReacoesConteudos,
     ): View {
         $this->authorize(
             'viewAny',
@@ -223,6 +225,9 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
 
         /** @var list<int> $identificadoresSeccoes */
         $identificadoresSeccoes = [];
+
+        /** @var list<int> $identificadoresSeccoesReagiveis */
+        $identificadoresSeccoesReagiveis = [];
 
         if (
             $tipoVista
@@ -316,6 +321,10 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
 
                     $identificadoresSeccoes[] =
                         $seccao->id;
+
+                    if ($seccao->tipoSeccao->exige_detalhes) {
+                        $identificadoresSeccoesReagiveis[] = $seccao->id;
+                    }
                 }
             }
 
@@ -366,6 +375,12 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'seccoesSimplificadas' => $seccoesSimplificadas,
 
                 'dadosInteracoesListagem' => $dadosInteracoesListagem,
+
+                'dadosReacoesConteudos' => $servicoApresentacaoReacoesConteudos->obter(
+                    $identificadoresMetalThursdays,
+                    $identificadoresSeccoesReagiveis,
+                    $identificadorUtilizador,
+                ),
 
                 'estadosOuvirMaisTarde' => $estadosOuvirMaisTarde,
 
@@ -733,6 +748,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
     public function detalhes(
         MetalThursday $metalThursday,
         ServicoEstadosOuvirMaisTarde $servicoEstadosOuvirMaisTarde,
+        ServicoApresentacaoReacoesConteudos $servicoApresentacaoReacoesConteudos,
     ): View {
         $utilizador =
             $this->obterUtilizadorAutenticado();
@@ -760,8 +776,14 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             'seccao-metal-thursday' => [],
         ];
 
+        $dadosReacoesConteudos = [
+            'metal-thursday' => [],
+            'seccao-metal-thursday' => [],
+        ];
+
         if ($metalThursday->estaPublicada()) {
             $identificadoresSeccoes = [];
+            $identificadoresSeccoesReagiveis = [];
 
             foreach ($metalThursday->seccoes as $seccao) {
                 if (! $seccao instanceof SeccaoMetalThursday) {
@@ -771,11 +793,21 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 }
 
                 $identificadoresSeccoes[] = $seccao->id;
+
+                if ($seccao->tipoSeccao->exige_detalhes) {
+                    $identificadoresSeccoesReagiveis[] = $seccao->id;
+                }
             }
 
             $estadosOuvirMaisTarde = $servicoEstadosOuvirMaisTarde->obter(
                 [$metalThursday->id],
                 $identificadoresSeccoes,
+                $utilizador->id,
+            );
+
+            $dadosReacoesConteudos = $servicoApresentacaoReacoesConteudos->obter(
+                [$metalThursday->id],
+                $identificadoresSeccoesReagiveis,
                 $utilizador->id,
             );
         }
@@ -786,6 +818,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'metalThursday' => $metalThursday,
 
                 'estadosOuvirMaisTarde' => $estadosOuvirMaisTarde,
+
+                'dadosReacoesConteudos' => $dadosReacoesConteudos,
 
                 ...$this->obterDadosAvaliacao(),
             ],

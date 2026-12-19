@@ -362,7 +362,14 @@ class GestorInteracoes {
             ? botao.closest('.comentario')
             : null;
 
-        if (this.elementosEmProcessamento.has(comentarioEmProcessamento)) {
+        const grupoReacoes = tipo === 'definir-reacao'
+            ? ApresentadorReacoes.obterGrupoReacoes(botao)
+            : null;
+
+        if (
+            this.elementosEmProcessamento.has(comentarioEmProcessamento)
+            || this.elementosEmProcessamento.has(grupoReacoes)
+        ) {
             return;
         }
 
@@ -376,6 +383,17 @@ class GestorInteracoes {
                 === '#' + cartaoMetalThursday.id;
 
         this.audicoesPendentesPorCartao ??= new WeakMap();
+        this.reacoesPendentesPorCartao ??= new WeakMap();
+
+        const reacaoNoCartao = grupoReacoes !== null
+            && cartaoMetalThursday instanceof HTMLElement;
+
+        if (
+            reacaoNoCartao
+            && this.elementosEmProcessamento.has(cartaoMetalThursday)
+        ) {
+            return;
+        }
 
         if (
             cartaoMetalThursday instanceof HTMLElement
@@ -391,6 +409,10 @@ class GestorInteracoes {
                     eliminacaoDoCartao
                     && (
                         this.elementosEmProcessamento.has(cartaoMetalThursday)
+                        || (
+                            this.reacoesPendentesPorCartao
+                                .get(cartaoMetalThursday) ?? 0
+                        ) > 0
                         || (
                             this.audicoesPendentesPorCartao
                                 .get(cartaoMetalThursday) ?? 0
@@ -444,6 +466,20 @@ class GestorInteracoes {
             this.elementosEmProcessamento.add(comentarioEmProcessamento);
         }
 
+        if (grupoReacoes !== null) {
+            this.elementosEmProcessamento.add(grupoReacoes);
+        }
+
+        if (reacaoNoCartao) {
+            const pendentes = this.reacoesPendentesPorCartao
+                .get(cartaoMetalThursday) ?? 0;
+
+            this.reacoesPendentesPorCartao.set(
+                cartaoMetalThursday,
+                pendentes + 1,
+            );
+        }
+
         if (eliminacaoDoCartao) {
             this.elementosEmProcessamento.add(cartaoMetalThursday);
         }
@@ -495,7 +531,7 @@ class GestorInteracoes {
 
             if (tipo === 'definir-reacao') {
                 if (document.activeElement === botao) {
-                    botao.closest('[data-reacoes-comentario]')
+                    grupoReacoes
                         ?.querySelector('[data-alternador-reacoes]')
                         ?.focus({
                             preventScroll: true,
@@ -504,7 +540,7 @@ class GestorInteracoes {
 
                 const botoes = ApresentadorReacoes.obterBotoesReacao(botao);
 
-                const resumo = botao.closest('[data-reacoes-comentario]')
+                const resumo = grupoReacoes
                     ?.querySelector('[data-abrir-utilizadores-reacoes]');
 
                 if (resumo instanceof HTMLButtonElement) {
@@ -625,6 +661,22 @@ class GestorInteracoes {
 
             if (comentarioEmProcessamento !== null) {
                 this.elementosEmProcessamento.delete(comentarioEmProcessamento);
+            }
+
+            if (grupoReacoes !== null) {
+                this.elementosEmProcessamento.delete(grupoReacoes);
+            }
+
+            if (reacaoNoCartao) {
+                const restantes = (
+                    this.reacoesPendentesPorCartao.get(cartaoMetalThursday) ?? 0
+                ) - 1;
+
+                if (restantes > 0) {
+                    this.reacoesPendentesPorCartao.set(cartaoMetalThursday, restantes);
+                } else {
+                    this.reacoesPendentesPorCartao.delete(cartaoMetalThursday);
+                }
             }
 
             if (eliminacaoDoCartao) {

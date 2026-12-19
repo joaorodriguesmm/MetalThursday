@@ -98,6 +98,12 @@ final class ControladorReacaoConteudo extends Controller
                     }
                 }
 
+                $this->servicoDisponibilidadeInteracoes
+                    ->garantirSuporteInteracoesConteudo(
+                        $conteudoBloqueado,
+                        true,
+                    );
+
                 $this->servicoAcessoInteracoes
                     ->garantirAcessoAtivoComBloqueio($utilizador->id);
 
@@ -144,6 +150,9 @@ final class ControladorReacaoConteudo extends Controller
 
         $this->servicoDisponibilidadeInteracoes
             ->obterMetalThursdayPublicada($conteudo);
+
+        $this->servicoDisponibilidadeInteracoes
+            ->garantirSuporteInteracoesConteudo($conteudo);
 
         $dados = $this->servicoResumoReacoes->obterUtilizadores(
             $conteudo->reacoes()->getQuery()->toBase(),

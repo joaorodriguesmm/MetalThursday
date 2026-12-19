@@ -1248,13 +1248,17 @@ a:not(.btn) {
 /**
  * Cartões completos das MetalThursdays.
  *
- * O bloco colapsável dos comentários encontra-se depois do rodapé, pelo que
- * este não é o último filho do cartão e o Bootstrap não lhe aplica os raios
- * inferiores. O recorte no próprio cartão garante que todos os fundos internos
- * respeitam sempre os cantos exteriores.
+ * Os menus de reações podem ultrapassar os limites do cartão.
+ * Os raios inferiores do rodapé são preservados enquanto os comentários
+ * estão fechados.
  */
 .cartao-metal-thursday {
-    overflow: hidden;
+    overflow: visible;
+
+    > .card-footer:has(+ .collapse:not(.show)) {
+        border-bottom-right-radius: var(--bs-card-inner-border-radius);
+        border-bottom-left-radius: var(--bs-card-inner-border-radius);
+    }
 }
 
 /**

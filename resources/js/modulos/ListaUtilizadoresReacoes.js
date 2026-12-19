@@ -1,5 +1,6 @@
 import Dropdown from 'bootstrap/js/dist/dropdown';
 import axios from './ClienteHttp.js';
+import { obterGrupoReacoes } from './ApresentadorReacoes.js';
 
 const estados = new WeakMap();
 
@@ -83,7 +84,7 @@ function construirLista(grupo, dados) {
  * Carrega os utilizadores apenas quando a lista é solicitada.
  */
 export async function carregarLista(botao, endereco) {
-    const grupo = botao.closest('[data-reacoes-comentario]');
+    const grupo = obterGrupoReacoes(botao);
     const lista = grupo?.querySelector('[data-lista-utilizadores-reacoes]');
 
     if (!lista || !botao.isConnected || estados.has(botao)) {
@@ -146,7 +147,7 @@ export async function carregarLista(botao, endereco) {
  * Invalida resultados anteriores após uma alteração da reação.
  */
 export function invalidarLista(botaoReacao) {
-    const grupo = botaoReacao.closest('[data-reacoes-comentario]');
+    const grupo = obterGrupoReacoes(botaoReacao);
     const botao = grupo?.querySelector('[data-abrir-utilizadores-reacoes]');
     const lista = grupo?.querySelector('[data-lista-utilizadores-reacoes]');
 

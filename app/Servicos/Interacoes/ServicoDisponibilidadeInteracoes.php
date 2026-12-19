@@ -33,13 +33,31 @@ final class ServicoDisponibilidadeInteracoes
     public function garantirSuporteAvaliacaoEAudicao(
         MetalThursday|SeccaoMetalThursday $entidade,
     ): void {
-        if (
-            $entidade instanceof SeccaoMetalThursday
-            && $entidade->tipoSeccao()
-                ->where('exige_detalhes', true)
-                ->sharedLock()
-                ->first() === null
-        ) {
+        $this->garantirSuporteInteracoesConteudo($entidade, true);
+    }
+
+    /**
+     * Garante que a publicação ou secção suporta interações de conteúdo.
+     *
+     * As secções exclusivamente textuais não suportam avaliações,
+     * audições ou reações.
+     */
+    public function garantirSuporteInteracoesConteudo(
+        MetalThursday|SeccaoMetalThursday $entidade,
+        bool $bloquearTipo = false,
+    ): void {
+        if (! $entidade instanceof SeccaoMetalThursday) {
+            return;
+        }
+
+        $consulta = $entidade->tipoSeccao()
+            ->where('exige_detalhes', true);
+
+        if ($bloquearTipo) {
+            $consulta->sharedLock();
+        }
+
+        if ($consulta->first() === null) {
             throw new NotFoundHttpException;
         }
     }

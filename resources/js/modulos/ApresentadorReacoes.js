@@ -1,12 +1,22 @@
 /**
- * Obtém os controlos de reação do comentário.
+ * Obtém o grupo de reações associado ao controlo.
+ *
+ * @param {HTMLButtonElement} botao
+ * @returns {HTMLElement|null}
+ */
+export function obterGrupoReacoes(botao) {
+    return botao.closest('[data-reacoes], [data-reacoes-comentario]');
+}
+
+/**
+ * Obtém os controlos de reação do conteúdo.
  *
  * @param {HTMLButtonElement} botao
  * @returns {HTMLButtonElement[]}
  */
 export function obterBotoesReacao(botao) {
     return Array.from(
-        botao.closest('[data-reacoes-comentario]')
+        obterGrupoReacoes(botao)
             ?.querySelectorAll('button[data-tipo-interacao="definir-reacao"]')
             ?? [],
     );
@@ -19,7 +29,7 @@ export function obterBotoesReacao(botao) {
  * @returns {{reacao_desejada: string}}
  */
 export function obterDadosReacao(botao) {
-    const grupo = botao.closest('[data-reacoes-comentario]');
+    const grupo = obterGrupoReacoes(botao);
     const botoes = obterBotoesReacao(botao);
     const tipos = botoes.map((elemento) => elemento.dataset.reacao);
     const tipo = botao.dataset.reacao;
@@ -47,7 +57,7 @@ export function obterDadosReacao(botao) {
  * @returns {void}
  */
 export function aplicarReacao(botao, dados) {
-    const grupo = botao.closest('[data-reacoes-comentario]');
+    const grupo = obterGrupoReacoes(botao);
     const botoes = obterBotoesReacao(botao);
     const tipos = botoes.map((elemento) => elemento.dataset.reacao);
 
@@ -139,7 +149,7 @@ export function aplicarReacao(botao, dados) {
         'aria-label',
         selecionado
             ? `Alterar reação: ${designacao.textContent}`
-            : 'Reagir ao comentário',
+            : (grupo.dataset.labelReagir || 'Reagir ao comentário'),
     );
 
     for (const chave of tipos) {

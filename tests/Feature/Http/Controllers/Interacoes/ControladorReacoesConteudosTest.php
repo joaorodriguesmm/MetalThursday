@@ -34,6 +34,7 @@ final class ControladorReacoesConteudosTest extends TestCase
 
         $seccao = SeccaoMetalThursday::factory()
             ->paraMetalThursday($metalThursday)
+            ->comDetalhes()
             ->create();
 
         $metalThursday->reacoes()->create([

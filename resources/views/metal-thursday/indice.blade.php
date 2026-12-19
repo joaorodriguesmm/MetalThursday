@@ -105,6 +105,7 @@
                             :carregar-comentarios-assincronamente="true"
                             :interacoes-listagem="$dadosInteracoesListagem"
                             :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
+                            :dados-reacoes-conteudos="$dadosReacoesConteudos ?? []"
                         />
                     @endif
                 @empty

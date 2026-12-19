@@ -358,6 +358,11 @@
                                     :identificador-origem="$seccaoPreparada['identificador']"
                                     :nome-conteudo="$seccaoPreparada['tituloApresentacao']"
                                 />
+
+                                @include('components.reacoes-conteudo', [
+                                    'tipoReagivel' => $seccaoPreparada['tipoInteracao'],
+                                    'identificadorReagivel' => $seccaoPreparada['identificador'],
+                                ])
                             </div>
 
                             <div
@@ -581,6 +586,11 @@
                         :identificador-origem="$identificadorMetalThursday"
                         :nome-conteudo="$tituloMetalThursday"
                     />
+
+                    @include('components.reacoes-conteudo', [
+                        'tipoReagivel' => $tipoInteracaoMetalThursday,
+                        'identificadorReagivel' => $identificadorMetalThursday,
+                    ])
                 </div>
 
                 <div
