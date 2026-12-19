@@ -84,7 +84,7 @@ final class NotificacaoInteracaoUtilizadorTest extends TestCase
             ->create();
 
         $identificadorMetalThursday =
-            (int) $metalThursday->getKey();
+            $metalThursday->id;
 
         $notificacao = unserialize(
             serialize(
@@ -254,13 +254,16 @@ final class NotificacaoInteracaoUtilizadorTest extends TestCase
             $autorComentario,
         );
 
+        self::assertSame('Nova reação', $dadosAutor['titulo']);
+        self::assertSame('gostou', $dadosAutor['acao']);
+
         self::assertSame(
-            'Causador original gostou do teu comentário em MetalThursday «Contexto original».',
+            'Causador original reagiu ao teu comentário em MetalThursday «Contexto original».',
             $dadosAutor['mensagem'],
         );
 
         self::assertSame(
-            'Causador original gostou de um comentário de Autor original em MetalThursday «Contexto original».',
+            'Causador original reagiu a um comentário de Autor original em MetalThursday «Contexto original».',
             $dadosOutroDestinatario['mensagem'],
         );
 

@@ -75,6 +75,31 @@ final class NotificacaoGostoComentarioDisponibilidadeEntregaTest extends TestCas
     }
 
     #[Test]
+    public function reacao_alterada_para_negativa_bloqueia_entrega(): void
+    {
+        [$publicacao, $causador, $destinatario] = $this->criarCenario();
+        $comentario = $this->criarComentario($publicacao, $destinatario);
+
+        $reacao = $comentario->gostos()->create([
+            'utilizador_id' => $causador->getKey(),
+            'tipo_reacao' => 'gosto',
+        ]);
+
+        $notificacao = new NotificacaoInteracaoUtilizador(
+            $comentario, $causador, 'gostou',
+        );
+
+        self::assertTrue($notificacao->shouldSend($destinatario, 'database'));
+
+        $reacao->update(['tipo_reacao' => 'metal']);
+        self::assertTrue($notificacao->shouldSend($destinatario, 'database'));
+
+        $reacao->update(['tipo_reacao' => 'nao_gosto']);
+        self::assertFalse($notificacao->shouldSend($destinatario, 'database'));
+        self::assertFalse($notificacao->shouldSend($destinatario, 'mail'));
+    }
+
+    #[Test]
     public function resposta_valida_mantem_entrega_do_gosto(): void
     {
         [$publicacao, $causador, $destinatario] = $this->criarCenario();
@@ -111,7 +136,7 @@ final class NotificacaoGostoComentarioDisponibilidadeEntregaTest extends TestCas
      */
     private function criarCenario(): array
     {
-        $hoje = CarbonImmutable::now((string) config('app.timezone'))->startOfDay();
+        $hoje = CarbonImmutable::now(config()->string('app.timezone'))->startOfDay();
         $edicao = Edicao::factory()
             ->comPeriodo($hoje->subMonths(2)->startOfMonth(), $hoje->addMonths(2)->endOfMonth())
             ->create();

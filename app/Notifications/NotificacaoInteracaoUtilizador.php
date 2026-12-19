@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Enumeracoes\IdentificadorPermissaoEmail;
+use App\Enumeracoes\Interacoes\TipoReacaoComentario;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
@@ -293,6 +294,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
             $this->acao === 'gostou'
                 && $sujeito instanceof Comentario => $sujeito->gostos()
                     ->where('utilizador_id', $this->identificadorCausador)
+                    ->where('tipo_reacao', '!=', TipoReacaoComentario::NaoGosto->value)
                     ->value('id'),
 
             default => null,
@@ -389,6 +391,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
                 ->whereKey($this->identificadorRegistoAcao)
                 ->where('utilizador_id', $this->identificadorCausador)
                 ->where('comentario_id', $this->identificadorSujeito)
+                ->where('tipo_reacao', '!=', TipoReacaoComentario::NaoGosto->value)
                 ->whereIn(
                     'comentario_id',
                     Comentario::query()
@@ -708,7 +711,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
 
             'ouviu' => 'Nova audição',
 
-            'gostou' => 'Novo gosto',
+            'gostou' => 'Nova reação',
 
             'respondeu' => 'Nova resposta',
 
@@ -755,7 +758,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
             ),
 
             'gostou' => sprintf(
-                '%s gostou da %s.',
+                '%s reagiu à %s.',
                 $this->nomeCausador,
                 $this->descricaoContexto,
             ),
@@ -794,7 +797,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
         if ($eAutorComentario) {
             return match ($this->acao) {
                 'gostou' => sprintf(
-                    '%s gostou do teu comentário em %s.',
+                    '%s reagiu ao teu comentário em %s.',
                     $this->nomeCausador,
                     $this->descricaoContexto,
                 ),
@@ -816,7 +819,7 @@ final class NotificacaoInteracaoUtilizador extends NotificacaoAplicacao
 
         return match ($this->acao) {
             'gostou' => sprintf(
-                '%s gostou de um comentário de %s em %s.',
+                '%s reagiu a um comentário de %s em %s.',
                 $this->nomeCausador,
                 $this->nomeAutorComentario,
                 $this->descricaoContexto,
