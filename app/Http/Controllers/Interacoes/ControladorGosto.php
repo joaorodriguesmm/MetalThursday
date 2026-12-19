@@ -11,6 +11,7 @@ use App\Models\Interacoes\Comentario;
 use App\Models\Interacoes\Gosto;
 use App\Servicos\Interacoes\ServicoAcessoInteracoes;
 use App\Servicos\Interacoes\ServicoDisponibilidadeInteracoes;
+use App\Servicos\Interacoes\ServicoResumoReacoes;
 use App\Servicos\Notificacoes\NotificadorInteracoes;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -97,6 +98,7 @@ final class ControladorGosto extends Controller
         private readonly NotificadorInteracoes $notificadorInteracoes,
         private readonly ServicoAcessoInteracoes $servicoAcessoInteracoes,
         private readonly ServicoDisponibilidadeInteracoes $servicoDisponibilidadeInteracoes,
+        private readonly ServicoResumoReacoes $servicoResumoReacoes,
     ) {}
 
     /**
@@ -267,24 +269,12 @@ final class ControladorGosto extends Controller
             $resultado['adicionado'];
 
         if ($pedidoReacao) {
-            $contagens = $this->obterContagensReacoes($comentarioAtualizado);
-
-            $numeroPositivas = 0;
-
-            foreach (TipoReacao::cases() as $tipo) {
-                if ($tipo->ePositiva()) {
-                    $numeroPositivas += $contagens[$tipo->value];
-                }
-            }
-
-            return response()->json([
-                'adicionado' => $adicionado,
-                'tipo_reacao' => $resultado['tipo_reacao']?->value,
-                'numero_reacoes' => array_sum($contagens),
-                'numero_reacoes_positivas' => $numeroPositivas,
-                'contagens_reacoes' => $contagens,
-                'mensagem' => $adicionado ? 'Reação definida.' : 'Reação removida.',
-            ]);
+            return response()->json(
+                $this->servicoResumoReacoes->obterResumo(
+                    DB::table('gostos')->where('comentario_id', $comentarioAtualizado->id),
+                    $resultado['tipo_reacao'],
+                ),
+            );
         }
 
         $dadosIndicador =
@@ -349,36 +339,6 @@ final class ControladorGosto extends Controller
     }
 
     /**
-     * Obtém os contadores numa única consulta, sem carregar utilizadores.
-     *
-     * @return array<string, int>
-     */
-    private function obterContagensReacoes(Comentario $comentario): array
-    {
-        $contagens = [];
-
-        foreach (TipoReacao::cases() as $tipo) {
-            $contagens[$tipo->value] = 0;
-        }
-
-        $registos = DB::table('gostos')
-            ->where('comentario_id', $comentario->id)
-            ->selectRaw('tipo_reacao, COUNT(*) AS quantidade')
-            ->groupBy('tipo_reacao')
-            ->pluck('quantidade', 'tipo_reacao');
-
-        foreach ($registos as $tipo => $quantidade) {
-            if (! is_string($tipo) || ! isset($contagens[$tipo]) || ! is_numeric($quantidade)) {
-                throw new LogicException('Contagem de reações inválida.');
-            }
-
-            $contagens[$tipo] = (int) $quantidade;
-        }
-
-        return $contagens;
-    }
-
-    /**
      * Obtém os dados utilizados no indicador dos gostos.
      *
      * A mesma consulta fornece os nomes apresentados e o número total de
@@ -401,65 +361,13 @@ final class ControladorGosto extends Controller
     private function obterDadosIndicador(
         Comentario $comentario,
     ): array {
-        $nomesObtidos =
-            $comentario
-                ->gostos()
-                ->join(
-                    'utilizadores',
-                    'utilizadores.id',
-                    '=',
-                    'gostos.utilizador_id',
-                )
-                ->orderBy(
-                    'utilizadores.nome',
-                )
-                ->orderBy(
-                    'utilizadores.id',
-                )
-                ->toBase()
-                ->get([
-                    'utilizadores.nome',
-                    'gostos.tipo_reacao',
-                ])
-                ->all();
+        $dados = $this->servicoResumoReacoes->obterUtilizadores(
+            DB::table('gostos')->where('comentario_id', $comentario->id),
+            'gostos',
+        );
 
-        $nomes = [];
-        $utilizadoresPorReacao = [];
-
-        foreach (TipoReacao::cases() as $tipo) {
-            $utilizadoresPorReacao[$tipo->value] = [];
-        }
-
-        foreach ($nomesObtidos as $registo) {
-            $nome = $registo->nome;
-            $tipo = $registo->tipo_reacao;
-
-            if (! is_string($tipo) || ! isset($utilizadoresPorReacao[$tipo])) {
-                throw new LogicException('Tipo de reação persistido inválido.');
-            }
-
-            if (! is_string($nome)) {
-                throw new LogicException(
-                    'Foi encontrado um utilizador com um nome persistido inválido.',
-                );
-            }
-
-            $nomeNormalizado =
-                trim(
-                    $nome,
-                );
-
-            if ($nomeNormalizado === '') {
-                throw new LogicException(
-                    'Foi encontrado um utilizador sem um nome persistido válido.',
-                );
-            }
-
-            $nomes[] =
-                $nomeNormalizado;
-
-            $utilizadoresPorReacao[$tipo][] = $nomeNormalizado;
-        }
+        $nomes = $dados['nomes'];
+        $utilizadoresPorReacao = $dados['utilizadores_por_reacao'];
 
         $nomesEscapados =
             array_map(

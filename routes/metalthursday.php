@@ -11,6 +11,7 @@ use App\Http\Controllers\Interacoes\ControladorGosto;
 use App\Http\Controllers\Interacoes\ControladorListagemOuvirMaisTarde;
 use App\Http\Controllers\Interacoes\ControladorModeracaoDenuncias;
 use App\Http\Controllers\Interacoes\ControladorOuvirMaisTarde;
+use App\Http\Controllers\Interacoes\ControladorReacaoConteudo;
 use App\Http\Controllers\MetalThursday\ControladorEdicao;
 use App\Http\Controllers\MetalThursday\ControladorMetalThursday;
 use App\Http\Controllers\Musica\ControladorArtista;
@@ -691,6 +692,29 @@ Route::middleware([
             ->name(
                 'comentarios.utilizadores-gosto',
             );
+
+        Route::post(
+            'reacoes-conteudos/{tipoReagivel}/{identificadorReagivel}',
+            [
+                ControladorReacaoConteudo::class,
+                'definir',
+            ],
+        )
+            ->whereIn('tipoReagivel', TipoEntidadeInteracao::obterSlugs())
+            ->whereNumber('identificadorReagivel')
+            ->middleware('throttle:interacoes-escrita')
+            ->name('reacoes-conteudos.definir');
+
+        Route::get(
+            'reacoes-conteudos/{tipoReagivel}/{identificadorReagivel}/utilizadores',
+            [
+                ControladorReacaoConteudo::class,
+                'listarUtilizadores',
+            ],
+        )
+            ->whereIn('tipoReagivel', TipoEntidadeInteracao::obterSlugs())
+            ->whereNumber('identificadorReagivel')
+            ->name('reacoes-conteudos.utilizadores');
 
         /*
         |--------------------------------------------------------------------------

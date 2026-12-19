@@ -40,6 +40,7 @@ final class LimitadoresInteracoesTest extends TestCase
             'comentarios.atualizar',
             'comentarios.eliminar',
             'gostos.alternar',
+            'reacoes-conteudos.definir',
             'avaliacoes.guardar',
             'avaliacoes.eliminar',
             'audicoes.alternar',
@@ -62,6 +63,7 @@ final class LimitadoresInteracoesTest extends TestCase
             'comentarios.indice',
             'comentarios.respostas.indice',
             'comentarios.utilizadores-gosto',
+            'reacoes-conteudos.utilizadores',
             'ouvir-mais-tarde.indice',
             'ouvir-mais-tarde.lista.ocorrencias',
         ] as $nome) {
@@ -127,6 +129,14 @@ final class LimitadoresInteracoesTest extends TestCase
         $this->postJson($rotaGosto)
             ->assertStatus(Response::HTTP_TOO_MANY_REQUESTS)
             ->assertHeader('Retry-After');
+
+        $this->postJson(
+            route('reacoes-conteudos.definir', [
+                'tipoReagivel' => 'metal-thursday',
+                'identificadorReagivel' => $metalThursday->id,
+            ]),
+            ['reacao_desejada' => 'metal'],
+        )->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
 
         $this->assertDatabaseHas('gostos', [
             'comentario_id' => $comentario->id,
