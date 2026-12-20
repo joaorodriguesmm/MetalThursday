@@ -52,6 +52,8 @@ final class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->garantirAmbienteTestesSeguro();
+
         $this->configurarModelosEloquent();
         $this->configurarMapaPolimorfico();
         $this->configurarRelacoesDinamicas();
@@ -295,5 +297,32 @@ final class AppServiceProvider extends ServiceProvider
     private function configurarPaginacao(): void
     {
         Paginator::useBootstrapFive();
+    }
+
+    /**
+     * Impede operações de testes fora da base de dados exclusiva.
+     */
+    private function garantirAmbienteTestesSeguro(): void
+    {
+        if (! $this->app->environment('testing')
+            && getenv('APP_ENV') !== 'testing'
+        ) {
+            return;
+        }
+
+        if ($this->app->configurationIsCached()
+            || ! $this->app->environment('testing')
+            || config('app.env') !== 'testing'
+            || config('database.default') !== 'mariadb'
+            || config('database.connections.mariadb.database') !== 'metalthursday_testes'
+            || config('database.connections.mariadb.host') !== '127.0.0.1'
+            || ! in_array(config('database.connections.mariadb.port'), [3306, '3306'], true)
+            || ! in_array(config('database.connections.mariadb.url'), [null, ''], true)
+            || ! in_array(config('database.connections.mariadb.unix_socket'), [null, ''], true)
+        ) {
+            throw new LogicException(
+                'Ambiente de testes inseguro. A operação foi cancelada.',
+            );
+        }
     }
 }

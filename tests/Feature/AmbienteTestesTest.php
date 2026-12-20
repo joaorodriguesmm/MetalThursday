@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Providers\AppServiceProvider;
 use Illuminate\Support\Facades\DB;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -46,5 +49,35 @@ final class AmbienteTestesTest extends TestCase
             DB::connection()->getDatabaseName(),
             'A ligação ativa não utiliza a base de dados isolada dos testes.',
         );
+    }
+
+    #[Test]
+    #[DataProvider('configuracoesInseguras')]
+    public function rejeita_configuracao_insegura_antes_das_operacoes_de_testes(
+        string $chave,
+        mixed $valor,
+    ): void {
+        config([$chave => $valor]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(
+            'Ambiente de testes inseguro. A operação foi cancelada.',
+        );
+
+        (new AppServiceProvider($this->app))->boot();
+    }
+
+    public static function configuracoesInseguras(): array
+    {
+        return [
+            'base de dados de recuperação' => ['database.connections.mariadb.database', 'metalthursday_recuperacao'],
+            'base de dados de produção' => ['database.connections.mariadb.database', 'metalthursday_producao'],
+            'ligação inesperada' => ['database.default', 'sqlite'],
+            'servidor remoto' => ['database.connections.mariadb.host', '192.0.2.1'],
+            'porta inesperada' => ['database.connections.mariadb.port', 3307],
+            'URL de ligação' => ['database.connections.mariadb.url', 'mysql://localhost/metalthursday_recuperacao'],
+            'socket inesperado' => ['database.connections.mariadb.unix_socket', '/socket'],
+            'ambiente inconsistente' => ['app.env', 'production'],
+        ];
     }
 }
