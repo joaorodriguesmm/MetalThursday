@@ -324,6 +324,30 @@ final class ServicoPersistenciaMetalThursday
                     ]);
                 }
 
+                if ($dadosNormalizados['data'] !== $metalThursdayBloqueada->data->format('Y-m-d')) {
+                    $reservaCumprida = ReservaMetalThursday::query()
+                        ->where('metal_thursday_id', $metalThursdayBloqueada->id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($reservaCumprida instanceof ReservaMetalThursday) {
+                        throw ValidationException::withMessages([
+                            'data' => 'Não é possível alterar a data de uma MetalThursday que cumpriu uma reserva.',
+                        ]);
+                    }
+
+                    $reservaDestino = ReservaMetalThursday::query()
+                        ->where('data', $dadosNormalizados['data'])
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($reservaDestino instanceof ReservaMetalThursday) {
+                        throw ValidationException::withMessages([
+                            'data' => 'Não é possível transferir uma MetalThursday para uma data reservada.',
+                        ]);
+                    }
+                }
+
                 // As menções que já aguardavam o aviso inicial não devem ser
                 // antecipadas por uma edição posterior à data de publicação.
                 $mencoesIniciaisPendentes = null;

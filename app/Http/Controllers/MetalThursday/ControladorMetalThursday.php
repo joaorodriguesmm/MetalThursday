@@ -1544,7 +1544,11 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
 
             'podeSelecionarAutor' => $podeAlterarIdentidade,
 
-            'podeAlterarData' => $podeAlterarIdentidade,
+            'podeAlterarData' => $podeAlterarIdentidade
+                && (! $metalThursday instanceof MetalThursday
+                    || ! ReservaMetalThursday::query()
+                        ->where('metal_thursday_id', $metalThursday->id)
+                        ->exists()),
 
             'autorFormulario' => $metalThursday instanceof MetalThursday
                 ? $metalThursday->autor
