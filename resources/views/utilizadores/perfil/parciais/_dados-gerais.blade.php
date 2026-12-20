@@ -241,6 +241,42 @@
                 </div>
             </div>
 
+            <div class="grupo-campo-formulario mb-3">
+                <div class="form-floating">
+                    <input
+                        id="palavra-passe-atual-email"
+                        class="form-control @error('palavra_passe_atual', 'perfil') is-invalid @enderror"
+                        type="password"
+                        name="palavra_passe_atual"
+                        placeholder="Palavra-passe atual"
+                        autocomplete="current-password"
+                        maxlength="{{ App\Regras\Autenticacao\RequisitosPalavraPasse::comprimentoMaximo() }}"
+                        aria-describedby="ajuda-palavra-passe-email erro-palavra-passe-email"
+                        @error('palavra_passe_atual', 'perfil')
+                            aria-invalid="true"
+                        @enderror
+                    >
+
+                    <label for="palavra-passe-atual-email">
+                        Palavra-passe atual
+                    </label>
+                </div>
+
+                <div
+                    id="erro-palavra-passe-email"
+                    class="invalid-feedback @error('palavra_passe_atual', 'perfil') d-block @enderror"
+                    aria-live="polite"
+                >
+                    @error('palavra_passe_atual', 'perfil')
+                        {{ $message }}
+                    @enderror
+                </div>
+
+                <div id="ajuda-palavra-passe-email" class="form-text">
+                    Só é necessária se alterares o endereço de e-mail.
+                </div>
+            </div>
+
             @if (! $utilizador->hasVerifiedEmail())
                 <div
                     class="alert alert-warning py-2"

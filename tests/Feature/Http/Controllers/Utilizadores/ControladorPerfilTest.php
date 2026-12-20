@@ -342,6 +342,7 @@ final class ControladorPerfilTest extends TestCase
                     'nome' => 'Utilizador Teste',
 
                     'email' => 'novo@exemplo.pt',
+                    'palavra_passe_atual' => 'PalavraPasse#Segura2026',
                 ],
             );
 
@@ -442,6 +443,7 @@ final class ControladorPerfilTest extends TestCase
                     'nome' => 'Utilizador Teste',
 
                     'email' => 'novo@exemplo.pt',
+                    'palavra_passe_atual' => 'PalavraPasse#Segura2026',
                 ],
             );
 
@@ -562,6 +564,7 @@ final class ControladorPerfilTest extends TestCase
                     'nome' => 'Utilizador Teste',
 
                     'email' => 'novo@exemplo.pt',
+                    'palavra_passe_atual' => 'PalavraPasse#Segura2026',
                 ],
             );
 

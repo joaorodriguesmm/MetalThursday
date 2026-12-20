@@ -224,6 +224,7 @@ final class ServicoAtualizacaoPerfilTest extends TestCase
                     utilizador: $utilizador,
                     nome: 'Utilizador Teste',
                     email: 'novo@exemplo.pt',
+                    palavraPasseAtual: self::PALAVRA_PASSE,
                 );
 
         self::assertTrue(
@@ -428,6 +429,7 @@ final class ServicoAtualizacaoPerfilTest extends TestCase
                     utilizador: $utilizador,
                     nome: 'Nome Alterado',
                     email: 'ocupado@exemplo.pt',
+                    palavraPasseAtual: self::PALAVRA_PASSE,
                     fotografia: $novaFotografia,
                 );
 
@@ -882,6 +884,7 @@ final class ServicoAtualizacaoPerfilTest extends TestCase
                 utilizador: $utilizador,
                 nome: 'Nome Alterado',
                 email: 'ocupado@exemplo.pt',
+                palavraPasseAtual: self::PALAVRA_PASSE,
                 fotografia: $novaFotografia,
             );
 

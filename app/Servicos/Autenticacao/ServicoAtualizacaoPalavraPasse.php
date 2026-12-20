@@ -11,6 +11,7 @@ use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use SensitiveParameter;
@@ -140,6 +141,8 @@ final class ServicoAtualizacaoPalavraPasse
                 );
 
                 $utilizadorBloqueado->saveOrFail();
+
+                Password::broker()->deleteToken($utilizadorBloqueado);
 
                 return $utilizadorBloqueado;
             },

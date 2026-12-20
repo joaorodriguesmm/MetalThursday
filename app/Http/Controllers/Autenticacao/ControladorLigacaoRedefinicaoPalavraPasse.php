@@ -6,9 +6,14 @@ namespace App\Http\Controllers\Autenticacao;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Autenticacao\SolicitarRedefinicaoPalavraPasseRequest;
+use App\Models\Autenticacao\Utilizador;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\View\View;
+use SensitiveParameter;
+use Throwable;
 
 /**
  * Gere o pedido de envio da ligação de redefinição da palavra-passe.
@@ -54,8 +59,8 @@ final class ControladorLigacaoRedefinicaoPalavraPasse extends Controller
      * Assim, a resposta não permite distinguir entre um endereço existente,
      * um endereço desconhecido ou um pedido temporariamente limitado.
      *
-     * Exceções operacionais, como falhas do transporte de correio, não são
-     * ocultadas e permanecem entregues ao tratamento global de exceções.
+     * A emissão é transacional e o envio ocorre após a confirmação da transação.
+     * Falhas de envio são registadas sem revelar a existência da conta.
      *
      * @param  SolicitarRedefinicaoPalavraPasseRequest  $pedido  Pedido
      *                                                           validado.
@@ -73,10 +78,37 @@ final class ControladorLigacaoRedefinicaoPalavraPasse extends Controller
          * A chave `email` pertence ao contrato técnico do broker de
          * palavras-passe do Laravel.
          */
-        Password::broker()
-            ->sendResetLink([
-                'email' => $email,
-            ]);
+        DB::transaction(static function () use ($email): void {
+            $utilizadorBloqueado = Utilizador::query()
+                ->where('email', $email)
+                ->lockForUpdate()
+                ->first();
+
+            Password::broker()->sendResetLink(
+                [
+                    'email' => $email,
+                    'id' => $utilizadorBloqueado->id ?? 0,
+                ],
+                static function (
+                    Utilizador $utilizador,
+                    #[SensitiveParameter]
+                    string $token,
+                ): string {
+                    DB::afterCommit(static function () use ($utilizador, $token): void {
+                        try {
+                            $utilizador->sendPasswordResetNotification($token);
+                        } catch (Throwable $excecao) {
+                            Log::error(
+                                'Ocorreu um erro ao enviar a ligação de redefinição da palavra-passe.',
+                                ['excecao' => $excecao::class],
+                            );
+                        }
+                    });
+
+                    return Password::RESET_LINK_SENT;
+                },
+            );
+        }, 3);
 
         return to_route(
             'autenticacao.recuperar-palavra-passe',

@@ -12,6 +12,7 @@ use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -129,11 +130,17 @@ final class ControladorRedefinicaoPalavraPasse extends Controller
         $email =
             $pedido->email();
 
-        $resultado =
-            Password::broker()
+        $resultado = DB::transaction(static function () use ($email, $pedido) {
+            $utilizadorBloqueado = Utilizador::query()
+                ->where('email', $email)
+                ->lockForUpdate()
+                ->first();
+
+            return Password::broker()
                 ->reset(
                     [
                         'email' => $email,
+                        'id' => $utilizadorBloqueado->id ?? 0,
 
                         'password' => $pedido->palavraPasse(),
 
@@ -174,6 +181,7 @@ final class ControladorRedefinicaoPalavraPasse extends Controller
                         );
                     },
                 );
+        }, 3);
 
         if ($resultado === Password::PASSWORD_RESET) {
             return to_route(

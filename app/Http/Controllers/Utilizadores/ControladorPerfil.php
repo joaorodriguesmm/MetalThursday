@@ -200,6 +200,8 @@ final class ControladorPerfil extends Controller
         $disponivelParaNomeacao =
             $pedido->obterDisponibilidadeNomeacao();
 
+        $palavraPasseAtual = $pedido->validated('palavra_passe_atual');
+
         try {
             $resultado =
                 $this
@@ -210,6 +212,7 @@ final class ControladorPerfil extends Controller
                         email: $email,
                         fotografia: $fotografia,
                         disponivelParaNomeacao: $disponivelParaNomeacao,
+                        palavraPasseAtual: is_string($palavraPasseAtual) ? $palavraPasseAtual : null,
                     );
         } catch (DomainException) {
             return to_route(

@@ -13,7 +13,10 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Throwable;
 
@@ -81,6 +84,7 @@ final class ServicoAtualizacaoPerfil
         string $email,
         ?UploadedFile $fotografia = null,
         ?bool $disponivelParaNomeacao = null,
+        #[\SensitiveParameter] ?string $palavraPasseAtual = null,
     ): PerfilAtualizado {
         $identificadorUtilizador =
             $this->obterIdentificadorUtilizador(
@@ -115,6 +119,7 @@ final class ServicoAtualizacaoPerfil
                     $caminhoFotografiaNova,
                     &$caminhoFotografiaAnterior,
                     $disponivelParaNomeacao,
+                    $palavraPasseAtual,
                 ): PerfilAtualizado {
                     $utilizadorBloqueado =
                         Utilizador::query()
@@ -134,6 +139,14 @@ final class ServicoAtualizacaoPerfil
                         );
 
                     if ($emailAlterado) {
+                        if ($palavraPasseAtual === null || ! Hash::check($palavraPasseAtual, $utilizadorBloqueado->password)) {
+                            throw ValidationException::withMessages([
+                                'palavra_passe_atual' => 'Confirma a palavra-passe atual para alterar o endereço de e-mail.',
+                            ])->errorBag('perfil');
+                        }
+
+                        Password::broker()->deleteToken($utilizadorBloqueado);
+
                         $this->garantirEmailDisponivel(
                             $enderecoEmail,
                             $identificadorUtilizador,
@@ -162,6 +175,10 @@ final class ServicoAtualizacaoPerfil
                     }
 
                     $utilizadorBloqueado->saveOrFail();
+
+                    if ($emailAlterado) {
+                        Password::broker()->deleteToken($utilizadorBloqueado);
+                    }
 
                     return new PerfilAtualizado(
                         utilizador: $utilizadorBloqueado,

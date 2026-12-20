@@ -7,6 +7,7 @@ namespace App\Http\Requests\Utilizadores;
 use App\Models\Autenticacao\Utilizador;
 use App\ObjetosValor\Utilizadores\EnderecoEmail;
 use App\ObjetosValor\Utilizadores\NomeUtilizador;
+use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -157,6 +158,12 @@ final class AtualizarPerfilRequest extends FormRequest
                 ),
             ],
 
+            'palavra_passe_atual' => [
+                'nullable',
+                'string',
+                'max:'.RequisitosPalavraPasse::comprimentoMaximo(),
+            ],
+
             'disponivel_para_nomeacao' => [
                 'sometimes',
                 'boolean',
@@ -191,6 +198,9 @@ final class AtualizarPerfilRequest extends FormRequest
             'email.string' => 'O endereço de e-mail deve ser uma sequência de caracteres.',
 
             'email.unique' => 'O endereço de e-mail já está associado a outro utilizador.',
+
+            'palavra_passe_atual.string' => 'A palavra-passe atual não é válida.',
+            'palavra_passe_atual.max' => 'A palavra-passe atual não é válida.',
 
             'disponivel_para_nomeacao.boolean' => 'A disponibilidade para nomeação não é válida.',
         ];
