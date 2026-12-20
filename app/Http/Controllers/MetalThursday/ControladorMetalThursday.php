@@ -616,12 +616,27 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             MetalThursday::class,
         );
 
-        $resultadoCriacao =
-            $this->servicoPersistencia
-                ->criarComResultado(
-                    $pedido->validated(),
-                    $this->obterUtilizadorAutenticado(),
-                );
+        $identificadorUtilizador = $this->obterIdentificadorUtilizadorAutenticado();
+        $dados = $pedido->validated();
+
+        $resultadoCriacao = DB::transaction(
+            function () use ($identificadorUtilizador, $dados): MetalThursdayCriada {
+                $utilizador = Utilizador::query()
+                    ->whereKey($identificadorUtilizador)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $utilizador instanceof Utilizador
+                    || ! $utilizador->temAcessoAtivo()
+                    || ! $utilizador->eSuperAdministrador()
+                ) {
+                    abort(Response::HTTP_FORBIDDEN);
+                }
+
+                return $this->servicoPersistencia->criarComResultado($dados, $utilizador);
+            },
+            self::TENTATIVAS_TRANSACAO,
+        );
 
         return $this->responderCriacao(
             $pedido,
@@ -917,6 +932,10 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                     );
                 }
 
+                if (! $utilizador->temAcessoAtivo()) {
+                    abort(Response::HTTP_FORBIDDEN);
+                }
+
                 Gate::forUser($utilizador)->authorize(
                     'update',
                     $metalThursdayBloqueada,
@@ -972,8 +991,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
     /**
      * Elimina logicamente uma MetalThursday.
      *
-     * A autorização é verificada antes de abrir a transação. O registo é
-     * novamente obtido e bloqueado imediatamente antes da eliminação.
+     * A autorização é repetida dentro da transação com o registo e o
+     * utilizador novamente obtidos e bloqueados.
      *
      * @param  Request  $pedido  Pedido HTTP.
      * @param  MetalThursday  $metalThursday  MetalThursday eliminada.
@@ -990,9 +1009,12 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             $metalThursday,
         );
 
+        $identificadorUtilizador = $this->obterIdentificadorUtilizadorAutenticado();
+
         DB::transaction(
             function () use (
                 $metalThursday,
+                $identificadorUtilizador,
             ): void {
                 $metalThursdayBloqueada =
                     MetalThursday::query()
@@ -1002,7 +1024,16 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                $this->authorize(
+                $utilizador = Utilizador::query()
+                    ->whereKey($identificadorUtilizador)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $utilizador instanceof Utilizador || ! $utilizador->temAcessoAtivo()) {
+                    abort(Response::HTTP_FORBIDDEN);
+                }
+
+                Gate::forUser($utilizador)->authorize(
                     'delete',
                     $metalThursdayBloqueada,
                 );

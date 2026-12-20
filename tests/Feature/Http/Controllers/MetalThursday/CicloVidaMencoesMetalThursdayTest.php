@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Controllers\MetalThursday;
 
+use App\Enumeracoes\PapelUtilizador;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
@@ -95,7 +96,8 @@ final class CicloVidaMencoesMetalThursdayTest extends TestCase
                 $servico->sincronizar($comentario, $autor, $mencoes);
             }
         });
-        $this->actingAs($autor, 'sessao')->deleteJson(route('metal-thursday.eliminar', $publicacao))->assertNoContent();
+        $superadministrador = Utilizador::factory()->comPapel(PapelUtilizador::SuperAdministrador)->create();
+        $this->actingAs($superadministrador, 'sessao')->deleteJson(route('metal-thursday.eliminar', $publicacao))->assertNoContent();
         $this->assertSoftDeleted('metal_thursdays', ['id' => $publicacao->id]);
         self::assertSame(2, DB::table('mencoes_comentarios')->whereNotNull('removida_em')->count());
         self::assertSame(1, DB::table('mencoes_comentarios')->whereNull('removida_em')->count());

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -2570,14 +2571,74 @@ final class ControladorMetalThursdayTest extends TestCase
     }
 
     /**
-     * Confirma que o criador pode eliminar logicamente a MetalThursday.
+     * Confirma que a autorização é reavaliada após alterações à conta.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function criador_elimina_metal_thursday(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function alteracao_de_acesso_durante_pedido_impede_eliminacao(bool $suspender): void
     {
-        $criador = $this->criarUtilizador();
+        $ator = Utilizador::factory()
+            ->comPapel(PapelUtilizador::SuperAdministrador)
+            ->create();
+        $criador = $suspender ? $ator : $this->criarUtilizador();
+        $responsavel = Utilizador::factory()
+            ->comPapel(PapelUtilizador::SuperAdministrador)
+            ->create();
+
+        $this->actingAs($criador, 'sessao');
+        $metalThursday = $this->criarMetalThursday($this->criarEdicao(), $criador, '2026-01-01');
+        $this->actingAs($ator, 'sessao');
+
+        $acessoAlterado = false;
+
+        Gate::after(static function (
+            Utilizador $utilizador,
+            string $capacidade,
+            ?bool $autorizado,
+            array $argumentos,
+        ) use ($ator, $responsavel, $metalThursday, $suspender, &$acessoAlterado): void {
+            $recurso = $argumentos[0] ?? null;
+
+            if ($acessoAlterado
+                || $capacidade !== 'delete'
+                || $autorizado !== true
+                || $utilizador->id !== $ator->id
+                || ! $recurso instanceof MetalThursday
+                || $recurso->id !== $metalThursday->id
+            ) {
+                return;
+            }
+
+            $acessoAlterado = DB::table('utilizadores')
+                ->where('id', $ator->id)
+                ->update($suspender ? [
+                    'suspenso_em' => now(),
+                    'motivo_suspensao' => 'Suspensão durante o pedido.',
+                    'suspenso_por_id' => $responsavel->id,
+                ] : [
+                    'papel' => PapelUtilizador::Utilizador->value,
+                ]) === 1;
+        });
+
+        $this->deleteJson(route('metal-thursday.eliminar', $metalThursday))
+            ->assertForbidden();
+
+        self::assertTrue($acessoAlterado);
+        $this->assertNotSoftDeleted('metal_thursdays', ['id' => $metalThursday->id]);
+    }
+
+    /**
+     * Confirma que o superadministrador pode eliminar logicamente a MetalThursday.
+     *
+     * @since 2.0.0
+     */
+    #[Test]
+    public function superadministrador_elimina_metal_thursday(): void
+    {
+        $criador = Utilizador::factory()->comPapel(PapelUtilizador::SuperAdministrador)->create();
 
         $this->actingAs(
             $criador,

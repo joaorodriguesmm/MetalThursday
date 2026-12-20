@@ -120,6 +120,10 @@ final class ServicoPreparacaoMetalThursday
                     return null;
                 }
 
+                if ($this->obterResponsavelElegivel((int) $identificadorResponsavel) === null) {
+                    return null;
+                }
+
                 $rascunho =
                     RascunhoMetalThursday::query()
                         ->where(
@@ -208,7 +212,6 @@ final class ServicoPreparacaoMetalThursday
                 $identificadorReserva,
                 $identificadorResponsavel,
                 $dados,
-                $responsavel,
             ): ?MetalThursdayCriada {
                 $reservaBloqueada =
                     ReservaMetalThursday::query()
@@ -230,6 +233,12 @@ final class ServicoPreparacaoMetalThursday
                     return null;
                 }
 
+                $responsavelBloqueado = $this->obterResponsavelElegivel((int) $identificadorResponsavel);
+
+                if ($responsavelBloqueado === null) {
+                    return null;
+                }
+
                 $rascunho = RascunhoMetalThursday::query()
                     ->where('reserva_metal_thursday_id', $reservaBloqueada->getKey())
                     ->lockForUpdate()
@@ -243,7 +252,7 @@ final class ServicoPreparacaoMetalThursday
                     $this->servicoPersistencia
                         ->criarComResultado(
                             $dados,
-                            $responsavel,
+                            $responsavelBloqueado,
                         );
 
                 RascunhoMetalThursday::query()
@@ -257,6 +266,28 @@ final class ServicoPreparacaoMetalThursday
             },
             self::TENTATIVAS_TRANSACAO,
         );
+    }
+
+    /**
+     * Revalida o responsável dentro da transação de preparação.
+     *
+     * @since 2.0.0
+     */
+    private function obterResponsavelElegivel(int $identificador): ?Utilizador
+    {
+        $responsavel = Utilizador::query()
+            ->whereKey($identificador)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $responsavel instanceof Utilizador
+            || ! $responsavel->temAcessoAtivo()
+            || $responsavel->eSuperAdministrador()
+        ) {
+            return null;
+        }
+
+        return $responsavel;
     }
 
     /**

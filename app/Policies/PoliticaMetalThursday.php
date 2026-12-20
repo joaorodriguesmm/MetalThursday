@@ -17,7 +17,7 @@ use App\Models\MetalThursday\MetalThursday;
  * A criação administrativa pertence exclusivamente ao superadministrador.
  * Os restantes utilizadores preparam publicações através das suas reservas.
  * Depois da publicação, os administradores também podem editar.
- * A eliminação e restauração obedecem às regras de autorização.
+ * A eliminação fica exclusivamente reservada ao superadministrador.
  *
  * @since 1.0.0
  */
@@ -167,28 +167,17 @@ final class PoliticaMetalThursday
     }
 
     /**
-     * Determina se o utilizador pode eliminar uma MetalThursday.
+     * Reserva a eliminação ao superadministrador.
      *
-     * O nome permanece em inglês por corresponder à capacidade convencional
-     * utilizada pelo Laravel.
+     * O superadministrador é autorizado pelo método before.
      *
-     * @param  Utilizador  $utilizador  Utilizador autenticado.
-     * @param  MetalThursday  $metalThursday  MetalThursday a eliminar.
-     * @return bool Verdadeiro quando o utilizador criou o registo.
-     *
-     * @since 1.0.0
+     * @since 2.0.0
      */
     public function delete(
         Utilizador $utilizador,
         MetalThursday $metalThursday,
     ): bool {
-        return (
-            ! $utilizador->possuiPrivilegiosAdministrativos()
-            || $metalThursday->estaPublicada()
-        ) && $this->utilizadorECriador(
-            $utilizador,
-            $metalThursday,
-        );
+        return false;
     }
 
     /**
