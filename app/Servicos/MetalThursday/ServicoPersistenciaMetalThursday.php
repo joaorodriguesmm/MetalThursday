@@ -969,11 +969,17 @@ final class ServicoPersistenciaMetalThursday
                 return;
             }
 
-            $lancamento =
-                $this->servicoLancamentos->sincronizar(
+            try {
+                $lancamento = $this->servicoLancamentos->sincronizar(
                     $dados,
                     $tipoSeccao,
+                    $seccao,
                 );
+            } catch (InvalidArgumentException $erro) {
+                throw ValidationException::withMessages([
+                    'seccoes.'.($ordem - SeccaoMetalThursday::ORDEM_MINIMA).'.lancamento' => $erro->getMessage(),
+                ]);
+            }
 
             $seccao
                 ->lancamento()

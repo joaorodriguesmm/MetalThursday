@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Servicos\MetalThursday;
 
 use App\Enumeracoes\TipoLancamento;
+use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\FaixaLancamento;
 use App\Models\Musica\Lancamento;
@@ -174,6 +175,7 @@ final class ServicoPersistenciaLancamentoSecao
     public function sincronizar(
         array $dadosSecao,
         TipoSeccao $tipoSeccao,
+        ?SeccaoMetalThursday $seccao = null,
     ): Lancamento {
         if ($tipoSeccao->identificador !== 'lancamento') {
             throw new InvalidArgumentException(
@@ -230,6 +232,50 @@ final class ServicoPersistenciaLancamentoSecao
                 throw new InvalidArgumentException(
                     'Foi indicado um lançamento inexistente ou indisponível.',
                 );
+            }
+
+            $referencias = DB::table('seccoes_metal_thursday')
+                ->where('lancamento_id', $lancamento->id);
+
+            if ($seccao !== null && $seccao->exists) {
+                $referencias->where('id', '<>', $seccao->id);
+            }
+
+            if ($referencias->lockForUpdate()->first(['id']) !== null) {
+                $mensagem = 'Não é possível alterar um lançamento associado a outras secções.';
+
+                $faixas = $lancamento->faixas()
+                    ->with('musica')
+                    ->get()
+                    ->values();
+
+                if (
+                    $lancamento->titulo !== $dadosLancamentoNormalizados['titulo']
+                    || $lancamento->tipo !== $dadosLancamentoNormalizados['tipo']
+                    || $lancamento->ano_original !== $dadosLancamentoNormalizados['ano_original']
+                    || $faixas->count() !== count($dadosLancamentoNormalizados['faixas'])
+                ) {
+                    throw new InvalidArgumentException($mensagem);
+                }
+
+                foreach ($dadosLancamentoNormalizados['faixas'] as $indice => $dadosFaixa) {
+                    $faixa = $faixas->get($indice);
+
+                    if (
+                        ! $faixa instanceof FaixaLancamento
+                        || $faixa->id !== $dadosFaixa['id']
+                        || (
+                            $dadosFaixa['musica_id'] !== null
+                            && $faixa->musica_id !== $dadosFaixa['musica_id']
+                        )
+                        || $faixa->musica?->titulo !== $dadosFaixa['titulo']
+                        || $faixa->posicao !== $dadosFaixa['posicao']
+                    ) {
+                        throw new InvalidArgumentException($mensagem);
+                    }
+                }
+
+                return $lancamento;
             }
         }
 

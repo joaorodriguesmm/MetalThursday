@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Servicos\MetalThursday;
 
 use App\Enumeracoes\TipoLancamento;
+use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\FaixaLancamento;
 use App\Models\Musica\Lancamento;
@@ -503,5 +504,89 @@ final class ServicoPersistenciaLancamentoSecaoTest extends TestCase
                 'lancamento_id' => $outroLancamento->getKey(),
             ],
         );
+    }
+
+    #[Test]
+    public function protege_lancamento_associado_a_outra_seccao(): void
+    {
+        $tipo = TipoSeccao::factory()
+            ->comDados('lancamento', 'Lançamento', 'Lançamento musical.')
+            ->comDetalhes()
+            ->create();
+
+        $lancamento = Lancamento::factory()->create([
+            'titulo' => 'Álbum original',
+            'tipo' => TipoLancamento::AlbumEstudio,
+            'ano_original' => 2020,
+        ]);
+
+        $musica = Musica::factory()->create([
+            'titulo' => 'Música original',
+        ]);
+
+        $faixa = FaixaLancamento::factory()->create([
+            'lancamento_id' => $lancamento->id,
+            'musica_id' => $musica->id,
+            'ordem' => 1,
+            'posicao' => '1',
+        ]);
+
+        $seccao = SeccaoMetalThursday::factory()
+            ->comDetalhes()
+            ->doTipo($tipo)
+            ->create([
+                'lancamento_id' => $lancamento->id,
+                'titulo' => $lancamento->titulo,
+            ]);
+
+        $servico = app(ServicoPersistenciaLancamentoSecao::class);
+
+        $dados = [
+            'titulo' => 'Álbum original',
+            'tipo' => TipoLancamento::AlbumEstudio,
+            'ano_original' => 2020,
+            'faixas' => [[
+                'id' => $faixa->id,
+                'musica_id' => $musica->id,
+                'titulo' => 'Música original',
+                'posicao' => '1',
+            ]],
+        ];
+
+        $reutilizado = DB::transaction(fn (): Lancamento => $servico->sincronizar([
+            'lancamento_id' => $lancamento->id,
+            'lancamento' => $dados,
+        ], $tipo));
+
+        self::assertSame($lancamento->id, $reutilizado->id);
+
+        foreach ([
+            array_replace($dados, ['titulo' => 'Título adulterado']),
+            array_replace($dados, ['faixas' => []]),
+        ] as $alteracao) {
+            try {
+                DB::transaction(fn (): Lancamento => $servico->sincronizar([
+                    'lancamento_id' => $lancamento->id,
+                    'lancamento' => $alteracao,
+                ], $tipo));
+
+                self::fail('Era esperada a rejeição da alteração.');
+            } catch (InvalidArgumentException $erro) {
+                self::assertSame(
+                    'Não é possível alterar um lançamento associado a outras secções.',
+                    $erro->getMessage(),
+                );
+            }
+        }
+
+        self::assertSame('Álbum original', $lancamento->fresh()?->titulo);
+        self::assertSame(1, $lancamento->faixas()->count());
+
+        DB::transaction(fn (): Lancamento => $servico->sincronizar([
+            'lancamento_id' => $lancamento->id,
+            'lancamento' => array_replace($dados, ['titulo' => 'Álbum corrigido']),
+        ], $tipo, $seccao));
+
+        self::assertSame('Álbum corrigido', $lancamento->fresh()?->titulo);
     }
 }
