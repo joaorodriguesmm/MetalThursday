@@ -238,6 +238,7 @@ build.
 Depois da publicação devem ser confirmados, pelo menos:
 
 ```bash
+php artisan metalthursday:validar-producao
 php artisan schedule:list
 php artisan migrate:status
 php artisan queue:failed
