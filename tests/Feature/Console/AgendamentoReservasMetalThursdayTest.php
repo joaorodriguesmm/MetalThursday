@@ -64,16 +64,20 @@ final class AgendamentoReservasMetalThursdayTest extends TestCase
 
         CarbonImmutable::setTestNow(
             CarbonImmutable::parse(
-                '2026-08-21 00:00:00',
+                '2026-08-22 02:00:00',
                 'Europe/Lisbon',
             ),
         );
 
         try {
             $this->executarAgendamentoSemanal();
+            $this->executarAgendamentoSemanal();
         } finally {
             CarbonImmutable::setTestNow();
         }
+
+        $this->assertDatabaseCount('reservas_metal_thursday', 2);
+        Notification::assertCount(1);
 
         $this->assertDatabaseHas(
             'reservas_metal_thursday',
@@ -331,7 +335,7 @@ final class AgendamentoReservasMetalThursdayTest extends TestCase
         );
 
         self::assertSame(
-            '0 0 * * 5',
+            '0 * * * 0,1,2,3,5,6',
             $evento->expression,
         );
 
@@ -345,6 +349,9 @@ final class AgendamentoReservasMetalThursdayTest extends TestCase
         self::assertTrue(
             $evento->withoutOverlapping,
         );
+
+        self::assertSame(60, $evento->expiresAt);
+        self::assertTrue($evento->isDue($this->app));
 
         $evento->run(
             $this->app,

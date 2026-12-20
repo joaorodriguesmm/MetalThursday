@@ -27,7 +27,7 @@ final class AgendamentoPublicacoesMetalThursdayTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * Confirma que o agendamento da meia-noite processa uma publicação cuja
+     * Confirma que o agendamento recupera uma publicação pendente cuja
      * data chegou sem antecipar uma MetalThursday futura.
      *
      * O teste valida também a frequência, o fuso horário e a proteção contra
@@ -36,7 +36,7 @@ final class AgendamentoPublicacoesMetalThursdayTest extends TestCase
      * @since 2.0.0
      */
     #[Test]
-    public function agendamento_da_meia_noite_notifica_apenas_publicacoes_elegiveis(): void
+    public function agendamento_recupera_publicacoes_pendentes_sem_duplicar(): void
     {
         Notification::fake();
 
@@ -82,12 +82,13 @@ final class AgendamentoPublicacoesMetalThursdayTest extends TestCase
 
         CarbonImmutable::setTestNow(
             CarbonImmutable::parse(
-                '2026-08-27 00:00:00',
+                '2026-08-27 00:05:00',
                 'Europe/Lisbon',
             ),
         );
 
         try {
+            $this->executarAgendamentoPublicacoes();
             $this->executarAgendamentoPublicacoes();
         } finally {
             CarbonImmutable::setTestNow();
@@ -155,7 +156,7 @@ final class AgendamentoPublicacoesMetalThursdayTest extends TestCase
         );
 
         self::assertSame(
-            '0 0 * * *',
+            '*/5 * * * *',
             $evento->expression,
         );
 
@@ -169,6 +170,9 @@ final class AgendamentoPublicacoesMetalThursdayTest extends TestCase
         self::assertTrue(
             $evento->withoutOverlapping,
         );
+
+        self::assertSame(60, $evento->expiresAt);
+        self::assertTrue($evento->isDue($this->app));
 
         $evento->run(
             $this->app,

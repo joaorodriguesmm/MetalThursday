@@ -183,12 +183,14 @@ e consultar os respetivos registos.
 O scheduler utiliza o fuso horário configurado em `APP_TIMEZONE`. Atualmente
 estão definidas as seguintes tarefas:
 
-- notificações de publicações: diariamente às 00:00;
-- criação semanal de reservas: sexta-feira às 00:00;
+- notificações de publicações: a cada cinco minutos;
+- criação semanal de reservas: de hora a hora, de sexta-feira a quarta-feira;
 - lembretes de tarefas do dia: diariamente às 08:00;
 - lembretes de atrasos: diariamente às 08:05.
 
 As quatro tarefas utilizam `withoutOverlapping()`.
+
+As tarefas de publicação e reservas utilizam um limite de bloqueio de 60 minutos. As tarefas de lembretes mantêm o limite predefinido.
 
 Por predefinição, os bloqueios de sobreposição podem permanecer até
 24 horas. Se uma execução terminar inesperadamente, verificar primeiro

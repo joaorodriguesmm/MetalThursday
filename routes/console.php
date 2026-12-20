@@ -24,13 +24,11 @@ Schedule::call(
     ->name(
         'publicacoes-metal-thursday:notificar',
     )
-    ->dailyAt(
-        '00:00',
-    )
+    ->everyFiveMinutes()
     ->timezone(
         $fusoHorario,
     )
-    ->withoutOverlapping();
+    ->withoutOverlapping(60);
 
 Schedule::call(
     new ExecutarReservaSemanalMetalThursday,
@@ -38,14 +36,11 @@ Schedule::call(
     ->name(
         'reservas-metal-thursday:criar-semanal',
     )
-    ->weeklyOn(
-        5,
-        '00:00',
-    )
+    ->cron('0 * * * 0,1,2,3,5,6')
     ->timezone(
         $fusoHorario,
     )
-    ->withoutOverlapping();
+    ->withoutOverlapping(60);
 
 Schedule::call(
     new ExecutarLembreteTarefasMetalThursday,
