@@ -219,13 +219,28 @@
                             </summary>
                             <ol class="list-unstyled mt-2 mb-0">
                                 @foreach ($seccaoPreparada['faixas'] as $faixa)
+                                    @php
+                                        $estadoFavoritoFaixa = $interacoesDisponiveis
+                                            ? ($estadosFavoritosMusicas[$seccaoPreparada['identificador']][$faixa['musicaId']] ?? null)
+                                            : null;
+                                    @endphp
                                     <li
-                                        class="faixa-lancamento d-grid gap-2 mb-1"
+                                        @class([
+                                            'faixa-lancamento d-grid gap-2 mb-1',
+                                            'faixa-lancamento-com-favorito' => $estadoFavoritoFaixa !== null,
+                                        ])
                                         data-faixa-id="{{ $faixa['identificador'] }}"
                                         data-musica-id="{{ $faixa['musicaId'] }}"
                                     >
                                         <span class="text-body-secondary">{{ $faixa['posicao'] }}</span>
                                         <span>{{ $faixa['titulo'] }}</span>
+                                        <x-metal-thursday.botao-favorito-musica
+                                            :estado="$estadoFavoritoFaixa"
+                                            :identificador-seccao="$seccaoPreparada['identificador']"
+                                            :identificador-musica="$faixa['musicaId']"
+                                            :nome-musica="$faixa['titulo']"
+                                            :compacto="true"
+                                        />
                                     </li>
                                 @endforeach
                             </ol>
@@ -378,6 +393,15 @@
                                     :identificador-origem="$seccaoPreparada['identificador']"
                                     :nome-conteudo="$seccaoPreparada['tituloApresentacao']"
                                 />
+
+                                @if ($seccaoPreparada['tipoSeccao'] === 'musica' && $seccaoPreparada['modelo']->musica_id !== null)
+                                    <x-metal-thursday.botao-favorito-musica
+                                        :estado="$estadosFavoritosMusicas[$seccaoPreparada['identificador']][$seccaoPreparada['modelo']->musica_id] ?? null"
+                                        :identificador-seccao="$seccaoPreparada['identificador']"
+                                        :identificador-musica="$seccaoPreparada['modelo']->musica_id"
+                                        :nome-musica="$seccaoPreparada['tituloApresentacao']"
+                                    />
+                                @endif
 
                                 @include('components.reacoes-conteudo', [
                                     'tipoReagivel' => $seccaoPreparada['tipoInteracao'],

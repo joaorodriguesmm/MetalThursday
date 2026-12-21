@@ -1531,6 +1531,11 @@ a.mencao-utilizador {
 .faixa-lancamento {
     grid-template-columns: 4ch minmax(0, 1fr);
 
+    &.faixa-lancamento-com-favorito {
+        grid-template-columns: 4ch minmax(0, 1fr) auto;
+        align-items: center;
+    }
+
     > span {
         overflow-wrap: anywhere;
     }
