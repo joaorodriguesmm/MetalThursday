@@ -23,6 +23,7 @@ use App\Notifications\NotificacaoUtilizadorNomeado;
 use App\Resultados\MetalThursday\MetalThursdayCriada;
 use App\Servicos\Interacoes\ServicoApresentacaoReacoesConteudos;
 use App\Servicos\Interacoes\ServicoDesativacaoMencoes;
+use App\Servicos\Interacoes\ServicoEstadosFavoritosMusicas;
 use App\Servicos\Interacoes\ServicoEstadosOuvirMaisTarde;
 use App\Servicos\MetalThursday\ServicoConfiguracaoInterfaceMetalThursday;
 use App\Servicos\MetalThursday\ServicoControlosListagemMetalThursday;
@@ -175,6 +176,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
         ServicoPaginacaoListagemMetalThursday $servicoPaginacaoListagem,
         ServicoInteracoesListagemMetalThursday $servicoInteracoesListagem,
         ServicoEstadosOuvirMaisTarde $servicoEstadosOuvirMaisTarde,
+        ServicoEstadosFavoritosMusicas $servicoEstadosFavoritosMusicas,
         ServicoApresentacaoReacoesConteudos $servicoApresentacaoReacoesConteudos,
     ): View {
         $this->authorize(
@@ -383,6 +385,13 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 ),
 
                 'estadosOuvirMaisTarde' => $estadosOuvirMaisTarde,
+
+                'estadosFavoritosMusicas' => $tipoVista === ServicoParametrosListagemMetalThursday::VISTA_SIMPLIFICADA
+                    ? []
+                    : $servicoEstadosFavoritosMusicas->obter(
+                        $identificadoresSeccoes,
+                        $identificadorUtilizador,
+                    ),
 
                 'configuracaoListagemMetalThursday' => $this
                     ->servicoConfiguracaoInterface
@@ -763,6 +772,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
     public function detalhes(
         MetalThursday $metalThursday,
         ServicoEstadosOuvirMaisTarde $servicoEstadosOuvirMaisTarde,
+        ServicoEstadosFavoritosMusicas $servicoEstadosFavoritosMusicas,
         ServicoApresentacaoReacoesConteudos $servicoApresentacaoReacoesConteudos,
     ): View {
         $utilizador =
@@ -796,6 +806,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             'seccao-metal-thursday' => [],
         ];
 
+        $estadosFavoritosMusicas = [];
+
         if ($metalThursday->estaPublicada()) {
             $identificadoresSeccoes = [];
             $identificadoresSeccoesReagiveis = [];
@@ -820,6 +832,11 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 $utilizador->id,
             );
 
+            $estadosFavoritosMusicas = $servicoEstadosFavoritosMusicas->obter(
+                $identificadoresSeccoes,
+                $utilizador->id,
+            );
+
             $dadosReacoesConteudos = $servicoApresentacaoReacoesConteudos->obter(
                 [$metalThursday->id],
                 $identificadoresSeccoesReagiveis,
@@ -835,6 +852,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'estadosOuvirMaisTarde' => $estadosOuvirMaisTarde,
 
                 'dadosReacoesConteudos' => $dadosReacoesConteudos,
+
+                'estadosFavoritosMusicas' => $estadosFavoritosMusicas,
 
                 ...$this->obterDadosAvaliacao(),
             ],

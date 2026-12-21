@@ -52,6 +52,7 @@
         :registo-metal-thursday="$metalThursday"
         :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
         :dados-reacoes-conteudos="$dadosReacoesConteudos ?? []"
+        :estados-favoritos-musicas="$estadosFavoritosMusicas ?? []"
         data-endereco-localizacao-comentario="{{ route('comentarios.localizacao') }}"
         data-identificador-metal-thursday="{{ $metalThursday->id }}"
         class="mb-0"

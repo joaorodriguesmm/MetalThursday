@@ -106,6 +106,7 @@
                             :interacoes-listagem="$dadosInteracoesListagem"
                             :estados-ouvir-mais-tarde="$estadosOuvirMaisTarde ?? []"
                             :dados-reacoes-conteudos="$dadosReacoesConteudos ?? []"
+                            :estados-favoritos-musicas="$estadosFavoritosMusicas ?? []"
                         />
                     @endif
                 @empty

@@ -220,6 +220,7 @@ final class CartaoVistaCompleta extends Component
      *     tipoReacaoAtual: TipoReacao|null,
      *     contagensReacoes: array<string, int>
      * }>>  $dadosReacoesConteudos
+     * @param  array<int, array<int, bool>>  $estadosFavoritosMusicas  Estados por secção e música.
      * @param  MetalThursday  $registoMetalThursday  MetalThursday apresentada.
      * @param  MapaInteracoesListagem|null  $interacoesListagem  Dados leves
      *                                                           exclusivos da
@@ -236,6 +237,7 @@ final class CartaoVistaCompleta extends Component
         ?array $interacoesListagem = null,
         public readonly array $estadosOuvirMaisTarde = [],
         public readonly array $dadosReacoesConteudos = [],
+        public readonly array $estadosFavoritosMusicas = [],
     ) {
         $this->registoMetalThursday =
             $registoMetalThursday;
