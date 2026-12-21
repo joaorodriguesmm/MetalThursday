@@ -10,6 +10,9 @@ import InicializadorTooltips
 import NavegadorComentarios
     from '../modulos/NavegadorComentarios';
 
+import navegarParaMusicaFavorita
+    from '../modulos/NavegadorMusicasFavoritas';
+
 /**
  * Configura os comportamentos da página de detalhes de uma MetalThursday.
  *
@@ -29,6 +32,9 @@ function iniciarPaginaDetalhesMetalThursday() {
     const gestorComentarios = new InicializadorComentarios();
 
     void new NavegadorComentarios(gestorComentarios).navegar();
+
+    navegarParaMusicaFavorita();
+    window.addEventListener('hashchange', navegarParaMusicaFavorita);
 }
 
 if (document.readyState === 'loading') {

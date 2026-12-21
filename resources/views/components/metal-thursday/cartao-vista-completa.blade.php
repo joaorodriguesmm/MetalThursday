@@ -206,7 +206,14 @@
                         </p>
                     @endif
 
-                    <h3 class="h6">
+                    <h3
+                        class="h6"
+                        @if ($seccaoPreparada['tipoSeccao'] === 'musica')
+                            id="musica-seccao-{{ $seccaoPreparada['identificador'] }}"
+                            data-destino-favorito
+                            tabindex="-1"
+                        @endif
+                    >
                         <strong>
                             @include('components.metal-thursday._nomes-artistas', ['artistas' => $seccaoPreparada['artistas']]){{ $seccaoPreparada['complementoTitulo'] }}
                         </strong>
@@ -229,6 +236,9 @@
                                             'faixa-lancamento d-grid gap-2 mb-1',
                                             'faixa-lancamento-com-favorito' => $estadoFavoritoFaixa !== null,
                                         ])
+                                        id="faixa-{{ $seccaoPreparada['identificador'] }}-{{ $faixa['identificador'] }}"
+                                        data-destino-favorito
+                                        tabindex="-1"
                                         data-faixa-id="{{ $faixa['identificador'] }}"
                                         data-musica-id="{{ $faixa['musicaId'] }}"
                                     >

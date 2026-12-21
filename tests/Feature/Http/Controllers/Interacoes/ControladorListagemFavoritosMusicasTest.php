@@ -178,6 +178,10 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
 
         $lancamento = $this->criarLancamento([$faixa, $partilhada, $partilhada]);
         $origemLancamento = $this->criarSeccao($publicacao, $lancamento, 3);
+        $faixaExclusiva = FaixaLancamento::query()
+            ->where('lancamento_id', $lancamento->id)
+            ->where('musica_id', $faixa->id)
+            ->firstOrFail();
 
         $this->criarFavorito($faixa, Utilizador::factory()->create());
 
@@ -189,11 +193,11 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
             ->assertSeeText('Primeira edição')
             ->assertSeeText('Segunda edição')
             ->assertDontSeeText('Música da segunda edição')
-            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemIndividual->id)
-            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemPartilhada->id)
-            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemLancamento->id)
+            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#musica-seccao-'.$origemIndividual->id)
+            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#musica-seccao-'.$origemPartilhada->id)
+            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#faixa-'.$origemLancamento->id.'-'.$faixaExclusiva->id)
             ->assertSeeText($lancamento->titulo)
-            ->assertDontSee(route('metal-thursday.detalhes', $outraPublicacao->id).'#seccao-'.$origemOutraEdicao->id);
+            ->assertDontSee(route('metal-thursday.detalhes', $outraPublicacao->id).'#musica-seccao-'.$origemOutraEdicao->id);
 
         $html = $resposta->getContent();
         self::assertIsString($html);
@@ -205,6 +209,12 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
 
         $resposta->assertDontSee('data-favorito-id="'.$semOrigem->id.'"', false);
 
+        $this->get(route('metal-thursday.detalhes', $publicacao->id))
+            ->assertOk()
+            ->assertSeeHtml('id="musica-seccao-'.$origemIndividual->id.'"')
+            ->assertSeeHtml('id="faixa-'.$origemLancamento->id.'-'.$faixaExclusiva->id.'"')
+            ->assertSeeHtml('<details class="mt-3" data-lista-faixas>');
+
         $this->get(route('musicas-favoritas.indice', ['edicao_id' => $segunda->id]))
             ->assertOk()
             ->assertSee('data-favorito-id="'.$favoritoPartilhado->id.'"', false)
@@ -215,8 +225,8 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
         $this->get(route('musicas-favoritas.indice'))
             ->assertOk()
             ->assertSee('data-favorito-id="'.$semOrigem->id.'"', false)
-            ->assertSee(route('metal-thursday.detalhes', $outraPublicacao->id).'#seccao-'.$origemOutraEdicao->id)
-            ->assertDontSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemPartilhada->id);
+            ->assertSee(route('metal-thursday.detalhes', $outraPublicacao->id).'#musica-seccao-'.$origemOutraEdicao->id)
+            ->assertDontSee(route('metal-thursday.detalhes', $publicacao->id).'#musica-seccao-'.$origemPartilhada->id);
     }
 
     #[Test]

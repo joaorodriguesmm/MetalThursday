@@ -1527,6 +1527,14 @@ a.mencao-utilizador {
     }
 }
 
+// Destino de uma ligação da lista pessoal de favoritos.
+[data-destino-favorito]:target {
+    outline: 2px solid var(--bs-warning-text-emphasis);
+    outline-offset: 3px;
+    border-radius: var(--bs-border-radius-sm);
+    scroll-margin-top: 5rem;
+}
+
 // Alinhamento das posições e dos títulos das faixas.
 .faixa-lancamento {
     grid-template-columns: 4ch minmax(0, 1fr);

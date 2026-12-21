@@ -159,12 +159,43 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
 
             await expect(page.locator('[data-favorito-id]')).toHaveCount(1);
             await expect(page.getByRole('link', { name: 'Consultar MetalThursday' }))
-                .toHaveAttribute('href', new RegExp(`/metal-thursday/${dados.publicacao_a}#seccao-`, 'u'));
+                .toHaveAttribute('href', new RegExp(`/metal-thursday/${dados.publicacao_a}#musica-seccao-${dados.seccao_individual}$`, 'u'));
             await expect(pesquisa).toHaveValue(`Musica comum ${dados.sufixo}`);
             await validarAcessibilidade(page);
 
             await page.getByRole('link', { name: 'Limpar tudo', exact: true }).click();
             await expect(page.locator('[data-favorito-id]')).toHaveCount(3);
+        });
+
+        await test.step('navegar diretamente para uma musica e uma faixa favorita', async () => {
+            const individual = page.getByRole('article').filter({
+                hasText: `Musica comum ${dados.sufixo}`,
+            });
+
+            await individual.getByRole('link', { name: 'Consultar MetalThursday' }).click();
+            await expect(page.locator(`#musica-seccao-${dados.seccao_individual}`))
+                .toBeFocused();
+            await expect(page.locator('details[data-lista-faixas]'))
+                .toHaveJSProperty('open', false);
+
+            await page.goto('/musicas-favoritas');
+
+            const exclusiva = page.getByRole('article').filter({
+                hasText: `Faixa exclusiva ${dados.sufixo}`,
+            });
+
+            await exclusiva.getByRole('link', { name: 'Consultar MetalThursday' }).click();
+
+            await expect(page.locator('details[data-lista-faixas]'))
+                .toHaveJSProperty('open', true);
+
+            const destino = page.locator('details[data-lista-faixas] li:target');
+            await expect(destino).toHaveAttribute('data-musica-id', String(dados.musica_faixa));
+            await expect(destino).toBeFocused();
+            await expect(destino).toBeInViewport();
+            await expect(destino).toHaveCSS('outline-style', 'solid');
+
+            await page.goto('/musicas-favoritas');
         });
 
         await test.step('filtrar por edicao e remover diretamente na listagem', async () => {

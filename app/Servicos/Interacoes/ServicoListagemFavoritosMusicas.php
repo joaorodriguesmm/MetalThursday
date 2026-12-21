@@ -100,7 +100,7 @@ final class ServicoListagemFavoritosMusicas
      *
      *
      * @param  list<int>  $identificadores
-     * @return array<int, array{metal_thursday_id: int, seccao_id: int, data: string, lancamento: ?string}>
+     * @return array<int, array{metal_thursday_id: int, seccao_id: int, faixa_id: int|null, data: string, lancamento: ?string}>
      */
     public function obterOrigens(array $identificadores, ?int $identificadorEdicao): array
     {
@@ -112,6 +112,7 @@ final class ServicoListagemFavoritosMusicas
             ->orderByDesc('data')
             ->orderByDesc('metal_thursday_id')
             ->orderBy('seccao_id')
+            ->orderBy('faixa_id')
             ->get();
 
         $resultado = [];
@@ -122,6 +123,7 @@ final class ServicoListagemFavoritosMusicas
             $resultado[$identificador] ??= [
                 'metal_thursday_id' => (int) $registo->metal_thursday_id,
                 'seccao_id' => (int) $registo->seccao_id,
+                'faixa_id' => $registo->faixa_id === null ? null : (int) $registo->faixa_id,
                 'data' => (string) $registo->data,
                 'lancamento' => $registo->lancamento === null ? null : (string) $registo->lancamento,
             ];
@@ -165,7 +167,7 @@ final class ServicoListagemFavoritosMusicas
             ->where('t.identificador', 'musica')
             ->whereNull('m.deleted_at')
             ->select('m.id as musica_id', 's.id as seccao_id', 'p.id as metal_thursday_id', 'p.data')
-            ->selectRaw('NULL as lancamento');
+            ->selectRaw('NULL as lancamento, NULL as faixa_id');
 
         $faixas = (clone $origens)
             ->join('lancamentos as l', 'l.id', '=', 's.lancamento_id')
@@ -174,7 +176,7 @@ final class ServicoListagemFavoritosMusicas
             ->where('t.identificador', 'lancamento')
             ->whereNull('l.deleted_at')
             ->whereNull('m.deleted_at')
-            ->select('m.id as musica_id', 's.id as seccao_id', 'p.id as metal_thursday_id', 'p.data', 'l.titulo as lancamento');
+            ->select('m.id as musica_id', 's.id as seccao_id', 'p.id as metal_thursday_id', 'p.data', 'l.titulo as lancamento', 'f.id as faixa_id');
 
         if ($identificadores !== null) {
             $individuais->whereIntegerInRaw('m.id', $identificadores);

@@ -205,7 +205,7 @@
                         @if ($origem !== null)
                             <a
                                 class="btn btn-sm btn-primary"
-                                href="{{ route('metal-thursday.detalhes', $origem['metal_thursday_id']) }}#seccao-{{ $origem['seccao_id'] }}"
+                                href="{{ route('metal-thursday.detalhes', $origem['metal_thursday_id']) }}#{{ $origem['faixa_id'] === null ? 'musica-seccao-'.$origem['seccao_id'] : 'faixa-'.$origem['seccao_id'].'-'.$origem['faixa_id'] }}"
                                 aria-describedby="titulo-favorito-{{ $registo->id }}"
                             >
                                 <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
