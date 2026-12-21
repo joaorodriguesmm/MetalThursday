@@ -479,12 +479,12 @@ final class ServicoImportacaoLancamentoTest extends TestCase
     }
 
     /**
-     * Confirma que um artista Discogs já existente não é associado.
+     * Confirma que um artista Discogs já existente é associado.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function nao_associa_artista_discogs_ja_existente(): void
+    public function associa_artista_discogs_ja_existente(): void
     {
         $artista =
             Artista::factory()
@@ -520,10 +520,8 @@ final class ServicoImportacaoLancamentoTest extends TestCase
             );
 
         self::assertSame(
-            0,
-            $lancamento
-                ->artistas()
-                ->count(),
+            [$artista->id],
+            $lancamento->artistas()->get()->modelKeys(),
         );
 
         self::assertSame(
@@ -780,12 +778,12 @@ final class ServicoImportacaoLancamentoTest extends TestCase
     }
 
     /**
-     * Confirma que um artista existente indicado na faixa não é associado.
+     * Confirma que um artista existente indicado na faixa é associado.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function nao_associa_artista_existente_indicado_na_faixa(): void
+    public function associa_artista_existente_indicado_na_faixa(): void
     {
         $artista =
             Artista::factory()
@@ -834,10 +832,8 @@ final class ServicoImportacaoLancamentoTest extends TestCase
                 ->musica;
 
         self::assertSame(
-            0,
-            $musica
-                ->artistas()
-                ->count(),
+            [$artista->id],
+            $musica->artistas()->get()->modelKeys(),
         );
 
         self::assertSame(
@@ -990,13 +986,15 @@ final class ServicoImportacaoLancamentoTest extends TestCase
     }
 
     /**
-     * Confirma que artistas da Release não são associados às faixas.
+     * Confirma a herança do crédito de um lançamento com um único artista.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function nao_associa_artistas_do_lancamento_a_faixa(): void
+    public function associa_artista_unico_do_lancamento_a_faixa(): void
     {
+        $artista = Artista::factory()->create(['discogs_id' => 18839]);
+
         Http::fake([
             'https://api.discogs.com/releases/249504' => Http::response(
                 [
@@ -1036,35 +1034,29 @@ final class ServicoImportacaoLancamentoTest extends TestCase
                 ->musica;
 
         self::assertSame(
-            0,
-            $musica
-                ->artistas()
-                ->count(),
+            [$artista->id],
+            $musica->artistas()->get()->modelKeys(),
         );
 
         self::assertSame(
-            0,
-            $lancamento
-                ->artistas()
-                ->count(),
+            [$artista->id],
+            $lancamento->artistas()->get()->modelKeys(),
         );
 
-        $this->assertDatabaseMissing(
-            'artistas',
-            [
-                'discogs_id' => 18839,
-            ],
-        );
+        $this->assertDatabaseCount('artistas', 1);
     }
 
     /**
-     * Confirma que artistas próprios da faixa também são ignorados.
+     * Confirma a prevalência dos créditos próprios da faixa.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function nao_associa_artistas_proprios_da_faixa(): void
+    public function privilegia_artistas_proprios_da_faixa(): void
     {
+        $principal = Artista::factory()->create(['discogs_id' => 18839]);
+        $convidado = Artista::factory()->create(['discogs_id' => 987654]);
+
         Http::fake([
             'https://api.discogs.com/releases/249504' => Http::response(
                 [
@@ -1111,23 +1103,87 @@ final class ServicoImportacaoLancamentoTest extends TestCase
                 ->musica;
 
         self::assertSame(
-            0,
-            $musica
-                ->artistas()
-                ->count(),
+            [$convidado->id],
+            $musica->artistas()->get()->modelKeys(),
         );
 
         self::assertSame(
-            0,
-            $lancamento
-                ->artistas()
-                ->count(),
+            [$principal->id],
+            $lancamento->artistas()->get()->modelKeys(),
         );
 
         self::assertSame(
-            0,
+            2,
             Artista::query()
                 ->count(),
         );
+    }
+
+    #[Test]
+    public function completa_creditos_ao_reimportar_sem_duplicar_musicas(): void
+    {
+        Http::fake([
+            'https://api.discogs.com/releases/249504' => Http::response([
+                'id' => 249504,
+                'title' => 'Álbum de exemplo',
+                'year' => 2020,
+                'formats' => [['name' => 'CD', 'descriptions' => ['Album']]],
+                'artists' => [['id' => 18839, 'name' => 'Principal']],
+                'tracklist' => [
+                    ['position' => '1', 'type_' => 'track', 'title' => 'Primeira'],
+                    ['position' => '2', 'type_' => 'track', 'title' => 'Segunda', 'artists' => [['id' => 987654, 'name' => 'Convidado']]],
+                    ['position' => '3', 'type_' => 'track', 'title' => 'Terceira', 'artists' => [['name' => 'Crédito inválido']]],
+                ],
+            ]),
+        ]);
+
+        $servico = app(ServicoImportacaoLancamento::class);
+        $lancamento = $servico->importar(249504);
+        $ids = $lancamento->faixas()->pluck('musica_id')->all();
+
+        $principal = Artista::factory()->create(['discogs_id' => 18839]);
+        $convidado = Artista::factory()->create(['discogs_id' => 987654]);
+
+        $servico->importarComSugestoes(249504);
+        $servico->importarComSugestoes(249504);
+
+        $faixas = $lancamento->faixas()->with('musica.artistas')->get();
+        self::assertSame($ids, $faixas->pluck('musica_id')->all());
+        self::assertSame([$principal->id], $lancamento->artistas()->get()->modelKeys());
+        self::assertSame([$principal->id], $faixas[0]->musica->artistas->modelKeys());
+        self::assertSame([$convidado->id], $faixas[1]->musica->artistas->modelKeys());
+        self::assertCount(0, $faixas[2]->musica->artistas);
+        $this->assertDatabaseCount('musicas', 3);
+        $this->assertDatabaseCount('artista_lancamento', 1);
+        $this->assertDatabaseCount('artista_musica', 2);
+    }
+
+    #[Test]
+    public function nao_inventa_creditos_em_lancamento_com_varios_artistas(): void
+    {
+        $primeiro = Artista::factory()->create(['discogs_id' => 18839]);
+        $segundo = Artista::factory()->create(['discogs_id' => 987654]);
+
+        Http::fake([
+            'https://api.discogs.com/releases/249504' => Http::response([
+                'id' => 249504,
+                'title' => 'Split',
+                'artists' => [
+                    ['id' => 18839, 'name' => 'Primeiro'],
+                    ['id' => 987654, 'name' => 'Segundo'],
+                ],
+                'tracklist' => [
+                    ['position' => '1', 'type_' => 'track', 'title' => 'Sem crédito'],
+                ],
+            ]),
+        ]);
+
+        $lancamento = app(ServicoImportacaoLancamento::class)->importar(249504);
+
+        self::assertEqualsCanonicalizing(
+            [$primeiro->id, $segundo->id],
+            $lancamento->artistas()->get()->modelKeys(),
+        );
+        self::assertCount(0, $lancamento->faixas()->firstOrFail()->musica->artistas);
     }
 }

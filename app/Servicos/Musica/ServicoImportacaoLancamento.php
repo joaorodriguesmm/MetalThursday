@@ -135,7 +135,7 @@ final class ServicoImportacaoLancamento
             throw new RuntimeException('O Discogs devolveu uma edição diferente da solicitada.');
         }
 
-        if ($lancamento === null) {
+        if ($lancamento === null || $dados !== null) {
             $lancamento = $this->importar(
                 $identificadorDiscogs,
                 $validarAutorizacao,
@@ -195,9 +195,8 @@ final class ServicoImportacaoLancamento
      * Na primeira importação são persistidos o lançamento, a sugestão de tipo,
      * o ano original fiável e as respetivas ocorrências na tracklist.
      *
-     * Os artistas devolvidos pelo Discogs são deliberadamente ignorados. A
-     * associação de artistas ao MetalThursday continua a ser uma decisão
-     * manual do utilizador e não altera o catálogo automaticamente.
+     * Os créditos do Discogs são associados aos artistas ativos existentes
+     * através dos respetivos identificadores externos. Não são criados artistas.
      *
      * @param  int  $identificadorDiscogs  Identificador da Release Discogs.
      * @param  (Closure(): void)|null  $validarAutorizacao
@@ -221,6 +220,7 @@ final class ServicoImportacaoLancamento
 
         if (
             $validarAutorizacao === null
+            && $dadosPrecarregados === null
             && $existente instanceof Lancamento
             && ! $existente->trashed()
             && ! $this->necessitaMetadadosExternos(
@@ -230,16 +230,18 @@ final class ServicoImportacaoLancamento
             return $existente;
         }
 
-        $dados = null;
+        $dados = $dadosPrecarregados;
 
         if (
-            ! $existente instanceof Lancamento
-            || $this->necessitaMetadadosExternos(
-                $existente,
-            )
+            $dados === null
+            && (! $existente instanceof Lancamento
+                || $this->necessitaMetadadosExternos($existente))
         ) {
-            $dados = $dadosPrecarregados
-                ?? $this->discogs->obterLancamento($identificadorDiscogs);
+            $dados = $this->discogs->obterLancamento($identificadorDiscogs);
+        }
+
+        if ($dados !== null && $dados['discogs_release_id'] !== $identificadorDiscogs) {
+            throw new RuntimeException('O Discogs devolveu uma edição diferente da solicitada.');
         }
 
         try {
@@ -390,6 +392,8 @@ final class ServicoImportacaoLancamento
             $lancamento->saveOrFail();
         }
 
+        $this->associarArtistas($lancamento, $dados);
+
         return $lancamento;
     }
 
@@ -437,6 +441,76 @@ final class ServicoImportacaoLancamento
             $faixa->saveOrFail();
         }
 
+        $this->associarArtistas($lancamento, $dados);
+
         return $lancamento;
+    }
+
+    /**
+     * Associa créditos conhecidos sem remover relações existentes nem alterar
+     * a tracklist. Em reimportações, apenas considera ocorrências inequívocas.
+     *
+     * @param  DadosLancamentoDiscogs  $dados
+     */
+    private function associarArtistas(Lancamento $lancamento, array $dados): void
+    {
+        $idsDiscogs = array_column($dados['artistas'], 'discogs_id');
+
+        foreach ($dados['faixas'] as $dadosFaixa) {
+            $idsDiscogs = array_merge($idsDiscogs, array_column($dadosFaixa['artistas'], 'discogs_id'));
+        }
+
+        if ($idsDiscogs === []) {
+            return;
+        }
+
+        $mapaArtistas = Artista::query()
+            ->whereIn('discogs_id', array_unique($idsDiscogs))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->pluck('id', 'discogs_id')
+            ->all();
+
+        $idsArtistasLancamento = array_values(array_intersect_key(
+            $mapaArtistas,
+            array_flip(array_column($dados['artistas'], 'discogs_id')),
+        ));
+
+        if ($idsArtistasLancamento !== []) {
+            $lancamento->artistas()->syncWithoutDetaching($idsArtistasLancamento);
+        }
+
+        $faixas = $lancamento->faixas()->with('musica')->get()->keyBy('ordem');
+
+        foreach ($dados['faixas'] as $dadosFaixa) {
+            $faixa = $faixas->get($dadosFaixa['ordem']);
+
+            if (
+                ! $faixa instanceof FaixaLancamento
+                || $faixa->posicao !== $dadosFaixa['posicao']
+                || $faixa->musica->titulo !== $dadosFaixa['titulo']
+                || $faixa->musica->trashed()
+            ) {
+                continue;
+            }
+
+            $creditos = $dadosFaixa['artistas'];
+
+            if ($creditos === [] && ! ($dadosFaixa['creditos_proprios_invalidos'] ?? false)) {
+                // Não atribuir uma faixa a todos os artistas de um split ou compilação.
+                if (count($dados['artistas']) === 1) {
+                    $creditos = $dados['artistas'];
+                }
+            }
+
+            $idsArtistas = array_values(array_intersect_key(
+                $mapaArtistas,
+                array_flip(array_column($creditos, 'discogs_id')),
+            ));
+
+            if ($idsArtistas !== []) {
+                $faixa->musica->artistas()->syncWithoutDetaching($idsArtistas);
+            }
+        }
     }
 }

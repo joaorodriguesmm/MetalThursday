@@ -156,4 +156,41 @@ final class ServicoIdentidadeMusicalTest extends TestCase
 
         self::assertSame(21, Musica::query()->where('titulo', 'Orion')->count());
     }
+
+    #[Test]
+    public function nao_atribui_faixas_importadas_ao_artista_do_lancamento(): void
+    {
+        $principal = Artista::factory()->create();
+        $convidado = Artista::factory()->create();
+        $lancamento = Lancamento::factory()->create(['discogs_release_id' => 123]);
+        $lancamento->artistas()->attach($principal->id);
+
+        $musica = Musica::factory()->create(['titulo' => 'Orion']);
+        $musica->artistas()->attach($convidado->id);
+        $semCredito = Musica::factory()->create(['titulo' => 'Orion']);
+
+        foreach ([$musica, $semCredito] as $indice => $registo) {
+            FaixaLancamento::factory()->create([
+                'lancamento_id' => $lancamento->id,
+                'musica_id' => $registo->id,
+                'ordem' => $indice + 1,
+            ]);
+        }
+
+        $tipo = TipoSeccao::factory()->comDetalhes()->create([
+            'identificador' => 'lancamento',
+        ]);
+        SeccaoMetalThursday::factory()
+            ->comDetalhes($principal)
+            ->doTipo($tipo)
+            ->create(['lancamento_id' => $lancamento->id]);
+
+        $servico = app(ServicoIdentidadeMusical::class);
+
+        self::assertCount(0, $servico->obterCandidatas($principal->id, 'Orion'));
+        self::assertSame(
+            [$musica->id],
+            $servico->obterCandidatas($convidado->id, 'Orion')->modelKeys(),
+        );
+    }
 }

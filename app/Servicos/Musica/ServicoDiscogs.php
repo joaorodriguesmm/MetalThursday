@@ -35,6 +35,7 @@ use RuntimeException;
  *         titulo: string,
  *         posicao: string|null,
  *         ordem: int,
+ *         creditos_proprios_invalidos?: bool,
  *         artistas: list<array{
  *             discogs_id: int,
  *             nome: string
@@ -699,6 +700,7 @@ final class ServicoDiscogs
      *     titulo: string,
      *     posicao: string|null,
      *     ordem: int,
+     *     creditos_proprios_invalidos?: bool,
      *     artistas: list<array{
      *         discogs_id: int,
      *         nome: string
@@ -730,6 +732,7 @@ final class ServicoDiscogs
      *     titulo: string,
      *     posicao: string|null,
      *     ordem: int,
+     *     creditos_proprios_invalidos?: bool,
      *     artistas: list<array{
      *         discogs_id: int,
      *         nome: string
@@ -800,20 +803,21 @@ final class ServicoDiscogs
                 }
             }
 
-            $resultado[] = [
-                'titulo' => trim(
-                    $titulo,
-                ),
+            $creditosOriginais = $faixa['artists'] ?? [];
+            $creditos = $this->normalizarArtistas($creditosOriginais);
 
+            $dadosFaixa = [
+                'titulo' => trim($titulo),
                 'posicao' => $posicao,
-
                 'ordem' => $ordem,
-
-                'artistas' => $this->normalizarArtistas(
-                    $faixa['artists']
-                        ?? [],
-                ),
+                'artistas' => $creditos,
             ];
+
+            if ($creditos === [] && $creditosOriginais !== []) {
+                $dadosFaixa['creditos_proprios_invalidos'] = true;
+            }
+
+            $resultado[] = $dadosFaixa;
 
             $ordem++;
         }

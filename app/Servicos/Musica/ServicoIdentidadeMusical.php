@@ -94,11 +94,17 @@ final class ServicoIdentidadeMusical
             ->where('artista_id', $identificadorArtista)
             ->select('musica_id');
 
+        // Os créditos das faixas importadas são independentes dos do lançamento.
+        // A inferência fica reservada aos lançamentos manuais sem crédito próprio.
+        $semCreditoProprio = DB::table('artista_musica')->select('musica_id');
+
         $porLancamentos = DB::table('faixas_lancamento as f')
             ->join('lancamentos as l', 'l.id', '=', 'f.lancamento_id')
             ->join('artista_lancamento as a', 'a.lancamento_id', '=', 'l.id')
             ->where('a.artista_id', $identificadorArtista)
             ->whereNull('l.deleted_at')
+            ->whereNull('l.discogs_release_id')
+            ->whereNotIn('f.musica_id', $semCreditoProprio)
             ->select('f.musica_id');
 
         $porSeccoesMusicais = DB::table('seccoes_metal_thursday as s')
@@ -123,6 +129,8 @@ final class ServicoIdentidadeMusical
             ->where('t.exige_detalhes', true)
             ->whereNull('s.deleted_at')
             ->whereNull('l.deleted_at')
+            ->whereNull('l.discogs_release_id')
+            ->whereNotIn('f.musica_id', $semCreditoProprio)
             ->whereIn(
                 's.metal_thursday_id',
                 MetalThursday::query()->publicadas()->select('id'),
