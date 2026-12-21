@@ -1,0 +1,250 @@
+import { execFileSync } from 'node:child_process';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+function prepararDados(...argumentos) {
+    return JSON.parse(execFileSync('php', [
+        'tests/Support/Processos/PrepararFavoritosMusicas.php',
+        ...argumentos,
+    ], {
+        encoding: 'utf8',
+        timeout: 60000,
+    }));
+}
+
+async function autenticar(page, email) {
+    await page.goto('/entrar');
+
+    await page.getByLabel('E-mail *', { exact: true }).fill(email);
+    await page.getByLabel('Palavra-passe *', { exact: true })
+        .fill('PalavraPasse#2026');
+
+    await page.getByRole('button', {
+        name: 'Iniciar sessão',
+        exact: true,
+    }).click();
+
+    await expect(page).not.toHaveURL(/\/entrar$/u);
+}
+
+function obterBotao(page, musica, seccao = null) {
+    const origem = seccao === null
+        ? ''
+        : `[data-identificador-seccao="${seccao}"]`;
+
+    return page.locator(
+        `button[data-botao-favorito-musica][data-identificador-musica="${musica}"]${origem}`,
+    );
+}
+
+async function verificarEstado(botao, favorita) {
+    await expect(botao).toBeEnabled();
+    await expect(botao).toHaveAttribute('aria-pressed', String(favorita));
+    await expect(botao).toHaveAttribute('data-estado-favorito', String(favorita));
+
+    await expect(botao.locator('[data-icone-favorito-musica]'))
+        .toHaveClass(favorita ? /(?:^|\s)bi-star-fill(?:\s|$)/u : /(?:^|\s)bi-star(?:\s|$)/u);
+
+    await expect(botao).toHaveClass(favorita ? /\bbtn-primary\b/u : /\bbtn-secondary\b/u);
+}
+
+async function filtrarEdicao(page, edicao) {
+    await page.getByLabel('Edição', { exact: true })
+        .selectOption(String(edicao));
+
+    await page.getByRole('button', {
+        name: 'Aplicar',
+        exact: true,
+    }).click();
+
+    await expect(page.getByLabel('Edição', { exact: true }))
+        .toHaveValue(String(edicao));
+}
+
+async function validarAcessibilidade(page) {
+    const resultados = await new AxeBuilder({ page }).analyze();
+
+    expect(resultados.violations).toEqual([]);
+}
+
+test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
+    page,
+    browser,
+}, testInfo) => {
+    test.setTimeout(180000);
+
+    const dados = prepararDados('preparar');
+
+    try {
+        await test.step('adicionar e remover a musica nas duas origens', async () => {
+            await autenticar(page, dados.email_lista);
+            await page.goto(`/metal-thursday/${dados.publicacao_a}`);
+
+            const listaFaixas = page.locator('details[data-lista-faixas]');
+            await expect(listaFaixas).toHaveCount(1);
+            await expect(listaFaixas).toHaveJSProperty('open', false);
+            await listaFaixas.locator('summary').click();
+
+            const individual = obterBotao(page, dados.musica_comum, dados.seccao_individual);
+            const faixa = obterBotao(page, dados.musica_comum, dados.seccao_lancamento);
+            const exclusiva = obterBotao(page, dados.musica_faixa, dados.seccao_lancamento);
+
+            await verificarEstado(individual, false);
+            await verificarEstado(faixa, false);
+            await verificarEstado(exclusiva, false);
+
+            await individual.click();
+            await verificarEstado(individual, true);
+            await verificarEstado(faixa, true);
+            await verificarEstado(exclusiva, false);
+
+            await faixa.click();
+            await verificarEstado(individual, false);
+            await verificarEstado(faixa, false);
+
+            await faixa.click();
+            await verificarEstado(individual, true);
+            await verificarEstado(faixa, true);
+
+            await exclusiva.click();
+            await verificarEstado(exclusiva, true);
+
+            await page.reload();
+            await expect(listaFaixas).toHaveJSProperty('open', false);
+            await listaFaixas.locator('summary').click();
+
+            await verificarEstado(individual, true);
+            await verificarEstado(faixa, true);
+            await verificarEstado(exclusiva, true);
+        });
+
+        await test.step('adicionar uma musica de outra edicao e abrir a lista pessoal', async () => {
+            await page.goto(`/metal-thursday/${dados.publicacao_b}`);
+
+            const outra = obterBotao(page, dados.musica_outra);
+            await verificarEstado(outra, false);
+            await outra.click();
+            await verificarEstado(outra, true);
+
+            const ligacao = page.getByRole('link', {
+                name: 'Músicas favoritas',
+                exact: true,
+            });
+
+            if (! await ligacao.isVisible()) {
+                await page.getByRole('button', {
+                    name: 'Abrir ou fechar a navegação principal',
+                }).click();
+            }
+
+            await ligacao.click();
+            await expect(page).toHaveURL(/\/musicas-favoritas$/u);
+
+            await expect(page.getByRole('heading', {
+                name: 'Músicas favoritas',
+                level: 1,
+            })).toBeVisible();
+
+            await expect(page.locator('[data-favorito-id]')).toHaveCount(3);
+            await expect(page.getByRole('article').filter({
+                hasText: `Musica comum ${dados.sufixo}`,
+            })).toHaveCount(1);
+
+            await validarAcessibilidade(page);
+        });
+
+        await test.step('filtrar por edicao e remover diretamente na listagem', async () => {
+            await filtrarEdicao(page, dados.edicao_a);
+            await expect(page.locator('[data-favorito-id]')).toHaveCount(2);
+            await expect(page.getByText(`Musica outra edicao ${dados.sufixo}`, {
+                exact: true,
+            })).toHaveCount(0);
+
+            const cartao = page.getByRole('article').filter({
+                hasText: `Musica comum ${dados.sufixo}`,
+            });
+
+            const remover = cartao.getByRole('button', {
+                name: 'Remover dos favoritos',
+                exact: true,
+            });
+
+            await expect(remover).toHaveAccessibleDescription(
+                `Musica comum ${dados.sufixo}`,
+            );
+
+            await remover.click();
+
+            await expect(page.getByLabel('Edição', { exact: true }))
+                .toHaveValue(String(dados.edicao_a));
+
+            await expect(page.locator('[data-favorito-id]')).toHaveCount(1);
+            await expect(cartao).toHaveCount(0);
+
+            await filtrarEdicao(page, dados.edicao_b);
+            await expect(page.locator('[data-favorito-id]')).toHaveCount(1);
+            await expect(page.getByText(`Musica outra edicao ${dados.sufixo}`, {
+                exact: true,
+            })).toBeVisible();
+
+            await page.getByRole('link', {
+                name: 'Limpar filtro',
+                exact: true,
+            }).click();
+
+            await expect(page.locator('[data-favorito-id]')).toHaveCount(2);
+
+            await page.goto(`/metal-thursday/${dados.publicacao_a}`);
+            await page.locator('details[data-lista-faixas] summary').click();
+
+            await verificarEstado(
+                obterBotao(page, dados.musica_comum, dados.seccao_individual),
+                false,
+            );
+            await verificarEstado(
+                obterBotao(page, dados.musica_comum, dados.seccao_lancamento),
+                false,
+            );
+            await verificarEstado(obterBotao(page, dados.musica_faixa), true);
+        });
+
+        await test.step('isolar os favoritos de outro utilizador', async () => {
+            const contexto = await browser.newContext({
+                baseURL: testInfo.project.use.baseURL,
+            });
+
+            try {
+                const outraPagina = await contexto.newPage();
+
+                await autenticar(outraPagina, dados.email_vazio);
+                await outraPagina.goto('/musicas-favoritas');
+
+                await expect(outraPagina.getByText(
+                    'Ainda não tens músicas favoritas.',
+                )).toBeVisible();
+                await expect(outraPagina.locator('[data-favorito-id]')).toHaveCount(0);
+
+                await validarAcessibilidade(outraPagina);
+
+                await outraPagina.goto(`/metal-thursday/${dados.publicacao_a}`);
+                await outraPagina.locator('details[data-lista-faixas] summary').click();
+
+                await verificarEstado(
+                    obterBotao(outraPagina, dados.musica_faixa),
+                    false,
+                );
+            } finally {
+                await contexto.close();
+            }
+        });
+    } finally {
+        expect(prepararDados('limpar', dados.sufixo)).toEqual({
+            publicacoes: 2,
+            lancamentos: 1,
+            musicas: 3,
+            artistas: 1,
+            edicoes: 2,
+            utilizadores: 2,
+        });
+    }
+});
