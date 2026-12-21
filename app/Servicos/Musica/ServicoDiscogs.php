@@ -863,22 +863,18 @@ final class ServicoDiscogs
             );
         }
 
-        $token = null;
+        $token =
+            trim(
+                $this->obterConfiguracaoTexto(
+                    'discogs.token',
+                    '',
+                ),
+            );
 
-        if ($requerAutenticacao) {
-            $token =
-                trim(
-                    $this->obterConfiguracaoTexto(
-                        'discogs.token',
-                        '',
-                    ),
-                );
-
-            if ($token === '') {
-                throw new RuntimeException(
-                    'O token da API do Discogs não está configurado.',
-                );
-            }
+        if ($requerAutenticacao && $token === '') {
+            throw new RuntimeException(
+                'O token da API do Discogs não está configurado.',
+            );
         }
 
         $tentativas =
@@ -930,7 +926,7 @@ final class ServicoDiscogs
                             'User-Agent' => $userAgent,
                         ]);
 
-                if ($token !== null) {
+                if ($token !== '') {
                     $pedido =
                         $pedido->withHeaders([
                             'Authorization' => 'Discogs token='.$token,

@@ -75,6 +75,15 @@ final class ServicoDiscogsTest extends TestCase
                 [
                     'id' => 249504,
                     'title' => 'Master of Puppets',
+                    'master_id' => 6550,
+                    'year' => 1987,
+                ],
+                200,
+            ),
+            'https://api.discogs.com/masters/6550' => Http::response(
+                [
+                    'id' => 6550,
+                    'year' => 1986,
                 ],
                 200,
             ),
@@ -105,8 +114,49 @@ final class ServicoDiscogsTest extends TestCase
                 && $pedido->hasHeader(
                     'User-Agent',
                     'MetalThursdayTest/2.0',
+                )
+                && $pedido->hasHeader(
+                    'Authorization',
+                    'Discogs token=token-de-teste',
                 ),
         );
+
+        Http::assertSent(
+            static fn (Request $pedido): bool => $pedido->url()
+                === 'https://api.discogs.com/masters/6550'
+                && $pedido->hasHeader(
+                    'Authorization',
+                    'Discogs token=token-de-teste',
+                ),
+        );
+
+        self::assertSame(1986, $lancamento['ano_original']);
+        Http::assertSentCount(2);
+    }
+
+    #[Test]
+    public function permite_consulta_publica_sem_token_configurado(): void
+    {
+        config()->set('discogs.token', null);
+
+        Http::fake([
+            'https://api.discogs.com/releases/249504' => Http::response([
+                'id' => 249504,
+                'title' => 'Master of Puppets',
+            ]),
+        ]);
+
+        $lancamento = app(ServicoDiscogs::class)->obterLancamento(249504);
+
+        self::assertSame(249504, $lancamento['discogs_release_id']);
+
+        Http::assertSent(
+            static fn (Request $pedido): bool => $pedido->url()
+                === 'https://api.discogs.com/releases/249504'
+                && ! $pedido->hasHeader('Authorization'),
+        );
+
+        Http::assertSentCount(1);
     }
 
     /**
