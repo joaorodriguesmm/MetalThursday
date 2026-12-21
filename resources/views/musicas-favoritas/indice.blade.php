@@ -150,21 +150,24 @@
             @endphp
 
             <article
-                class="card bg-dark text-white shadow-sm"
+                class="card shadow-sm"
                 data-favorito-id="{{ $registo->id }}"
                 aria-labelledby="titulo-favorito-{{ $registo->id }}"
             >
-                <div class="card-body">
-                    <h2 id="titulo-favorito-{{ $registo->id }}" class="h5 text-white mb-2 text-break">
+                <header class="card-header bg-dark">
+                    <h2 id="titulo-favorito-{{ $registo->id }}" class="h5 card-title mb-0 text-break">
                         <i class="bi bi-star-fill me-1" aria-hidden="true"></i>
                         {{ $musica?->titulo ?? 'Música indisponível' }}
                     </h2>
+                </header>
+
+                <div class="card-body">
 
                     @if ($musica !== null)
                         <p class="mb-2 text-break">
                             @forelse ($musica->artistas->sortBy('nome') as $artista)
                                 @can('view', $artista)
-                                    <a class="link-light" href="{{ route('artistas.detalhes', $artista) }}">{{ $artista->nome }}</a>@unless ($loop->last), @endunless
+                                    <a class="text-muted" href="{{ route('artistas.detalhes', $artista) }}">{{ $artista->nome }}</a>@unless ($loop->last), @endunless
                                 @else
                                     {{ $artista->nome }}@unless ($loop->last), @endunless
                                 @endcan
@@ -174,7 +177,7 @@
                         </p>
                     @endif
 
-                    <div class="small text-muted mb-3">
+                    <div class="small text-muted mb-3 d-flex flex-wrap gap-2 gap-md-3">
                         @if ($origem !== null)
                             @if ($origem['lancamento'] !== null)
                                 <div class="text-break">Lançamento: {{ $origem['lancamento'] }}</div>
@@ -234,7 +237,7 @@
                 </div>
             </article>
         @empty
-            <div class="card bg-dark shadow-sm">
+            <div class="card shadow-sm">
                 <p class="p-4 mb-0 text-center text-muted">
                     @if ($pesquisaAtual !== null)
                         Não foram encontradas músicas favoritas para a pesquisa.
