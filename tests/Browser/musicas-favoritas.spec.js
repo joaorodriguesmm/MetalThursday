@@ -103,6 +103,34 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             await autenticar(page, dados.email_lista);
             await page.goto(`/metal-thursday/${dados.publicacao_a}`);
 
+            if (testInfo.project.name === 'chromium-mobile') {
+                const navegacao = page.getByRole('navigation', { name: 'Navegação principal' });
+                const logotipo = navegacao.locator('.navbar-brand img');
+                const notificacoes = navegacao.locator('[aria-label="Acessos rápidos"] .icone-notificacoes');
+                const alternador = navegacao.getByRole('button', {
+                    name: 'Abrir ou fechar a navegação principal',
+                });
+
+                await expect.poll(async () => {
+                    const [marca, sino, menu] = await Promise.all([
+                        logotipo.boundingBox(),
+                        notificacoes.boundingBox(),
+                        alternador.boundingBox(),
+                    ]);
+
+                    if (marca === null || sino === null || menu === null) {
+                        return false;
+                    }
+
+                    return marca.x + marca.width <= sino.x
+                        && sino.x + sino.width <= menu.x
+                        && Math.max(marca.y, sino.y, menu.y)
+                            < Math.min(marca.y + marca.height, sino.y + sino.height, menu.y + menu.height);
+                }, {
+                    message: 'O logótipo, as notificações e o menu devem permanecer na mesma linha',
+                }).toBe(true);
+            }
+
             const listaFaixas = page.locator('details[data-lista-faixas]');
             await expect(listaFaixas).toHaveCount(1);
             await expect(listaFaixas).toHaveJSProperty('open', false);

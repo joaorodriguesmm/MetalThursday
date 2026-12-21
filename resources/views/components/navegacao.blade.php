@@ -28,7 +28,7 @@
 >
     <div class="container">
         <a
-            class="navbar-brand"
+            class="navbar-brand me-2 me-sm-3"
             href="{{ route('inicio') }}"
             aria-label="{{ $nomeAplicacao }} — página inicial"
         >
@@ -42,10 +42,10 @@
         </a>
 
         <ul
-            class="navbar-nav flex-row d-md-none ms-auto align-items-center"
+            class="navbar-nav flex-row d-md-none ms-auto align-items-center flex-shrink-0"
             aria-label="Acessos rápidos"
         >
-            <li class="nav-item me-3">
+            <li class="nav-item me-2 me-sm-3">
                 <x-icone-notificacoes
                     :quantidade="$numeroNotificacoesNaoLidas"
                 />
@@ -53,7 +53,7 @@
         </ul>
 
         <button
-            class="navbar-toggler ms-3"
+            class="navbar-toggler ms-sm-3 flex-shrink-0"
             type="button"
             data-bs-toggle="collapse"
             data-bs-target="#conteudo-navegacao-principal"
