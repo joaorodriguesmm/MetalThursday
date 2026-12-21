@@ -25,9 +25,11 @@ describe(
          * @returns {{
          *     carregadores: {
          *         interacoes: import('vitest').Mock,
+         *         favoritos: import('vitest').Mock,
          *         modais: import('vitest').Mock
          *     },
          *     GestorInteracoes: import('vitest').Mock,
+         *     GestorFavoritosMusicas: import('vitest').Mock,
          *     LimpadorFormulariosModais: import('vitest').Mock
          * }} Carregadores e construtores simulados.
          */
@@ -35,11 +37,14 @@ describe(
             const GestorInteracoes =
                 vi.fn();
 
+            const GestorFavoritosMusicas = vi.fn();
+
             const LimpadorFormulariosModais =
                 vi.fn();
 
             return {
                 GestorInteracoes,
+                GestorFavoritosMusicas,
                 LimpadorFormulariosModais,
 
                 carregadores: {
@@ -48,6 +53,13 @@ describe(
                             async () => ({
                                 default:
                                     GestorInteracoes,
+                            }),
+                        ),
+
+                    favoritos:
+                        vi.fn(
+                            async () => ({
+                                default: GestorFavoritosMusicas,
                             }),
                         ),
 
@@ -80,8 +92,28 @@ describe(
                 expect(
                     carregadores.modais,
                 ).not.toHaveBeenCalled();
+
+                expect(carregadores.favoritos).not.toHaveBeenCalled();
             },
         );
+
+        it('carrega o gestor de favoritos uma unica vez quando existem botoes', async () => {
+            document.body.innerHTML = '<button data-botao-favorito-musica disabled></button>';
+
+            const { carregadores, GestorFavoritosMusicas } = criarCarregadores();
+
+            await Promise.all([
+                iniciarModulosGlobais(carregadores),
+                iniciarModulosGlobais(carregadores),
+            ]);
+
+            await iniciarModulosGlobais(carregadores);
+
+            expect(carregadores.favoritos).toHaveBeenCalledOnce();
+            expect(GestorFavoritosMusicas).toHaveBeenCalledOnce();
+            expect(carregadores.interacoes).not.toHaveBeenCalled();
+            expect(carregadores.modais).not.toHaveBeenCalled();
+        });
 
         it(
             'carrega o gestor quando existe uma interação renderizada',

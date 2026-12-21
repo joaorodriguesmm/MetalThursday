@@ -21,6 +21,9 @@ const SELETORES = Object.freeze({
     guardados:
         'button[data-botao-ouvir-mais-tarde]',
 
+    favoritos:
+        'button[data-botao-favorito-musica]',
+
     modais:
         '.modal',
 });
@@ -41,6 +44,11 @@ const CARREGADORES_PREDEFINIDOS = Object.freeze({
     guardados:
         () => import(
             './GestorOuvirMaisTarde'
+        ),
+
+    favoritos:
+        () => import(
+            './GestorFavoritosMusicas'
         ),
 
     modais:
@@ -119,6 +127,7 @@ function carregarModuloUmaVez(carregadores, nomeModulo) {
  * @param {{
  *     interacoes: () => Promise<{default: Function}>,
  *     guardados: () => Promise<{default: Function}>,
+ *     favoritos: () => Promise<{default: Function}>,
  *     modais: () => Promise<{default: Function}>
  * }} carregadores Carregadores dos módulos opcionais.
  *
@@ -172,6 +181,12 @@ async function iniciarModulosGlobais(
                 carregadores,
                 'modais',
             ),
+        );
+    }
+
+    if (document.querySelector(SELETORES.favoritos) !== null) {
+        tarefas.push(
+            carregarModuloUmaVez(carregadores, 'favoritos'),
         );
     }
 
