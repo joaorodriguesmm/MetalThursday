@@ -61,6 +61,22 @@ async function filtrarEdicao(page, edicao) {
         .toHaveValue(String(edicao));
 }
 
+async function validarLarguraMovel(page) {
+    if (page.viewportSize()?.width !== 320) {
+        return;
+    }
+
+    await expect.poll(() => page.evaluate(() => ({
+        larguraPagina: globalThis.document.documentElement.clientWidth,
+        larguraTotal: globalThis.document.documentElement.scrollWidth,
+    })), {
+        message: 'A página deve caber no ecrã de 320 px sem deslocamento horizontal',
+    }).toEqual({
+        larguraPagina: 320,
+        larguraTotal: 320,
+    });
+}
+
 async function validarAcessibilidade(page) {
     const resultados = await new AxeBuilder({ page }).analyze();
 
@@ -73,6 +89,13 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
 }, testInfo) => {
     test.setTimeout(180000);
 
+    if (testInfo.project.name === 'chromium-mobile') {
+        await page.setViewportSize({
+            width: 320,
+            height: 640,
+        });
+    }
+
     const dados = prepararDados('preparar');
 
     try {
@@ -83,7 +106,9 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             const listaFaixas = page.locator('details[data-lista-faixas]');
             await expect(listaFaixas).toHaveCount(1);
             await expect(listaFaixas).toHaveJSProperty('open', false);
+            await validarLarguraMovel(page);
             await listaFaixas.locator('summary').click();
+            await validarLarguraMovel(page);
 
             const individual = obterBotao(page, dados.musica_comum, dados.seccao_individual);
             const faixa = obterBotao(page, dados.musica_comum, dados.seccao_lancamento);
@@ -146,6 +171,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             })).toBeVisible();
 
             await expect(page.locator('[data-favorito-id]')).toHaveCount(3);
+            await validarLarguraMovel(page);
             await expect(page.getByRole('article').filter({
                 hasText: `Musica comum ${dados.sufixo}`,
             })).toHaveCount(1);
@@ -161,6 +187,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             await expect(page.getByRole('link', { name: 'Consultar MetalThursday' }))
                 .toHaveAttribute('href', new RegExp(`/metal-thursday/${dados.publicacao_a}#musica-seccao-${dados.seccao_individual}$`, 'u'));
             await expect(pesquisa).toHaveValue(`Musica comum ${dados.sufixo}`);
+            await validarLarguraMovel(page);
             await validarAcessibilidade(page);
 
             await page.getByRole('link', { name: 'Limpar tudo', exact: true }).click();
@@ -194,6 +221,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             await expect(destino).toBeFocused();
             await expect(destino).toBeInViewport();
             await expect(destino).toHaveCSS('outline-style', 'solid');
+            await validarLarguraMovel(page);
 
             await page.goto('/musicas-favoritas');
         });
@@ -201,6 +229,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
         await test.step('filtrar por edicao e remover diretamente na listagem', async () => {
             await filtrarEdicao(page, dados.edicao_a);
             await expect(page.locator('[data-favorito-id]')).toHaveCount(2);
+            await validarLarguraMovel(page);
             await expect(page.getByText(`Musica outra edicao ${dados.sufixo}`, {
                 exact: true,
             })).toHaveCount(0);

@@ -31,6 +31,22 @@ async function autenticar(page, email) {
     await expect(page).not.toHaveURL(/\/entrar$/u);
 }
 
+async function validarLarguraMovel(page) {
+    if (page.viewportSize()?.width !== 320) {
+        return;
+    }
+
+    await expect.poll(() => page.evaluate(() => ({
+        larguraPagina: globalThis.document.documentElement.clientWidth,
+        larguraTotal: globalThis.document.documentElement.scrollWidth,
+    })), {
+        message: 'A página deve caber no ecrã de 320 px sem deslocamento horizontal',
+    }).toEqual({
+        larguraPagina: 320,
+        larguraTotal: 320,
+    });
+}
+
 async function validarAcessibilidade(page) {
     const resultados = await new AxeBuilder({ page }).analyze();
 
@@ -41,6 +57,13 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
     page,
 }, testInfo) => {
     test.setTimeout(120000);
+
+    if (testInfo.project.name === 'chromium-mobile') {
+        await page.setViewportSize({
+            width: 320,
+            height: 640,
+        });
+    }
 
     const dados = prepararDados('preparar');
 
@@ -58,6 +81,7 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
                 'Ainda não tens conteúdos guardados para ouvir mais tarde.',
             )).toBeVisible();
 
+            await validarLarguraMovel(page);
             await validarAcessibilidade(page);
         });
 
@@ -138,6 +162,7 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
                 )).toBeFocused();
             }
 
+            await validarLarguraMovel(page);
             await validarAcessibilidade(page);
         });
 
@@ -165,6 +190,7 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
             await expect(page.locator('[data-guardado-id]'))
                 .toHaveCount(1);
 
+            await validarLarguraMovel(page);
             await validarAcessibilidade(page);
         });
 
@@ -190,6 +216,7 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
                 );
             }
 
+            await validarLarguraMovel(page);
             await validarAcessibilidade(page);
         });
     } finally {
