@@ -14,6 +14,7 @@ use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
+use App\Models\Musica\Musica;
 use App\Servicos\MetalThursday\ServicoProgressoAudicao;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
@@ -73,6 +74,7 @@ use LogicException;
  *     nomeAvaliavel: string,
  *     ligacoes: Collection<int, LigacaoSeccaoMetalThursday>,
  *     temLigacoes: bool,
+ *     faixas: list<array{identificador: int, musicaId: int, posicao: string|null, titulo: string}>,
  *     identificadorComentarios: string,
  *     interacoes: DadosInteracoes|null
  * }
@@ -517,6 +519,10 @@ final class CartaoVistaCompleta extends Component
 
                 'temLigacoes' => $ligacoes->isNotEmpty(),
 
+                'faixas' => $temDetalhes && $tipoSeccao->identificador === 'lancamento'
+                    ? $this->prepararFaixas($seccao)
+                    : [],
+
                 'identificadorComentarios' => "comentarios-seccao-{$identificador}",
 
                 'interacoes' => $interacoes,
@@ -524,6 +530,62 @@ final class CartaoVistaCompleta extends Component
         }
 
         return $seccoesPreparadas;
+    }
+
+    /**
+     * Preserva a ordem e as músicas históricas sem consultas adicionais.
+     *
+     * @return list<array{identificador: int, musicaId: int, posicao: string|null, titulo: string}>
+     */
+    private function prepararFaixas(SeccaoMetalThursday $seccao): array
+    {
+        if ($seccao->lancamento_id === null) {
+            return [];
+        }
+
+        if (! $seccao->relationLoaded('lancamento')) {
+            throw new LogicException('A relação "lancamento" não está carregada.');
+        }
+
+        $lancamento = $seccao->lancamento;
+
+        if ($lancamento === null) {
+            return [];
+        }
+
+        if (! $lancamento->relationLoaded('faixas')) {
+            throw new LogicException('A relação "faixas" não está carregada.');
+        }
+
+        $faixas = [];
+
+        foreach ($lancamento->faixas as $faixa) {
+            if (! $faixa->relationLoaded('musica')) {
+                throw new LogicException('A relação "musica" não está carregada.');
+            }
+
+            $musica = $faixa->getRelation('musica');
+
+            if (! $musica instanceof Musica) {
+                continue;
+            }
+
+            $titulo = $this->normalizarTexto($musica->titulo);
+
+            if ($titulo === null) {
+                continue;
+            }
+
+            $faixas[] = [
+                'identificador' => $faixa->id,
+                'musicaId' => $musica->id,
+                'posicao' => $this->normalizarTexto($faixa->posicao)
+                    ?? ($faixa->ordem === null ? null : (string) $faixa->ordem),
+                'titulo' => $titulo,
+            ];
+        }
+
+        return $faixas;
     }
 
     /**

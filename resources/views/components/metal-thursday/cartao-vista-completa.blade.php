@@ -212,6 +212,28 @@
                         </strong>
                     </h3>
 
+                    @if ($seccaoPreparada['faixas'] !== [])
+                        <details class="mt-3" data-lista-faixas>
+                            <summary class="fw-semibold">
+                                Faixas ({{ count($seccaoPreparada['faixas']) }})
+                            </summary>
+                            <ol class="list-unstyled mt-2 mb-0">
+                                @foreach ($seccaoPreparada['faixas'] as $faixa)
+                                    <li
+                                        class="d-flex gap-2 mb-1"
+                                        data-faixa-id="{{ $faixa['identificador'] }}"
+                                        data-musica-id="{{ $faixa['musicaId'] }}"
+                                    >
+                                        @if ($faixa['posicao'] !== null)
+                                            <span class="text-body-secondary">{{ $faixa['posicao'] }}</span>
+                                        @endif
+                                        <span>{{ $faixa['titulo'] }}</span>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        </details>
+                    @endif
+
                     @if ($seccaoPreparada['temLigacoes'])
                         <div class="d-flex flex-wrap align-items-start gap-2 mt-3">
                             @foreach ($seccaoPreparada['ligacoes'] as $ligacao)

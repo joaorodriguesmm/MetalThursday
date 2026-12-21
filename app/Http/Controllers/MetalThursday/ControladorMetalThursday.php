@@ -1343,6 +1343,9 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                     ->with([
                         'tipoSeccao:id,identificador,nome,exige_detalhes',
                         'artista:id,nome',
+                        'lancamento:id,deleted_at',
+                        'lancamento.faixas:id,lancamento_id,musica_id,posicao,ordem',
+                        'lancamento.faixas.musica:id,titulo,deleted_at',
                         'ligacoes',
                         'mencoesAtivas',
                     ]);
@@ -1406,6 +1409,9 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                     ])
                     ->with([
                         'tipoSeccao:id,identificador,nome,exige_detalhes',
+                        'lancamento:id,deleted_at',
+                        'lancamento.faixas:id,lancamento_id,musica_id,posicao,ordem',
+                        'lancamento.faixas.musica:id,titulo,deleted_at',
                         'ligacoes',
                         'mencoesAtivas',
                     ]);
