@@ -7,6 +7,7 @@ use App\Http\Controllers\Interacoes\ControladorAudicao;
 use App\Http\Controllers\Interacoes\ControladorAvaliacao;
 use App\Http\Controllers\Interacoes\ControladorComentario;
 use App\Http\Controllers\Interacoes\ControladorDenunciaComentario;
+use App\Http\Controllers\Interacoes\ControladorFavoritosMusicas;
 use App\Http\Controllers\Interacoes\ControladorGosto;
 use App\Http\Controllers\Interacoes\ControladorListagemOuvirMaisTarde;
 use App\Http\Controllers\Interacoes\ControladorModeracaoDenuncias;
@@ -843,6 +844,28 @@ Route::middleware([
             ->whereNumber('identificadorRegisto')
             ->middleware('throttle:interacoes-escrita')
             ->name('ouvir-mais-tarde.remover');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Favoritos pessoais de músicas
+        |--------------------------------------------------------------------------
+        */
+
+        Route::post(
+            'musicas-favoritas/seccoes/{identificadorSeccao}',
+            [ControladorFavoritosMusicas::class, 'definirEstado'],
+        )
+            ->whereNumber('identificadorSeccao')
+            ->middleware('throttle:interacoes-escrita')
+            ->name('musicas-favoritas.definir-estado');
+
+        Route::delete(
+            'musicas-favoritas/{identificadorRegisto}',
+            [ControladorFavoritosMusicas::class, 'removerRegisto'],
+        )
+            ->whereNumber('identificadorRegisto')
+            ->middleware('throttle:interacoes-escrita')
+            ->name('musicas-favoritas.remover');
 
         /*
         |--------------------------------------------------------------------------
