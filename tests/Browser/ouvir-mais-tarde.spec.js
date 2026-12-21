@@ -136,6 +136,9 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
             await expect(cartao).toBeVisible();
             await expect(cartao.locator('header.card-header'))
                 .toContainText('Ensaio navegador 01');
+            await expect(cartao.locator('header .badge')).toHaveText('Música');
+            await expect(cartao.locator('.card-body .badge'))
+                .toHaveText('Por ouvir');
             await expect(cartao.locator('.card-body'))
                 .toContainText('Guardado em');
 
@@ -209,6 +212,8 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
             for (const artigo of await page.getByRole('article').all()) {
                 await expect(artigo.locator('header.card-header'))
                     .toContainText('MetalThursday de');
+                await expect(artigo.locator('.card-body .badge'))
+                    .toHaveText('Por ouvir');
                 await expect(artigo.getByRole('link', {
                     name: 'Consultar ocorrência',
                 })).toHaveAccessibleDescription(

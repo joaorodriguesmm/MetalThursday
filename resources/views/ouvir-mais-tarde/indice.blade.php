@@ -219,7 +219,7 @@
                 data-guardado-id="{{ $registo->id }}"
                 aria-labelledby="titulo-guardado-{{ $registo->id }}"
             >
-                <header class="card-header bg-dark">
+                <header class="card-header bg-dark d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2
                         id="titulo-guardado-{{ $registo->id }}"
                         class="h5 card-title mb-0 text-break text-white"
@@ -240,34 +240,48 @@
                             @endif
                         @endif
                     </h2>
+
+                    <span class="badge text-bg-secondary">{{ $nomesTipos[$conteudo['tipo']] }}</span>
                 </header>
 
                 <div class="card-body">
                     @if ($conteudo['artistas_apresentacao'] !== [])
-                        <p class="mb-2 text-break text-muted">
+                        <p class="mb-3 text-break fw-semibold">
                             @include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']])
                         </p>
                     @endif
 
-                    <div class="small text-muted mb-2 d-flex flex-wrap gap-2 gap-md-3">
-                        <span>{{ $nomesTipos[$conteudo['tipo']] }}</span>
-
+                    <p class="mb-3">
                         @if ($conteudo['disponivel'])
-                            <span>
-                                @if ($conteudo['total_origens'] > 1)
-                                    Ocorrência apresentada:
-                                @endif
+                            @if ($conteudo['total_origens'] > 1)
+                                <span class="small text-muted">Ocorrência apresentada:</span>
+                            @endif
 
+                            <span @class([
+                                'badge',
+                                'text-bg-success' => $conteudo['ouvido'],
+                                'text-bg-secondary' => ! $conteudo['ouvido'],
+                            ])>
+                                <i @class([
+                                    'bi',
+                                    'bi-check-circle-fill' => $conteudo['ouvido'],
+                                    'bi-headphones' => ! $conteudo['ouvido'],
+                                    'me-1',
+                                ]) aria-hidden="true"></i>
                                 {{ $conteudo['ouvido'] ? ($conteudo['tipo'] === 'lancamento' ? 'Ouvido' : 'Ouvida') : 'Por ouvir' }}
                             </span>
                         @else
-                            <span class="text-warning">Indisponível</span>
+                            <span class="badge text-bg-warning">
+                                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                                Indisponível
+                            </span>
                         @endif
-                    </div>
+                    </p>
 
-                    <div class="small text-muted mb-3 d-flex flex-wrap gap-2 gap-md-3 text-break">
+                    <div class="small text-muted mb-3 d-grid gap-1 text-break">
                         @if ($conteudo['guardado_em'] !== null)
                             <span>
+                                <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>
                                 Guardado em
                                 <time datetime="{{ $conteudo['guardado_em'] }}">
                                     {{ \Carbon\CarbonImmutable::parse($conteudo['guardado_em'])->format('d/m/Y') }}
@@ -277,12 +291,14 @@
 
                         @if ($conteudo['tipo'] !== 'metal_thursday' && $conteudo['titulo_publicacao'] !== null)
                             <span>
+                                <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
                                 {{ $conteudo['titulo_publicacao'] }}
                             </span>
                         @endif
 
                         @if ($conteudo['total_origens'] > 1)
-                            <span class="d-block">
+                            <span>
+                                <i class="bi bi-list-ul me-1" aria-hidden="true"></i>
                                 {{ $conteudo['total_origens'] }} ocorrências disponíveis
                             </span>
                         @endif

@@ -176,6 +176,12 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
                 hasText: `Musica comum ${dados.sufixo}`,
             })).toHaveCount(1);
 
+            const cartaoComum = page.getByRole('article').filter({
+                hasText: `Musica comum ${dados.sufixo}`,
+            });
+            await expect(cartaoComum.locator('.card-body p.fw-semibold')).toBeVisible();
+            await expect(cartaoComum.locator('.card-body')).toContainText('Adicionada em');
+
             const pesquisa = page.getByLabel('Pesquisar nas músicas favoritas');
             await pesquisa.fill(`Musica comum ${dados.sufixo}`);
             await page.getByLabel('Resultados por página').selectOption('5');

@@ -164,10 +164,10 @@
                 <div class="card-body">
 
                     @if ($musica !== null)
-                        <p class="mb-2 text-break">
+                        <p class="mb-3 text-break fw-semibold">
                             @forelse ($musica->artistas->sortBy('nome') as $artista)
                                 @can('view', $artista)
-                                    <a class="text-muted" href="{{ route('artistas.detalhes', $artista) }}">{{ $artista->nome }}</a>@unless ($loop->last), @endunless
+                                    <a class="text-body" href="{{ route('artistas.detalhes', $artista) }}">{{ $artista->nome }}</a>@unless ($loop->last), @endunless
                                 @else
                                     {{ $artista->nome }}@unless ($loop->last), @endunless
                                 @endcan
@@ -177,13 +177,17 @@
                         </p>
                     @endif
 
-                    <div class="small text-muted mb-3 d-flex flex-wrap gap-2 gap-md-3">
+                    <div class="small text-muted mb-3 d-grid gap-1 text-break">
                         @if ($origem !== null)
                             @if ($origem['lancamento'] !== null)
-                                <div class="text-break">Lançamento: {{ $origem['lancamento'] }}</div>
+                                <div>
+                                    <i class="bi bi-disc me-1" aria-hidden="true"></i>
+                                    Lançamento: {{ $origem['lancamento'] }}
+                                </div>
                             @endif
 
                             <div>
+                                <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
                                 MetalThursday de
                                 <time datetime="{{ \Carbon\CarbonImmutable::parse($origem['data'])->toDateString() }}">
                                     {{ \Carbon\CarbonImmutable::parse($origem['data'])->format('d/m/Y') }}
@@ -193,6 +197,7 @@
 
                         @if ($registo->created_at !== null)
                             <div>
+                                <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>
                                 Adicionada em
                                 <time datetime="{{ $registo->created_at->toDateString() }}">
                                     {{ $registo->created_at->format('d/m/Y') }}

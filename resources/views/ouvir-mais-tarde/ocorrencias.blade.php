@@ -24,7 +24,7 @@
     </h2>
 
     @if ($conteudo['artistas_apresentacao'] !== [])
-        <p class="text-muted text-break">@include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']])</p>
+        <p class="fw-semibold text-break">@include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']])</p>
     @endif
 
     <p class="text-muted">
@@ -55,8 +55,20 @@
                 </header>
 
                 <div class="card-body">
-                    <p class="small text-muted mb-3">
-                        {{ $ouvida ? 'Já ouvida' : 'Por ouvir' }}
+                    <p class="mb-3">
+                        <span @class([
+                            'badge',
+                            'text-bg-success' => $ouvida,
+                            'text-bg-secondary' => ! $ouvida,
+                        ])>
+                            <i @class([
+                                'bi',
+                                'bi-check-circle-fill' => $ouvida,
+                                'bi-headphones' => ! $ouvida,
+                                'me-1',
+                            ]) aria-hidden="true"></i>
+                            {{ $ouvida ? 'Já ouvida' : 'Por ouvir' }}
+                        </span>
                     </p>
 
                     <div class="d-grid d-sm-flex flex-wrap align-items-center gap-2">
