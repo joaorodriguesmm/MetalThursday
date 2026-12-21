@@ -232,6 +232,8 @@ final class ServicoPersistenciaMetalThursday
                     );
                 }
 
+                app(ServicoCreditosMusicaisPublicados::class)->associar($metalThursday);
+
                 $this->cumprirReserva(
                     $reserva,
                     $metalThursday,
@@ -513,6 +515,8 @@ final class ServicoPersistenciaMetalThursday
                     );
 
                 if ($metalThursdayAtualizada->estaPublicada()) {
+                    app(ServicoCreditosMusicaisPublicados::class)->associar($metalThursdayAtualizada);
+
                     if ($metalThursdayAtualizada->publicacao_notificada_em !== null) {
                         app(NotificadorMencoesPublicacao::class)->notificarPendentes($metalThursdayAtualizada);
                     } elseif ($mencoesIniciaisPendentes !== null) {

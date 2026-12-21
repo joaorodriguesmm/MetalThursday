@@ -82,6 +82,8 @@ final class ServicoNotificacaoPublicacaoMetalThursday
                     return false;
                 }
 
+                app(ServicoCreditosMusicaisPublicados::class)->associar($publicacao);
+
                 $publicacao->loadMissing([
                     'edicao:id,nome',
                     'autor:id,nome',

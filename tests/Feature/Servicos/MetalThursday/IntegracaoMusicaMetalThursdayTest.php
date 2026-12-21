@@ -10,9 +10,11 @@ use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Musica;
+use App\Servicos\MetalThursday\ServicoNotificacaoPublicacaoMetalThursday;
 use App\Servicos\MetalThursday\ServicoPersistenciaMetalThursday;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -35,6 +37,10 @@ final class IntegracaoMusicaMetalThursdayTest extends TestCase
         self::assertInstanceOf(Musica::class, $seccao->musica);
         self::assertSame('Orion', $seccao->musica->titulo);
         self::assertSame(1, Musica::query()->count());
+        $this->assertDatabaseHas('artista_musica', [
+            'artista_id' => $seccao->artista_id,
+            'musica_id' => $seccao->musica_id,
+        ]);
     }
 
     #[Test]
@@ -195,6 +201,40 @@ final class IntegracaoMusicaMetalThursdayTest extends TestCase
         $this->assertDatabaseCount('metal_thursdays', 0);
         $this->assertDatabaseCount('seccoes_metal_thursday', 0);
         $this->assertDatabaseCount('musicas', 1);
+    }
+
+    #[Test]
+    public function consolida_creditos_manuais_apenas_na_publicacao(): void
+    {
+        Notification::fake();
+        $this->travelTo(CarbonImmutable::parse('2026-01-01 12:00:00', 'Europe/Lisbon'));
+        $dados = $this->dadosMetalThursday();
+        $tipo = TipoSeccao::factory()->comDetalhes()->create(['identificador' => 'lancamento']);
+        $dados['seccoes'][] = [
+            'tipo_seccao_id' => $tipo->id,
+            'artista_id' => $dados['seccoes'][0]['artista_id'],
+            'descricao' => 'Lançamento manual.',
+            'lancamento' => [
+                'titulo' => 'Álbum manual',
+                'tipo' => 'album_estudio',
+                'ano_original' => 2020,
+                'faixas' => [['titulo' => 'Faixa manual', 'posicao' => '1']],
+            ],
+            'ligacoes' => [],
+        ];
+
+        $metalThursday = app(ServicoPersistenciaMetalThursday::class)->criar($dados);
+
+        $this->assertDatabaseCount('artista_musica', 0);
+        $this->assertDatabaseCount('artista_lancamento', 0);
+
+        $this->travelTo(CarbonImmutable::parse('2026-01-08 12:00:00', 'Europe/Lisbon'));
+        $servico = app(ServicoNotificacaoPublicacaoMetalThursday::class);
+        self::assertTrue($servico->processar($metalThursday));
+        self::assertFalse($servico->processar($metalThursday));
+
+        $this->assertDatabaseCount('artista_musica', 2);
+        $this->assertDatabaseCount('artista_lancamento', 1);
     }
 
     /**
