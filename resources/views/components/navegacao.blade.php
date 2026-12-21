@@ -100,6 +100,18 @@
                     </a>
                 </li>
 
+                <li class="nav-item">
+                    <a
+                        class="nav-link {{ request()->routeIs('musicas-favoritas.indice') ? 'active' : '' }}"
+                        href="{{ route('musicas-favoritas.indice') }}"
+                        @if (request()->routeIs('musicas-favoritas.indice'))
+                            aria-current="page"
+                        @endif
+                    >
+                        Músicas favoritas
+                    </a>
+                </li>
+
                 @if ($podeGerirUtilizadores)
                     <li class="nav-item">
                         <a
