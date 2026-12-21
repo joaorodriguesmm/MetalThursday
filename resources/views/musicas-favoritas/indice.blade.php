@@ -11,16 +11,34 @@
 
     <x-estado-sessao class="mb-4" />
 
-    <section class="card bg-dark text-white shadow-sm mb-4" aria-labelledby="titulo-filtro-favoritos">
+    <section class="card shadow-sm mb-4 bg-dark" aria-labelledby="titulo-filtro-favoritos">
         <div class="card-body">
-            <h2 class="h5 card-title mb-3" id="titulo-filtro-favoritos">
-                Filtrar por edição
+            <h2 class="h5 card-title mb-3 text-white" id="titulo-filtro-favoritos">
+                Pesquisar, filtrar e ordenar
             </h2>
 
             <form method="GET" action="{{ route('musicas-favoritas.indice') }}">
+                <div class="row g-3 mb-3">
+                    <div class="col-12">
+                        <label class="form-label small text-muted" for="pesquisa-favoritos">
+                            Pesquisar nas músicas favoritas
+                        </label>
+
+                        <input
+                            class="form-control bg-secondary text-white border-secondary"
+                            type="search"
+                            id="pesquisa-favoritos"
+                            name="pesquisa"
+                            value="{{ $pesquisaAtual }}"
+                            maxlength="100"
+                            placeholder="Título da música ou artista"
+                        >
+                    </div>
+                </div>
+
                 <div class="row g-3 align-items-end">
-                    <div class="col-12 col-md">
-                        <label class="form-label" for="edicao-favoritos">
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <label class="form-label small text-muted" for="edicao-favoritos">
                             Edição
                         </label>
 
@@ -41,33 +59,94 @@
                         </select>
                     </div>
 
-                    <div class="col-12 col-md-auto d-grid d-md-flex gap-2">
-                        <button class="btn btn-primary" type="submit">
-                            Aplicar
-                        </button>
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <label class="form-label small text-muted" for="por-pagina-favoritos">
+                            Resultados por página
+                        </label>
 
-                        <a class="btn btn-secondary" href="{{ route('musicas-favoritas.indice') }}">
-                            Limpar filtro
-                        </a>
+                        <select
+                            class="form-select bg-secondary text-white border-secondary"
+                            id="por-pagina-favoritos"
+                            name="por_pagina"
+                        >
+                            @foreach ($opcoesPorPagina as $opcao)
+                                <option value="{{ $opcao }}" @selected($porPagina === $opcao)>
+                                    {{ $opcao }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
+
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <label class="form-label small text-muted" for="ordenacao-favoritos">
+                            Ordenar por
+                        </label>
+
+                        <select
+                            class="form-select bg-secondary text-white border-secondary"
+                            id="ordenacao-favoritos"
+                            name="ordenar_por"
+                        >
+                            <option value="data" @selected($ordenarPor === 'data')>
+                                Data em que adicionei
+                            </option>
+
+                            <option value="titulo" @selected($ordenarPor === 'titulo')>
+                                Título
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <label class="form-label small text-muted" for="ordem-favoritos">
+                            Ordem
+                        </label>
+
+                        <select
+                            class="form-select bg-secondary text-white border-secondary"
+                            id="ordem-favoritos"
+                            name="ordem"
+                        >
+                            <option value="asc" @selected($ordem === 'asc')>Ascendente</option>
+                            <option value="desc" @selected($ordem === 'desc')>Descendente</option>
+                        </select>
+                    </div>
+                </div>
+
+                <hr class="my-4 border-secondary">
+
+                <div class="d-grid d-md-flex justify-content-md-end gap-2">
+                    <button class="btn btn-primary" type="submit">
+                        Aplicar
+                    </button>
+
+                    <a class="btn btn-secondary" href="{{ route('musicas-favoritas.indice') }}">
+                        Limpar tudo
+                    </a>
                 </div>
             </form>
         </div>
     </section>
 
-    <p class="small text-muted mb-3" role="status">
-        <strong>{{ $paginador->total() }}</strong>
-        {{ $paginador->total() === 1 ? 'música favorita' : 'músicas favoritas' }}
-
-        @if ($paginador->hasPages())
-            · A mostrar {{ $paginador->firstItem() }} a {{ $paginador->lastItem() }}
+    <p class="small text-muted mb-4" role="status">
+        @if ($paginador->total() > 0)
+            A mostrar
+            <strong>{{ $paginador->firstItem() }}</strong>
+            a
+            <strong>{{ $paginador->lastItem() }}</strong>
+            de
+            <strong>{{ $paginador->total() }}</strong>
+            {{ $paginador->total() === 1 ? 'resultado' : 'resultados' }}
+        @else
+            <strong>0</strong> resultados
         @endif
     </p>
 
-    <div class="d-grid gap-2">
+    <div class="d-grid gap-3">
         @forelse ($paginador as $registo)
             @php
                 $musica = $registo->musica;
+                $origem = $origens[$registo->musica_id] ?? null;
             @endphp
 
             <article
@@ -75,46 +154,91 @@
                 data-favorito-id="{{ $registo->id }}"
                 aria-labelledby="titulo-favorito-{{ $registo->id }}"
             >
-                <div class="card-body d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
-                    <div>
-                        <h2 id="titulo-favorito-{{ $registo->id }}" class="h6 mb-1 text-break">
-                            <i class="bi bi-star-fill me-1" aria-hidden="true"></i>
-                            {{ $musica?->titulo ?? 'Música indisponível' }}
-                        </h2>
+                <div class="card-body">
+                    <h2 id="titulo-favorito-{{ $registo->id }}" class="h5 text-white mb-2 text-break">
+                        <i class="bi bi-star-fill me-1" aria-hidden="true"></i>
+                        {{ $musica?->titulo ?? 'Música indisponível' }}
+                    </h2>
 
-                        @if ($musica !== null)
-                            <p class="small text-muted mb-0 text-break">
-                                {{ $musica->artistas->sortBy('nome')->pluck('nome')->implode(', ') ?: 'Artista não identificado' }}
-                            </p>
+                    @if ($musica !== null)
+                        <p class="mb-2 text-break">
+                            @forelse ($musica->artistas->sortBy('nome') as $artista)
+                                @can('view', $artista)
+                                    <a class="link-light" href="{{ route('artistas.detalhes', $artista) }}">{{ $artista->nome }}</a>@unless ($loop->last), @endunless
+                                @else
+                                    {{ $artista->nome }}@unless ($loop->last), @endunless
+                                @endcan
+                            @empty
+                                <span class="text-muted">Artista não identificado</span>
+                            @endforelse
+                        </p>
+                    @endif
+
+                    <div class="small text-muted mb-3">
+                        @if ($origem !== null)
+                            @if ($origem['lancamento'] !== null)
+                                <div class="text-break">Lançamento: {{ $origem['lancamento'] }}</div>
+                            @endif
+
+                            <div>
+                                MetalThursday de
+                                <time datetime="{{ \Carbon\CarbonImmutable::parse($origem['data'])->toDateString() }}">
+                                    {{ \Carbon\CarbonImmutable::parse($origem['data'])->format('d/m/Y') }}
+                                </time>
+                            </div>
+                        @endif
+
+                        @if ($registo->created_at !== null)
+                            <div>
+                                Adicionada em
+                                <time datetime="{{ $registo->created_at->toDateString() }}">
+                                    {{ $registo->created_at->format('d/m/Y') }}
+                                </time>
+                            </div>
                         @endif
                     </div>
 
-                    <form
-                        method="POST"
-                        class="d-grid flex-shrink-0"
-                        action="{{ route('musicas-favoritas.lista.remover', array_replace($parametros, [
-                            'identificadorRegisto' => $registo->id,
-                            'page' => $paginador->currentPage(),
-                        ])) }}"
-                    >
-                        @csrf
-                        @method('DELETE')
+                    <div class="d-grid d-sm-flex flex-wrap align-items-center gap-2">
+                        @if ($origem !== null)
+                            <a
+                                class="btn btn-sm btn-primary"
+                                href="{{ route('metal-thursday.detalhes', $origem['metal_thursday_id']) }}#seccao-{{ $origem['seccao_id'] }}"
+                                aria-describedby="titulo-favorito-{{ $registo->id }}"
+                            >
+                                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                Consultar MetalThursday
+                            </a>
+                        @endif
 
-                        <button
-                            class="btn btn-sm btn-danger"
-                            type="submit"
-                            aria-describedby="titulo-favorito-{{ $registo->id }}"
+                        <form
+                            method="POST"
+                            class="d-grid"
+                            action="{{ route('musicas-favoritas.lista.remover', array_replace($parametros, [
+                                'identificadorRegisto' => $registo->id,
+                                'page' => $paginador->currentPage(),
+                            ])) }}"
                         >
-                            <i class="bi bi-star" aria-hidden="true"></i>
-                            Remover dos favoritos
-                        </button>
-                    </form>
+                            @csrf
+                            @method('DELETE')
+
+                            <button
+                                class="btn btn-sm btn-danger"
+                                type="submit"
+                                aria-describedby="titulo-favorito-{{ $registo->id }}"
+                            >
+                                <i class="bi bi-star" aria-hidden="true"></i>
+                                Remover dos favoritos
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </article>
         @empty
             <div class="card bg-dark shadow-sm">
                 <p class="p-4 mb-0 text-center text-muted">
-                    @if ($edicaoAtual === null)
+                    @if ($pesquisaAtual !== null)
+                        Não foram encontradas músicas favoritas para a pesquisa.
+                    @elseif ($edicaoAtual === null)
                         Ainda não tens músicas favoritas.
                     @else
                         Não tens músicas favoritas nesta edição.

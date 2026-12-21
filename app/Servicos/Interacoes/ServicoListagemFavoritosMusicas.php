@@ -7,6 +7,7 @@ namespace App\Servicos\Interacoes;
 use App\Models\Interacoes\MusicaFavoritaUtilizador;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
+use App\Models\Musica\Musica;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as Consulta;
@@ -20,10 +21,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class ServicoListagemFavoritosMusicas
 {
-    private const POR_PAGINA = 50;
-
     /**
      * Inclui edições ativas e edições históricas com publicações disponíveis.
+     *
      *
      * @return Collection<int, Edicao>
      */
@@ -43,26 +43,91 @@ final class ServicoListagemFavoritosMusicas
     /**
      * A paginação é feita sobre os registos pessoais, nunca sobre as ocorrências.
      *
+     *
      * @return LengthAwarePaginator<int, MusicaFavoritaUtilizador>
      */
     public function paginar(
         int $identificadorUtilizador,
         ?int $identificadorEdicao,
         int $pagina,
+        ?string $pesquisa = null,
+        int $porPagina = 10,
+        string $ordenarPor = 'data',
+        string $ordem = 'desc',
     ): LengthAwarePaginator {
+        $ordem = $ordem === 'asc' ? 'asc' : 'desc';
+
         $consulta = MusicaFavoritaUtilizador::query()
             ->where('utilizador_id', $identificadorUtilizador)
-            ->with('musica.artistas')
-            ->orderByDesc('id');
+            ->with('musica.artistas');
 
         if ($identificadorEdicao !== null) {
             $consulta->whereIn(
                 'musica_id',
-                $this->consultaMusicasDaEdicao($identificadorEdicao),
+                $this->consultaOrigens($identificadorEdicao)->select('musica_id'),
             );
         }
 
-        return $consulta->paginate(self::POR_PAGINA, ['*'], 'page', $pagina);
+        if ($pesquisa !== null) {
+            $termo = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $pesquisa).'%';
+
+            $consulta->whereHas('musica', static function (Builder $musicas) use ($termo): void {
+                $musicas->where(static function (Builder $campos) use ($termo): void {
+                    $campos->whereRaw("titulo LIKE ? ESCAPE '!'", [$termo])
+                        ->orWhereHas('artistas', static fn (Builder $artistas): Builder => $artistas
+                            ->whereRaw("artistas.nome LIKE ? ESCAPE '!'", [$termo]));
+                });
+            });
+        }
+
+        if ($ordenarPor === 'titulo') {
+            $consulta->select('musicas_favoritas_utilizadores.*')
+                ->selectSub(
+                    Musica::query()->select('titulo')->whereColumn('musicas.id', 'musicas_favoritas_utilizadores.musica_id'),
+                    'titulo_musica',
+                )
+                ->orderByRaw('titulo_musica IS NULL')
+                ->orderBy('titulo_musica', $ordem);
+        } else {
+            $consulta->orderBy('created_at', $ordem);
+        }
+
+        return $consulta->orderBy('id', $ordem)->paginate($porPagina, ['*'], 'page', $pagina);
+    }
+
+    /**
+     * Carrega em lote a ocorrência publicada mais recente de cada música.
+     *
+     *
+     * @param  list<int>  $identificadores
+     * @return array<int, array{metal_thursday_id: int, seccao_id: int, data: string, lancamento: ?string}>
+     */
+    public function obterOrigens(array $identificadores, ?int $identificadorEdicao): array
+    {
+        if ($identificadores === []) {
+            return [];
+        }
+
+        $registos = $this->consultaOrigens($identificadorEdicao, $identificadores)
+            ->orderByDesc('data')
+            ->orderByDesc('metal_thursday_id')
+            ->orderBy('seccao_id')
+            ->get();
+
+        $resultado = [];
+
+        foreach ($registos as $registo) {
+            $identificador = (int) $registo->musica_id;
+
+            $resultado[$identificador] ??= [
+                'metal_thursday_id' => (int) $registo->metal_thursday_id,
+                'seccao_id' => (int) $registo->seccao_id,
+                'data' => (string) $registo->data,
+                'lancamento' => $registo->lancamento === null ? null : (string) $registo->lancamento,
+            ];
+        }
+
+        return $resultado;
     }
 
     /**
@@ -70,15 +135,22 @@ final class ServicoListagemFavoritosMusicas
      *
      * As mesmas condições de disponibilidade são aplicadas no carregamento
      * dos estados dos favoritos: publicação, secção, tipo e catálogo ativos.
+     *
+     * @param  list<int>|null  $identificadores
      */
-    private function consultaMusicasDaEdicao(int $identificadorEdicao): Consulta
+    private function consultaOrigens(?int $identificadorEdicao, ?array $identificadores = null): Consulta
     {
+        $publicacoes = MetalThursday::query()
+            ->publicadas()
+            ->select(['id', 'data']);
+
+        if ($identificadorEdicao !== null) {
+            $publicacoes->where('edicao_id', $identificadorEdicao);
+        }
+
         $origens = DB::table('seccoes_metal_thursday as s')
             ->joinSub(
-                MetalThursday::query()
-                    ->publicadas()
-                    ->where('edicao_id', $identificadorEdicao)
-                    ->select('id'),
+                $publicacoes,
                 'p',
                 'p.id',
                 '=',
@@ -92,7 +164,8 @@ final class ServicoListagemFavoritosMusicas
             ->join('musicas as m', 'm.id', '=', 's.musica_id')
             ->where('t.identificador', 'musica')
             ->whereNull('m.deleted_at')
-            ->select('m.id as musica_id');
+            ->select('m.id as musica_id', 's.id as seccao_id', 'p.id as metal_thursday_id', 'p.data')
+            ->selectRaw('NULL as lancamento');
 
         $faixas = (clone $origens)
             ->join('lancamentos as l', 'l.id', '=', 's.lancamento_id')
@@ -101,10 +174,14 @@ final class ServicoListagemFavoritosMusicas
             ->where('t.identificador', 'lancamento')
             ->whereNull('l.deleted_at')
             ->whereNull('m.deleted_at')
-            ->select('m.id as musica_id');
+            ->select('m.id as musica_id', 's.id as seccao_id', 'p.id as metal_thursday_id', 'p.data', 'l.titulo as lancamento');
+
+        if ($identificadores !== null) {
+            $individuais->whereIntegerInRaw('m.id', $identificadores);
+            $faixas->whereIntegerInRaw('m.id', $identificadores);
+        }
 
         return DB::query()
-            ->fromSub($individuais->union($faixas), 'origens')
-            ->select('musica_id');
+            ->fromSub($individuais->union($faixas), 'origens');
     }
 }

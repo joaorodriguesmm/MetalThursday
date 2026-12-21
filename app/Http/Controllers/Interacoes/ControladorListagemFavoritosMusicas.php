@@ -9,6 +9,7 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\MetalThursday;
 use App\Servicos\Interacoes\ServicoFavoritosMusicas;
 use App\Servicos\Interacoes\ServicoListagemFavoritosMusicas;
+use App\Servicos\MetalThursday\ServicoParametrosListagemMetalThursday;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,30 +37,45 @@ final class ControladorListagemFavoritosMusicas extends Controller
         }
 
         $pagina = $this->obterPagina($pedido);
-        $paginador = $servico->paginar($utilizador->id, $edicao, $pagina);
+        $filtros = $this->obterFiltros($pedido);
+        $paginador = $servico->paginar($utilizador->id, $edicao, $pagina, ...$filtros);
 
         if ($pagina > $paginador->lastPage()) {
             $paginador = $servico->paginar(
                 $utilizador->id,
                 $edicao,
                 $paginador->lastPage(),
+                ...$filtros,
             );
         }
 
         $parametros = $edicao === null ? [] : ['edicao_id' => $edicao];
+        $parametros += $this->parametrosListagem($filtros);
 
         $paginador->appends($parametros);
+
+        $identificadores = [];
+
+        foreach ($paginador as $registo) {
+            $identificadores[] = $registo->musica_id;
+        }
 
         return response()->view('musicas-favoritas.indice', [
             'paginador' => $paginador,
             'edicoes' => $edicoes,
             'edicaoAtual' => $edicao,
             'parametros' => $parametros,
+            'pesquisaAtual' => $filtros['pesquisa'],
+            'porPagina' => $filtros['porPagina'],
+            'ordenarPor' => $filtros['ordenarPor'],
+            'ordem' => $filtros['ordem'],
+            'opcoesPorPagina' => ServicoParametrosListagemMetalThursday::OPCOES_POR_PAGINA,
+            'origens' => $servico->obterOrigens($identificadores, $edicao),
         ])->header('Cache-Control', 'private, no-store');
     }
 
     /**
-     * Remove um favorito pela lista e preserva apenas o filtro e a página.
+     * Remove um favorito pela lista e preserva os filtros, a ordenação e a página.
      */
     public function remover(
         Request $pedido,
@@ -83,9 +99,58 @@ final class ControladorListagemFavoritosMusicas extends Controller
             $parametros['edicao_id'] = $edicao;
         }
 
+        $parametros += $this->parametrosListagem($this->obterFiltros($pedido));
+
         return to_route('musicas-favoritas.indice', $parametros)
             ->with('sucesso', 'Lista de músicas favoritas atualizada.')
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    /** @return array{pesquisa: ?string, porPagina: int, ordenarPor: string, ordem: string} */
+    private function obterFiltros(Request $pedido): array
+    {
+        $pesquisa = $pedido->query('pesquisa');
+
+        if (! is_string($pesquisa) || ! mb_check_encoding($pesquisa, 'UTF-8') || mb_strlen(trim($pesquisa)) > 100) {
+            $pesquisa = null;
+        } else {
+            $pesquisa = trim($pesquisa);
+            $pesquisa = $pesquisa !== '' ? $pesquisa : null;
+        }
+
+        return [
+            'pesquisa' => $pesquisa,
+            'porPagina' => app(ServicoParametrosListagemMetalThursday::class)->obterNumeroPorPagina($pedido),
+            'ordenarPor' => $pedido->query('ordenar_por') === 'titulo' ? 'titulo' : 'data',
+            'ordem' => $pedido->query('ordem') === 'asc' ? 'asc' : 'desc',
+        ];
+    }
+
+    /**
+     * @param  array{pesquisa: ?string, porPagina: int, ordenarPor: string, ordem: string}  $filtros
+     * @return array<string, int|string>
+     */
+    private function parametrosListagem(array $filtros): array
+    {
+        $parametros = [];
+
+        if ($filtros['pesquisa'] !== null) {
+            $parametros['pesquisa'] = $filtros['pesquisa'];
+        }
+
+        if ($filtros['porPagina'] !== 10) {
+            $parametros['por_pagina'] = $filtros['porPagina'];
+        }
+
+        if ($filtros['ordenarPor'] !== 'data') {
+            $parametros['ordenar_por'] = $filtros['ordenarPor'];
+        }
+
+        if ($filtros['ordem'] !== 'desc') {
+            $parametros['ordem'] = $filtros['ordem'];
+        }
+
+        return $parametros;
     }
 
     private function obterUtilizador(): Utilizador

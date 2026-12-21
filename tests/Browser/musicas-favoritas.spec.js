@@ -150,7 +150,21 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
                 hasText: `Musica comum ${dados.sufixo}`,
             })).toHaveCount(1);
 
+            const pesquisa = page.getByLabel('Pesquisar nas músicas favoritas');
+            await pesquisa.fill(`Musica comum ${dados.sufixo}`);
+            await page.getByLabel('Resultados por página').selectOption('5');
+            await page.getByLabel('Ordenar por').selectOption('titulo');
+            await page.getByLabel('Ordem', { exact: true }).selectOption('asc');
+            await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+
+            await expect(page.locator('[data-favorito-id]')).toHaveCount(1);
+            await expect(page.getByRole('link', { name: 'Consultar MetalThursday' }))
+                .toHaveAttribute('href', new RegExp(`/metal-thursday/${dados.publicacao_a}#seccao-`, 'u'));
+            await expect(pesquisa).toHaveValue(`Musica comum ${dados.sufixo}`);
             await validarAcessibilidade(page);
+
+            await page.getByRole('link', { name: 'Limpar tudo', exact: true }).click();
+            await expect(page.locator('[data-favorito-id]')).toHaveCount(3);
         });
 
         await test.step('filtrar por edicao e remover diretamente na listagem', async () => {
@@ -188,7 +202,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             })).toBeVisible();
 
             await page.getByRole('link', {
-                name: 'Limpar filtro',
+                name: 'Limpar tudo',
                 exact: true,
             }).click();
 

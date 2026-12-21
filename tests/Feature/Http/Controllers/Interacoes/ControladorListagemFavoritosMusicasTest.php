@@ -145,6 +145,7 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
             ->assertOk()
             ->assertSeeText('Música pessoal exclusiva')
             ->assertSeeText('Artista da música pessoal')
+            ->assertSee(route('artistas.detalhes', $artista))
             ->assertDontSeeText('Música privada de terceiro')
             ->assertSee('data-favorito-id="'.$favorito->id.'"', false)
             ->assertDontSee('data-favorito-id="'.$outro->id.'"', false);
@@ -170,13 +171,13 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
         $favoritoFaixa = $this->criarFavorito($faixa);
         $favoritoOutro = $this->criarFavorito($outra);
 
-        $this->criarSeccao($publicacao, $individual, 1);
-        $this->criarSeccao($publicacao, $partilhada, 2);
-        $this->criarSeccao($outraPublicacao, $partilhada, 1);
+        $origemIndividual = $this->criarSeccao($publicacao, $individual, 1);
+        $origemPartilhada = $this->criarSeccao($publicacao, $partilhada, 2);
+        $origemOutraEdicao = $this->criarSeccao($outraPublicacao, $partilhada, 1);
         $this->criarSeccao($outraPublicacao, $outra, 2);
 
         $lancamento = $this->criarLancamento([$faixa, $partilhada, $partilhada]);
-        $this->criarSeccao($publicacao, $lancamento, 3);
+        $origemLancamento = $this->criarSeccao($publicacao, $lancamento, 3);
 
         $this->criarFavorito($faixa, Utilizador::factory()->create());
 
@@ -187,7 +188,12 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
             ->assertViewHas('edicaoAtual', $primeira->id)
             ->assertSeeText('Primeira edição')
             ->assertSeeText('Segunda edição')
-            ->assertDontSeeText('Música da segunda edição');
+            ->assertDontSeeText('Música da segunda edição')
+            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemIndividual->id)
+            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemPartilhada->id)
+            ->assertSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemLancamento->id)
+            ->assertSeeText($lancamento->titulo)
+            ->assertDontSee(route('metal-thursday.detalhes', $outraPublicacao->id).'#seccao-'.$origemOutraEdicao->id);
 
         $html = $resposta->getContent();
         self::assertIsString($html);
@@ -208,7 +214,9 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
 
         $this->get(route('musicas-favoritas.indice'))
             ->assertOk()
-            ->assertSee('data-favorito-id="'.$semOrigem->id.'"', false);
+            ->assertSee('data-favorito-id="'.$semOrigem->id.'"', false)
+            ->assertSee(route('metal-thursday.detalhes', $outraPublicacao->id).'#seccao-'.$origemOutraEdicao->id)
+            ->assertDontSee(route('metal-thursday.detalhes', $publicacao->id).'#seccao-'.$origemPartilhada->id);
     }
 
     #[Test]
@@ -252,7 +260,8 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
         $resposta = $this->get(route('musicas-favoritas.indice'))
             ->assertOk()
             ->assertSeeText('Música indisponível')
-            ->assertDontSeeText('Título histórico reservado');
+            ->assertDontSeeText('Título histórico reservado')
+            ->assertDontSeeText('Consultar MetalThursday');
 
         foreach ($favoritos as $favorito) {
             $resposta->assertSee('data-favorito-id="'.$favorito->id.'"', false);
@@ -326,7 +335,7 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
         $primeiro = $this->criarFavorito();
 
         MusicaFavoritaUtilizador::factory()
-            ->count(50)
+            ->count(10)
             ->for($this->utilizador, 'utilizador')
             ->create();
 
@@ -336,7 +345,7 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
         $html = $resposta->getContent();
 
         self::assertIsString($html);
-        self::assertSame(50, substr_count($html, 'data-favorito-id='));
+        self::assertSame(10, substr_count($html, 'data-favorito-id='));
         $resposta->assertDontSee('data-favorito-id="'.$primeiro->id.'"', false);
 
         $this->get(route('musicas-favoritas.indice', ['page' => 2]))
@@ -352,7 +361,97 @@ final class ControladorListagemFavoritosMusicasTest extends TestCase
         $html = $resposta->getContent();
 
         self::assertIsString($html);
-        self::assertSame(50, substr_count($html, 'data-favorito-id='));
+        self::assertSame(10, substr_count($html, 'data-favorito-id='));
+    }
+
+    #[Test]
+    public function pesquisa_titulo_e_artista_sem_expor_favoritos_de_terceiros(): void
+    {
+        $musica = Musica::factory()->create(['titulo' => 'Tema 100% puro']);
+        $artista = Artista::factory()->create(['nome' => 'Banda exclusiva']);
+        $musica->artistas()->attach($artista->id);
+        $favorito = $this->criarFavorito($musica);
+        $outro = $this->criarFavorito(Musica::factory()->create(['titulo' => 'Tema 100X puro']));
+        $privado = $this->criarFavorito(
+            Musica::factory()->create(['titulo' => 'Tema 100% privado']),
+            Utilizador::factory()->create(),
+        );
+
+        $this->actingAs($this->utilizador, 'sessao');
+
+        foreach (['100%', ' Banda exclusiva '] as $pesquisa) {
+            $this->get(route('musicas-favoritas.indice', ['pesquisa' => $pesquisa]))
+                ->assertOk()
+                ->assertSee('data-favorito-id="'.$favorito->id.'"', false)
+                ->assertDontSee('data-favorito-id="'.$outro->id.'"', false)
+                ->assertDontSee('data-favorito-id="'.$privado->id.'"', false);
+        }
+
+        $this->get(route('musicas-favoritas.indice', ['pesquisa' => 'Sem resultados']))
+            ->assertOk()
+            ->assertSeeText('Não foram encontradas músicas favoritas para a pesquisa.')
+            ->assertDontSee('data-favorito-id=', false);
+    }
+
+    #[Test]
+    public function ordena_pagina_e_preserva_os_parametros_na_remocao(): void
+    {
+        $primeiro = $this->criarFavorito(Musica::factory()->create(['titulo' => 'Zeta']));
+        $segundo = $this->criarFavorito(Musica::factory()->create(['titulo' => 'Alfa']));
+
+        $this->actingAs($this->utilizador, 'sessao');
+        $parametros = ['pesquisa' => 'a', 'por_pagina' => 5, 'ordenar_por' => 'titulo', 'ordem' => 'asc'];
+
+        $this->get(route('musicas-favoritas.indice', $parametros))
+            ->assertOk()
+            ->assertViewHas('porPagina', 5)
+            ->assertSeeInOrder([
+                'data-favorito-id="'.$segundo->id.'"',
+                'data-favorito-id="'.$primeiro->id.'"',
+            ], false);
+
+        $this->get(route('musicas-favoritas.indice', array_replace($parametros, ['ordem' => 'desc'])))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'data-favorito-id="'.$primeiro->id.'"',
+                'data-favorito-id="'.$segundo->id.'"',
+            ], false);
+
+        $this->get(route('musicas-favoritas.indice', ['ordem' => 'asc']))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'data-favorito-id="'.$primeiro->id.'"',
+                'data-favorito-id="'.$segundo->id.'"',
+            ], false);
+
+        $this->delete(route('musicas-favoritas.lista.remover', [
+            'identificadorRegisto' => $primeiro->id,
+            ...$parametros,
+            'page' => 1,
+        ]))->assertRedirect(route('musicas-favoritas.indice', ['page' => 1, ...$parametros]));
+
+        $this->assertDatabaseMissing(self::TABELA, ['id' => $primeiro->id]);
+        $this->assertDatabaseHas(self::TABELA, ['id' => $segundo->id]);
+    }
+
+    #[Test]
+    public function normaliza_pesquisa_e_ordenacao_invalidas(): void
+    {
+        $favorito = $this->criarFavorito();
+
+        $this->actingAs($this->utilizador, 'sessao')
+            ->get(route('musicas-favoritas.indice', [
+                'pesquisa' => ['a'],
+                'por_pagina' => 10000,
+                'ordenar_por' => ['titulo'],
+                'ordem' => 'invalida',
+            ]))
+            ->assertOk()
+            ->assertViewHas('pesquisaAtual', static fn (mixed $valor): bool => $valor === null)
+            ->assertViewHas('porPagina', 10)
+            ->assertViewHas('ordenarPor', 'data')
+            ->assertViewHas('ordem', 'desc')
+            ->assertSee('data-favorito-id="'.$favorito->id.'"', false);
     }
 
     private function criarFavorito(?Musica $musica = null, ?Utilizador $utilizador = null): MusicaFavoritaUtilizador
