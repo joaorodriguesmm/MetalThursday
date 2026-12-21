@@ -175,12 +175,12 @@ final class VisibilidadeHistoricoArtistaTest extends TestCase
     }
 
     /**
-     * Confirma que o histórico apresenta a nova coleção pela ordem definida.
+     * Confirma que o histórico apresenta as ligações por ordem alfabética.
      *
      * @since 2.0.0
      */
     #[Test]
-    public function historico_apresenta_novas_ligacoes_pela_ordem(): void
+    public function historico_apresenta_ligacoes_por_ordem_alfabetica(): void
     {
         $utilizador =
             Utilizador::factory()
@@ -230,7 +230,7 @@ final class VisibilidadeHistoricoArtistaTest extends TestCase
         LigacaoSeccaoMetalThursday::factory()
             ->create([
                 'seccao_metal_thursday_id' => (int) $seccao->getKey(),
-                'etiqueta' => 'Segundo recurso',
+                'etiqueta' => 'Banda sonora',
                 'url' => 'https://example.com/segundo',
                 'incorporar' => false,
                 'ordem' => 2,
@@ -239,7 +239,7 @@ final class VisibilidadeHistoricoArtistaTest extends TestCase
         LigacaoSeccaoMetalThursday::factory()
             ->create([
                 'seccao_metal_thursday_id' => (int) $seccao->getKey(),
-                'etiqueta' => 'Primeiro recurso',
+                'etiqueta' => 'YouTube',
                 'url' => 'https://example.com/primeiro',
                 'incorporar' => false,
                 'ordem' => 1,
@@ -256,8 +256,8 @@ final class VisibilidadeHistoricoArtistaTest extends TestCase
         $resposta
             ->assertOk()
             ->assertSeeInOrder([
-                'Primeiro recurso',
-                'Segundo recurso',
+                'Banda sonora',
+                'YouTube',
             ]);
     }
 

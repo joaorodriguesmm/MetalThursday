@@ -62,7 +62,7 @@
                 class="d-flex flex-wrap gap-2"
                 aria-label="Ligações de {{ $dados['titulo'] }}"
             >
-                @foreach ($dados['ligacoes'] as $ligacao)
+                @foreach (collect($dados['ligacoes'])->sortBy('etiqueta', SORT_NATURAL | SORT_FLAG_CASE) as $ligacao)
                     <a
                         class="btn btn-sm btn-secondary"
                         href="{{ $ligacao['url'] }}"
@@ -70,6 +70,7 @@
                         rel="noopener noreferrer external"
                         aria-label="Abrir {{ $ligacao['etiqueta'] }} de {{ $dados['titulo'] }} num novo separador"
                     >
+                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>
                         {{ $ligacao['etiqueta'] }}
                     </a>
                 @endforeach

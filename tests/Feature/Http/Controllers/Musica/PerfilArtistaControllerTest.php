@@ -238,6 +238,12 @@ final class PerfilArtistaControllerTest extends TestCase
             'ordem' => 1,
         ]);
 
+        $artista->ligacoes()->create([
+            'titulo' => 'Bandcamp',
+            'url' => 'https://example.com/bandcamp',
+            'ordem' => 2,
+        ]);
+
         $this
             ->get(route('artistas.detalhes', $artista))
             ->assertOk()
@@ -251,14 +257,19 @@ final class PerfilArtistaControllerTest extends TestCase
             ->assertSee(
                 'MusicBrainz',
             )
-            ->assertSee(
-                'Abrir perfil MusicBrainz',
-            )
+            ->assertDontSeeText('Abrir perfil MusicBrainz')
+            ->assertDontSeeText('Perfil Discogs #12345')
             ->assertSee(
                 'https://musicbrainz.org/artist/65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab',
                 false,
             )
-            ->assertSee('Discogs');
+            ->assertSee('Discogs')
+            ->assertSeeInOrder([
+                'href="https://example.com/bandcamp"',
+                'href="https://www.discogs.com/artist/12345"',
+                'href="https://musicbrainz.org/artist/65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab"',
+                'href="https://example.com"',
+            ], false);
     }
 
     #[Test]

@@ -109,46 +109,6 @@
                                 </span>
                             @endif
                         </dd>
-
-                        <dt class="col-sm-4 col-lg-3">
-                            MusicBrainz
-                        </dt>
-
-                        <dd class="col-sm-8 col-lg-9">
-                            @if ($artista->url_musicbrainz !== null)
-                                <a
-                                    href="{{ $artista->url_musicbrainz }}"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    Abrir perfil MusicBrainz
-                                </a>
-                            @else
-                                <span class="text-muted">
-                                    Não associado
-                                </span>
-                            @endif
-                        </dd>
-
-                        <dt class="col-sm-4 col-lg-3">
-                            Discogs
-                        </dt>
-
-                        <dd class="col-sm-8 col-lg-9">
-                            @if ($artista->url_discogs !== null)
-                                <a
-                                    href="{{ $artista->url_discogs }}"
-                                    target="_blank"
-                                    rel="noopener noreferrer nofollow"
-                                >
-                                    Perfil Discogs #{{ $artista->discogs_id }}
-                                </a>
-                            @else
-                                <span class="text-muted">
-                                    Não associado
-                                </span>
-                            @endif
-                        </dd>
                     </dl>
                 </div>
             </div>
@@ -165,22 +125,48 @@
                 </div>
             @endif
 
-            @if ($artista->ligacoes->isNotEmpty())
+            @php
+                $ligacoesPerfil = collect([
+                    [
+                        'titulo' => 'Discogs',
+                        'url' => $artista->url_discogs,
+                        'rel' => 'noopener noreferrer nofollow',
+                    ],
+                    [
+                        'titulo' => 'MusicBrainz',
+                        'url' => $artista->url_musicbrainz,
+                        'rel' => 'noopener noreferrer',
+                    ],
+                ])
+                    ->filter(fn ($ligacao) => $ligacao['url'] !== null)
+                    ->concat($artista->ligacoes->map(fn ($ligacao) => [
+                        'titulo' => $ligacao->titulo,
+                        'url' => $ligacao->url,
+                        'rel' => 'noopener noreferrer',
+                    ]))
+                    ->unique('url')
+                    ->sortBy('titulo', SORT_NATURAL | SORT_FLAG_CASE);
+            @endphp
+
+            @if ($ligacoesPerfil->isNotEmpty())
                 <hr class="border-secondary">
 
-                <h3 class="h6">
+                <h3 class="h6 mb-3">
                     Ligações
                 </h3>
 
-                <ul class="mb-0">
-                    @foreach ($artista->ligacoes as $ligacao)
+                <ul class="list-unstyled d-flex flex-wrap gap-2 mb-0">
+                    @foreach ($ligacoesPerfil as $ligacao)
                         <li>
                             <a
-                                href="{{ $ligacao->url }}"
+                                class="btn btn-sm btn-secondary text-break"
+                                href="{{ $ligacao['url'] }}"
                                 target="_blank"
-                                rel="noopener noreferrer"
+                                rel="{{ $ligacao['rel'] }}"
                             >
-                                {{ $ligacao->titulo }}
+                                <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>
+                                {{ $ligacao['titulo'] }}
+                                <span class="visually-hidden">(abre num novo separador)</span>
                             </a>
                         </li>
                     @endforeach
