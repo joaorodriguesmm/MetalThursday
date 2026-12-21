@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Musica;
 
+use App\Models\Interacoes\MusicaFavoritaUtilizador;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Traits\Auditoria\RegistaAutoria;
 use Carbon\CarbonInterface;
@@ -31,6 +32,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read Collection<int, Artista> $artistas
  * @property-read Collection<int, FaixaLancamento> $faixas
  * @property-read Collection<int, SeccaoMetalThursday> $seccoes
+ * @property-read Collection<int, MusicaFavoritaUtilizador> $favoritosUtilizadores
  *
  * @since 2.0.0
  */
@@ -130,6 +132,19 @@ class Musica extends Model
     {
         return $this->hasMany(
             SeccaoMetalThursday::class,
+            'musica_id',
+        );
+    }
+
+    /**
+     * Obtém os registos de favoritos pessoais associados à música.
+     *
+     * @return HasMany<MusicaFavoritaUtilizador, $this>
+     */
+    public function favoritosUtilizadores(): HasMany
+    {
+        return $this->hasMany(
+            MusicaFavoritaUtilizador::class,
             'musica_id',
         );
     }

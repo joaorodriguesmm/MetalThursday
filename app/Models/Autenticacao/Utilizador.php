@@ -13,6 +13,7 @@ use App\Models\Interacoes\Avaliacao;
 use App\Models\Interacoes\Comentario;
 use App\Models\Interacoes\ConteudoOuvirMaisTarde;
 use App\Models\Interacoes\Gosto;
+use App\Models\Interacoes\MusicaFavoritaUtilizador;
 use App\Models\Interacoes\ReacaoConteudo;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
@@ -91,6 +92,7 @@ use SensitiveParameter;
  * @property-read Collection<int, ReacaoConteudo> $reacoesConteudos
  * @property-read Collection<int, Audicao> $audicoes
  * @property-read Collection<int, ConteudoOuvirMaisTarde> $conteudosOuvirMaisTarde
+ * @property-read Collection<int, MusicaFavoritaUtilizador> $musicasFavoritasPessoais
  * @property-read Collection<int, Avaliacao> $avaliacoes
  * @property-read Collection<int, MusicaFavoritaEdicao> $musicasFavoritasEdicao
  * @property-read Collection<int, MusicaFavoritaEdicao> $musicasFavoritasEdicaoRegistadas
@@ -1139,6 +1141,19 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(
             ConteudoOuvirMaisTarde::class,
+            'utilizador_id',
+        );
+    }
+
+    /**
+     * Obtém os favoritos pessoais de músicas, distintos do TOP 3 das edições.
+     *
+     * @return HasMany<MusicaFavoritaUtilizador, $this>
+     */
+    public function musicasFavoritasPessoais(): HasMany
+    {
+        return $this->hasMany(
+            MusicaFavoritaUtilizador::class,
             'utilizador_id',
         );
     }
