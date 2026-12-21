@@ -112,7 +112,7 @@
                         </td>
 
                         <td>
-                            {{ $linha['nomeArtista'] }}
+                            @include('components.metal-thursday._nomes-artistas', ['artistas' => $linha['artistas']])
                         </td>
 
                         <th scope="row">

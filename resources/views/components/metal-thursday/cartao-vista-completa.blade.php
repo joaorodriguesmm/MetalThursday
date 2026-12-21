@@ -208,7 +208,7 @@
 
                     <h3 class="h6">
                         <strong>
-                            {{ $seccaoPreparada['tituloApresentacao'] }}
+                            @include('components.metal-thursday._nomes-artistas', ['artistas' => $seccaoPreparada['artistas']]){{ $seccaoPreparada['complementoTitulo'] }}
                         </strong>
                     </h3>
 

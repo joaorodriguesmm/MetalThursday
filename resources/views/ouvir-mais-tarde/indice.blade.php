@@ -255,8 +255,8 @@
                                 — {{ $conteudo['titulo'] }}
                             @endif
                         @else
-                            @if ($conteudo['artistas'] !== [])
-                                {{ implode(', ', $conteudo['artistas']) }} —
+                            @if ($conteudo['artistas_apresentacao'] !== [])
+                                @include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']]) —
                             @endif
 
                             {{ $conteudo['titulo'] }}

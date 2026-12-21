@@ -14,6 +14,7 @@ use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Genero;
+use App\Servicos\Musica\ServicoApresentacaoArtistas;
 use DateTimeInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -35,7 +36,7 @@ use LogicException;
  *     dataIso: string|null,
  *     dataApresentacao: string,
  *     nomeAutor: string,
- *     nomeArtista: string,
+ *     artistas: list<array{nome: string, identificador: int|null}>,
  *     nomeOrigemGeografica: string,
  *     titulo: string,
  *     nomeTipoSeccao: string|null,
@@ -271,10 +272,10 @@ final class TabelaVistaSimplificada extends Component
             )
                 ?? 'Utilizador removido',
 
-            'nomeArtista' => $this->normalizarTexto(
-                $artista?->nome,
-            )
-                ?? 'Artista indisponível',
+            'artistas' => ServicoApresentacaoArtistas::obterParaSeccao(
+                $seccao,
+                $tipoSeccao->identificador,
+            ),
 
             'nomeOrigemGeografica' => $this->normalizarTexto(
                 $origemGeografica?->nome,

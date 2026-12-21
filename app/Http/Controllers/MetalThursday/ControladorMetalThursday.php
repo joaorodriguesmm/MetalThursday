@@ -1202,16 +1202,22 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                 'metal_thursday_id',
                 'tipo_seccao_id',
                 'artista_id',
+                'musica_id',
+                'lancamento_id',
                 'titulo',
                 'ano',
             ])
             ->with([
                 'metalThursday:id,autor_id,data',
                 'metalThursday.autor:id,nome',
-                'artista:id,nome,origem_geografica_id',
+                'artista:id,nome,origem_geografica_id,deleted_at',
+                'musica:id',
+                'musica.artistas:id,nome,deleted_at',
+                'lancamento:id',
+                'lancamento.artistas:id,nome,deleted_at',
                 'artista.origemGeografica:id,nome',
                 'artista.generos:id,nome',
-                'tipoSeccao:id,nome',
+                'tipoSeccao:id,identificador,nome',
                 'ligacoes:id,seccao_metal_thursday_id,plataforma,etiqueta,url,ordem',
                 'avaliacoes.utilizador:id,nome',
                 'audicoes.utilizador:id,nome',
@@ -1361,8 +1367,11 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                     ->getQuery()
                     ->with([
                         'tipoSeccao:id,identificador,nome,exige_detalhes',
-                        'artista:id,nome',
+                        'artista:id,nome,deleted_at',
+                        'musica:id',
+                        'musica.artistas:id,nome,deleted_at',
                         'lancamento:id,deleted_at',
+                        'lancamento.artistas:id,nome,deleted_at',
                         'lancamento.faixas:id,lancamento_id,musica_id,posicao,ordem',
                         'lancamento.faixas.musica:id,titulo,deleted_at',
                         'ligacoes',
@@ -1422,13 +1431,20 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
                                 'seccoes_metal_thursday.artista_id',
                             )
                             ->limit(1),
+                        'identificador_artista_disponivel_apresentacao' => Artista::query()
+                            ->select('id')
+                            ->whereColumn('artistas.id', 'seccoes_metal_thursday.artista_id')
+                            ->limit(1),
                     ])
                     ->withCount([
                         'comentariosComConteudo as comentarios_count',
                     ])
                     ->with([
                         'tipoSeccao:id,identificador,nome,exige_detalhes',
+                        'musica:id',
+                        'musica.artistas:id,nome,deleted_at',
                         'lancamento:id,deleted_at',
+                        'lancamento.artistas:id,nome,deleted_at',
                         'lancamento.faixas:id,lancamento_id,musica_id,posicao,ordem',
                         'lancamento.faixas.musica:id,titulo,deleted_at',
                         'ligacoes',

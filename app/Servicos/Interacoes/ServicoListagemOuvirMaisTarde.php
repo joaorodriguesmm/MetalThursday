@@ -13,6 +13,7 @@ use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\Musica\Lancamento;
 use App\Models\Musica\Musica;
+use App\Servicos\Musica\ServicoApresentacaoArtistas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use InvalidArgumentException;
@@ -341,6 +342,7 @@ final class ServicoListagemOuvirMaisTarde
      *     tipo: string,
      *     titulo: string,
      *     artistas: list<string>,
+     *     artistas_apresentacao: list<array{nome: string, identificador: int|null}>,
      *     ano: int|null,
      *     guardado_em: string|null,
      *     metal_thursday_id: int|null,
@@ -506,6 +508,7 @@ final class ServicoListagemOuvirMaisTarde
 
             $titulo = 'Conteúdo indisponível';
             $artistas = [];
+            $artistasApresentacao = [];
             $ano = null;
             $tituloPublicacao = null;
 
@@ -535,18 +538,19 @@ final class ServicoListagemOuvirMaisTarde
                 ) {
                     $titulo = $conteudo->titulo;
 
-                    foreach ($conteudo->artistas as $artista) {
-                        $artistas[] = $artista->nome;
-                    }
+                    $artistasApresentacao = ServicoApresentacaoArtistas::preparar($conteudo->artistas);
+                    $artistas = array_column($artistasApresentacao, 'nome');
 
                     $artistas = array_values(array_unique($artistas));
 
                     sort($artistas, SORT_STRING);
 
-                    $nomeArtista = $seccao?->artista?->nome;
+                    $artistaReferencia = $seccao?->artista;
+                    $nomeArtista = $artistaReferencia?->nome;
 
-                    if ($artistas === [] && filled($nomeArtista)) {
+                    if ($artistas === [] && $artistaReferencia !== null && filled($nomeArtista)) {
                         $artistas[] = $nomeArtista;
+                        $artistasApresentacao = ServicoApresentacaoArtistas::preparar([$artistaReferencia]);
                     }
 
                     $ano = $seccao?->ano;
@@ -561,6 +565,7 @@ final class ServicoListagemOuvirMaisTarde
                 'tipo' => $tipo,
                 'titulo' => $titulo,
                 'artistas' => $artistas,
+                'artistas_apresentacao' => $artistasApresentacao,
                 'ano' => $ano,
                 'guardado_em' => $registo->created_at?->toIso8601String(),
                 'metal_thursday_id' => $disponivel

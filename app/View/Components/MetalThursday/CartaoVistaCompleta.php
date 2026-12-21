@@ -13,9 +13,9 @@ use App\Models\MetalThursday\LigacaoSeccaoMetalThursday;
 use App\Models\MetalThursday\MetalThursday;
 use App\Models\MetalThursday\SeccaoMetalThursday;
 use App\Models\MetalThursday\TipoSeccao;
-use App\Models\Musica\Artista;
 use App\Models\Musica\Musica;
 use App\Servicos\MetalThursday\ServicoProgressoAudicao;
+use App\Servicos\Musica\ServicoApresentacaoArtistas;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -70,6 +70,8 @@ use LogicException;
  *     temDetalhes: bool,
  *     titulo: string|null,
  *     descricao: string|null,
+ *     artistas: list<array{nome: string, identificador: int|null}>,
+ *     complementoTitulo: string,
  *     tituloApresentacao: string,
  *     nomeAvaliavel: string,
  *     ligacoes: Collection<int, LigacaoSeccaoMetalThursday>,
@@ -428,10 +430,12 @@ final class CartaoVistaCompleta extends Component
                     $seccao->descricao,
                 );
 
-            $nomeArtista =
-                $this->obterNomeArtista(
-                    $seccao,
-                );
+            $artistas = ServicoApresentacaoArtistas::obterParaSeccao(
+                $seccao,
+                $tipoSeccao->identificador,
+            );
+            $nomeArtista = implode(', ', array_column($artistas, 'nome'));
+            $complementoTitulo = $this->criarComplementoTituloSeccao($seccao, $titulo);
 
             $temDetalhes =
                 (bool) $tipoSeccao->exige_detalhes;
@@ -507,11 +511,11 @@ final class CartaoVistaCompleta extends Component
 
                 'descricao' => $descricao,
 
-                'tituloApresentacao' => $this->criarTituloSeccao(
-                    $seccao,
-                    $nomeArtista,
-                    $titulo,
-                ),
+                'artistas' => $artistas,
+
+                'complementoTitulo' => $complementoTitulo,
+
+                'tituloApresentacao' => $nomeArtista.$complementoTitulo,
 
                 'nomeAvaliavel' => $titulo !== null
                     ? "{$nomeArtista} — {$titulo}"
@@ -995,21 +999,16 @@ final class CartaoVistaCompleta extends Component
      * Cria o título de apresentação de uma secção.
      *
      * @param  SeccaoMetalThursday  $seccao  Secção apresentada.
-     * @param  string  $nomeArtista  Nome do artista.
      * @param  string|null  $titulo  Título opcional.
      * @return string Título preparado.
      *
      * @since 2.0.0
      */
-    private function criarTituloSeccao(
+    private function criarComplementoTituloSeccao(
         SeccaoMetalThursday $seccao,
-        string $nomeArtista,
         ?string $titulo,
     ): string {
-        $tituloApresentacao =
-            $titulo !== null
-            ? "{$nomeArtista} — {$titulo}"
-            : $nomeArtista;
+        $tituloApresentacao = $titulo !== null ? " — {$titulo}" : '';
 
         $ano =
             $this->normalizarInteiroPositivo(
@@ -1190,83 +1189,6 @@ final class CartaoVistaCompleta extends Component
         }
 
         return $tipoSeccao;
-    }
-
-    /**
-     * Obtém o nome do artista utilizado na apresentação da secção.
-     *
-     * As MetalThursdays publicadas recebem o nome através de um atributo
-     * escalar para evitar hidratar o modelo Artista. O percurso das
-     * MetalThursdays ainda preparadas mantém a relação como fallback.
-     *
-     * @param  SeccaoMetalThursday  $seccao  Secção consultada.
-     * @return string Nome preparado para apresentação.
-     *
-     * @since 2.0.0
-     */
-    private function obterNomeArtista(
-        SeccaoMetalThursday $seccao,
-    ): string {
-        $atributos =
-            $seccao->getAttributes();
-
-        if (
-            array_key_exists(
-                'nome_artista_apresentacao',
-                $atributos,
-            )
-        ) {
-            return $this->normalizarTexto(
-                $atributos['nome_artista_apresentacao'],
-            )
-                ?? 'Artista indisponível';
-        }
-
-        $artista =
-            $this->obterArtista(
-                $seccao,
-            );
-
-        return $this->normalizarTexto(
-            $artista?->nome,
-        )
-            ?? 'Artista indisponível';
-    }
-
-    /**
-     * Obtém o artista previamente carregado.
-     *
-     * @param  SeccaoMetalThursday  $seccao  Secção consultada.
-     * @return Artista|null Artista relacionado.
-     *
-     * @throws LogicException Quando a relação possui um tipo inesperado.
-     *
-     * @since 2.0.0
-     */
-    private function obterArtista(
-        SeccaoMetalThursday $seccao,
-    ): ?Artista {
-        if (! $seccao->relationLoaded('artista')) {
-            throw new LogicException(
-                'A relação "artista" deve estar carregada.',
-            );
-        }
-
-        $artista =
-            $seccao->getRelation(
-                'artista',
-            );
-
-        if (
-            $artista !== null
-            && ! $artista instanceof Artista
-        ) {
-            throw new LogicException(
-                'A relação "artista" possui um tipo inesperado.',
-            );
-        }
-
-        return $artista;
     }
 
     /**

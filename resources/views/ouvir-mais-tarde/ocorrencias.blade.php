@@ -23,8 +23,8 @@
         {{ $conteudo['titulo'] }}
     </h2>
 
-    @if ($conteudo['artistas'] !== [])
-        <p>{{ implode(', ', $conteudo['artistas']) }}</p>
+    @if ($conteudo['artistas_apresentacao'] !== [])
+        <p>@include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']])</p>
     @endif
 
     <p class="text-muted">
