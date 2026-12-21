@@ -38,10 +38,6 @@
         ) ? 'asc' : 'desc';
     @endphp
 
-    <p class="text-muted">
-        A tua lista pessoal de conteúdos guardados para ouvir mais tarde.
-    </p>
-
     <nav
         class="d-flex flex-wrap gap-2 mb-4"
         aria-label="Tipos de conteúdos guardados"
@@ -219,35 +215,17 @@
             @continue($conteudo === null)
 
             <article
-                class="card bg-dark text-white shadow-sm"
+                class="card shadow-sm"
                 data-guardado-id="{{ $registo->id }}"
                 aria-labelledby="titulo-guardado-{{ $registo->id }}"
             >
-                <div class="card-body">
-                    <div class="d-flex flex-wrap justify-content-between gap-2">
-                        <span class="small text-muted">
-                            {{ $nomesTipos[$conteudo['tipo']] }}
-                        </span>
-
-                        @if ($conteudo['disponivel'])
-                            <span class="small text-muted">
-                                @if ($conteudo['total_origens'] > 1)
-                                    Ocorrência apresentada:
-                                @endif
-
-                                {{ $conteudo['ouvido'] ? ($conteudo['tipo'] === 'lancamento' ? 'Ouvido' : 'Ouvida') : 'Por ouvir' }}
-                            </span>
-                        @else
-                            <span class="small text-warning">
-                                Indisponível
-                            </span>
-                        @endif
-                    </div>
-
+                <header class="card-header bg-dark">
                     <h2
                         id="titulo-guardado-{{ $registo->id }}"
-                        class="h5 text-white mt-2 mb-2"
+                        class="h5 card-title mb-0 text-break text-white"
                     >
+                        <i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i>
+
                         @if ($conteudo['tipo'] === 'metal_thursday' && $conteudo['disponivel'])
                             {{ $conteudo['titulo_publicacao'] }}
 
@@ -255,10 +233,6 @@
                                 — {{ $conteudo['titulo'] }}
                             @endif
                         @else
-                            @if ($conteudo['artistas_apresentacao'] !== [])
-                                @include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']]) —
-                            @endif
-
                             {{ $conteudo['titulo'] }}
 
                             @if ($conteudo['ano'] !== null)
@@ -266,8 +240,32 @@
                             @endif
                         @endif
                     </h2>
+                </header>
 
-                    <div class="small text-muted mb-3 d-flex flex-wrap gap-2">
+                <div class="card-body">
+                    @if ($conteudo['artistas_apresentacao'] !== [])
+                        <p class="mb-2 text-break text-muted">
+                            @include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']])
+                        </p>
+                    @endif
+
+                    <div class="small text-muted mb-2 d-flex flex-wrap gap-2 gap-md-3">
+                        <span>{{ $nomesTipos[$conteudo['tipo']] }}</span>
+
+                        @if ($conteudo['disponivel'])
+                            <span>
+                                @if ($conteudo['total_origens'] > 1)
+                                    Ocorrência apresentada:
+                                @endif
+
+                                {{ $conteudo['ouvido'] ? ($conteudo['tipo'] === 'lancamento' ? 'Ouvido' : 'Ouvida') : 'Por ouvir' }}
+                            </span>
+                        @else
+                            <span class="text-warning">Indisponível</span>
+                        @endif
+                    </div>
+
+                    <div class="small text-muted mb-3 d-flex flex-wrap gap-2 gap-md-3 text-break">
                         @if ($conteudo['guardado_em'] !== null)
                             <span>
                                 Guardado em
@@ -290,11 +288,23 @@
                         @endif
                     </div>
 
-                    <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="d-grid d-sm-flex flex-wrap align-items-center gap-2">
                         @if ($conteudo['disponivel'])
+                            @if ($conteudo['metal_thursday_id'] !== null)
+                                <a
+                                    class="btn btn-sm btn-primary"
+                                    aria-describedby="titulo-guardado-{{ $registo->id }}"
+                                    href="{{ route('metal-thursday.detalhes', $conteudo['metal_thursday_id']) }}{{ $conteudo['tipo'] !== 'metal_thursday' ? '#seccao-'.$conteudo['identificador_origem'] : '' }}"
+                                >
+                                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                    Consultar MetalThursday
+                                </a>
+                            @endif
+
                             @if ($conteudo['ouvido'] === false && $conteudo['identificador_origem'] !== null)
                                 <form
                                     method="POST"
+                                    class="d-grid"
                                     action="{{ route('ouvir-mais-tarde.lista.ouvir', array_replace($parametros, [
                                         'identificadorRegisto' => $registo->id,
                                         'tipoAudivel' => $conteudo['tipo_origem'],
@@ -335,7 +345,7 @@
 
                             @foreach ($conteudo['ligacoes'] as $ligacao)
                                 <a
-                                    class="btn btn-sm btn-secondary"
+                                    class="btn btn-sm btn-secondary text-break"
                                     href="{{ $ligacao['url'] }}"
                                     aria-describedby="titulo-guardado-{{ $registo->id }}"
                                     target="_blank"
@@ -347,43 +357,33 @@
                                     </span>
                                 </a>
                             @endforeach
-
-                            @if ($conteudo['metal_thursday_id'] !== null)
-                                <a
-                                    class="btn btn-sm btn-primary"
-                                    aria-describedby="titulo-guardado-{{ $registo->id }}"
-                                    href="{{ route('metal-thursday.detalhes', $conteudo['metal_thursday_id']) }}{{ $conteudo['tipo'] !== 'metal_thursday' ? '#seccao-'.$conteudo['identificador_origem'] : '' }}"
-                                >
-                                    Consultar MetalThursday
-                                </a>
-                            @endif
                         @endif
 
-                    <form
-                        method="POST"
-                        class="ms-md-auto"
-                        action="{{ route('ouvir-mais-tarde.lista.remover', array_replace($parametros, [
-                            'identificadorRegisto' => $registo->id,
-                            'page' => $paginador->currentPage(),
-                        ])) }}"
-                    >
-                        @csrf
-                        @method('DELETE')
-
-                        <button
-                            class="btn btn-sm btn-danger"
-                            type="submit"
-                            aria-describedby="titulo-guardado-{{ $registo->id }}"
+                        <form
+                            method="POST"
+                            class="d-grid"
+                            action="{{ route('ouvir-mais-tarde.lista.remover', array_replace($parametros, [
+                                'identificadorRegisto' => $registo->id,
+                                'page' => $paginador->currentPage(),
+                            ])) }}"
                         >
-                            <i class="bi bi-bookmark-x" aria-hidden="true"></i>
-                            Remover dos guardados
-                        </button>
-                    </form>
+                            @csrf
+                            @method('DELETE')
+
+                            <button
+                                class="btn btn-sm btn-danger"
+                                type="submit"
+                                aria-describedby="titulo-guardado-{{ $registo->id }}"
+                            >
+                                <i class="bi bi-bookmark-x" aria-hidden="true"></i>
+                                Remover dos guardados
+                            </button>
+                        </form>
                     </div>
                 </div>
             </article>
         @empty
-            <div class="card bg-dark shadow-sm">
+            <div class="card shadow-sm">
                 <p class="p-4 mb-0 text-center text-muted">
                     @if ($pesquisaAtual !== null)
                         Não foram encontrados conteúdos para esta pesquisa.

@@ -110,6 +110,10 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
             });
 
             await expect(cartao).toBeVisible();
+            await expect(cartao.locator('header.card-header'))
+                .toContainText('Ensaio navegador 01');
+            await expect(cartao.locator('.card-body'))
+                .toContainText('Guardado em');
 
             await expect(cartao.getByRole('button', {
                 name: 'Remover dos guardados',
@@ -177,6 +181,8 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
             await expect(page.getByRole('article')).toHaveCount(2);
 
             for (const artigo of await page.getByRole('article').all()) {
+                await expect(artigo.locator('header.card-header'))
+                    .toContainText('MetalThursday de');
                 await expect(artigo.getByRole('link', {
                     name: 'Consultar ocorrência',
                 })).toHaveAccessibleDescription(

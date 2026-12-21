@@ -19,12 +19,12 @@
         Voltar aos guardados
     </a>
 
-    <h2 class="h5">
+    <h2 class="h5 text-break">
         {{ $conteudo['titulo'] }}
     </h2>
 
     @if ($conteudo['artistas_apresentacao'] !== [])
-        <p>@include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']])</p>
+        <p class="text-muted text-break">@include('components.metal-thursday._nomes-artistas', ['artistas' => $conteudo['artistas_apresentacao']])</p>
     @endif
 
     <p class="text-muted">
@@ -41,34 +41,38 @@
             @continue($publicacao === null || $publicacao->trashed() || ! $publicacao->estaPublicada())
 
             <article
-                class="card bg-dark shadow-sm text-white"
+                class="card shadow-sm"
                 aria-labelledby="titulo-ocorrencia-{{ $seccao->id }}"
             >
-                <div class="card-body">
+                <header class="card-header bg-dark">
                     <h3
                         id="titulo-ocorrencia-{{ $seccao->id }}"
-                        class="h6"
+                        class="h6 card-title mb-0 text-break text-white"
                     >
                         MetalThursday de
                         {{ $publicacao->data?->format('d/m/Y') }}
                     </h3>
+                </header>
 
-                    <p class="small text-muted">
+                <div class="card-body">
+                    <p class="small text-muted mb-3">
                         {{ $ouvida ? 'Já ouvida' : 'Por ouvir' }}
                     </p>
 
-                    <div class="d-flex flex-wrap gap-2">
+                    <div class="d-grid d-sm-flex flex-wrap align-items-center gap-2">
                         <a
                             class="btn btn-sm btn-primary"
                             aria-describedby="titulo-ocorrencia-{{ $seccao->id }}"
                             href="{{ route('metal-thursday.detalhes', $publicacao->id) }}#seccao-{{ $seccao->id }}"
                         >
+                            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
                             Consultar ocorrência
                         </a>
 
                         @unless ($ouvida)
                             <form
                                 method="POST"
+                                class="d-grid"
                                 action="{{ route('ouvir-mais-tarde.lista.ouvir', array_replace($parametrosRegresso, [
                                     'identificadorRegisto' => $identificadorRegisto,
                                     'tipoAudivel' => 'seccao-metal-thursday',
@@ -91,9 +95,11 @@
                 </div>
             </article>
         @empty
-            <p class="text-muted" role="status">
-                Não existem ocorrências disponíveis.
-            </p>
+            <div class="card shadow-sm">
+                <p class="p-4 mb-0 text-center text-muted" role="status">
+                    Não existem ocorrências disponíveis.
+                </p>
+            </div>
         @endforelse
     </div>
 
