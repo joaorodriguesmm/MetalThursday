@@ -220,13 +220,11 @@
                             <ol class="list-unstyled mt-2 mb-0">
                                 @foreach ($seccaoPreparada['faixas'] as $faixa)
                                     <li
-                                        class="d-flex gap-2 mb-1"
+                                        class="faixa-lancamento d-grid gap-2 mb-1"
                                         data-faixa-id="{{ $faixa['identificador'] }}"
                                         data-musica-id="{{ $faixa['musicaId'] }}"
                                     >
-                                        @if ($faixa['posicao'] !== null)
-                                            <span class="text-body-secondary">{{ $faixa['posicao'] }}</span>
-                                        @endif
+                                        <span class="text-body-secondary">{{ $faixa['posicao'] }}</span>
                                         <span>{{ $faixa['titulo'] }}</span>
                                     </li>
                                 @endforeach

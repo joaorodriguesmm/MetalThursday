@@ -1527,6 +1527,19 @@ a.mencao-utilizador {
     }
 }
 
+// Alinhamento das posições e dos títulos das faixas.
+.faixa-lancamento {
+    grid-template-columns: 4ch minmax(0, 1fr);
+
+    > span {
+        overflow-wrap: anywhere;
+    }
+
+    > span:first-child {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
 // Progresso individual de audição.
 .progresso-audicao-barra {
     --cor-progresso-audicao: #a55f61;
