@@ -27,22 +27,35 @@
                 </p>
             </div>
 
-            @if ($ligacaoCompilacao !== null)
+            <div class="d-flex flex-wrap gap-2">
                 <a
-                    class="btn btn-primary"
-                    href="{{ $ligacaoCompilacao }}"
+                    class="btn btn-secondary"
+                    href="{{ route('musicas-favoritas.indice', ['edicao_id' => $edicao->id]) }}"
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="Ouvir a compilação de {{ $edicao->nome }} num novo separador"
+                    aria-label="As minhas músicas favoritas de {{ $edicao->nome }} num novo separador"
                 >
-                    <i
-                        class="bi bi-play-circle-fill me-2"
-                        aria-hidden="true"
-                    ></i>
-
-                    Ouvir compilação
+                    <i class="bi bi-star-fill me-1" aria-hidden="true"></i>
+                    As minhas músicas favoritas
                 </a>
-            @endif
+
+                @if ($ligacaoCompilacao !== null)
+                    <a
+                        class="btn btn-primary"
+                        href="{{ $ligacaoCompilacao }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Ouvir a compilação de {{ $edicao->nome }} num novo separador"
+                    >
+                        <i
+                            class="bi bi-play-circle-fill me-2"
+                            aria-hidden="true"
+                        ></i>
+
+                        Ouvir compilação
+                    </a>
+                @endif
+            </div>
         </div>
     </x-slot>
 
@@ -165,7 +178,18 @@
                             </fieldset>
                         @endforeach
 
-                        <div class="text-end">
+                        <div class="d-grid d-sm-flex justify-content-sm-end gap-2">
+                            <a
+                                class="btn btn-secondary"
+                                href="{{ route('musicas-favoritas.indice', ['edicao_id' => $edicao->id]) }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                <i class="bi bi-star-fill me-1" aria-hidden="true"></i>
+                                Consultar os meus favoritos
+                                <span class="visually-hidden">(abre num novo separador)</span>
+                            </a>
+
                             <button
                                 class="btn btn-primary"
                                 type="submit"

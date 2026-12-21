@@ -881,6 +881,67 @@ final class ControladorEdicaoTest extends TestCase
         );
     }
 
+    #[Test]
+    public function utilizador_consulta_favoritos_pessoais_da_edicao(): void
+    {
+        $this->withoutVite();
+
+        $edicao = $this->criarEdicao();
+        $utilizador = Utilizador::factory()->create();
+        $endereco = route('musicas-favoritas.indice', ['edicao_id' => $edicao->id]);
+
+        $resposta = $this->actingAs($utilizador, 'sessao')
+            ->get(route('edicoes.detalhes', $edicao))
+            ->assertOk()
+            ->assertSeeText('As minhas músicas favoritas')
+            ->assertSeeHtml('href="'.$endereco.'"')
+            ->assertDontSeeText('Consultar os meus favoritos')
+            ->assertDontSeeText('Guardar músicas favoritas');
+
+        self::assertSame(1, substr_count((string) $resposta->getContent(), 'href="'.$endereco.'"'));
+
+        $this->get($endereco)
+            ->assertOk()
+            ->assertViewHas('edicaoAtual', $edicao->id);
+
+        $this->assertDatabaseCount('musicas_favoritas_edicao', 0);
+    }
+
+    #[Test]
+    public function administrador_consulta_favoritos_sem_alterar_o_top_tres(): void
+    {
+        $this->withoutVite();
+
+        $edicao = $this->criarEdicao();
+        $administrador = $this->criarAdministrador();
+        Utilizador::factory()->create();
+
+        $endereco = route('musicas-favoritas.indice', ['edicao_id' => $edicao->id]);
+
+        $resposta = $this->actingAs($administrador, 'sessao')
+            ->get(route('edicoes.detalhes', $edicao))
+            ->assertOk()
+            ->assertSeeText('As minhas músicas favoritas')
+            ->assertSeeText('Consultar os meus favoritos')
+            ->assertSeeText('Guardar músicas favoritas')
+            ->assertSeeHtml('href="'.$endereco.'"');
+
+        $html = (string) $resposta->getContent();
+
+        self::assertSame(2, substr_count($html, 'href="'.$endereco.'"'));
+
+        self::assertSame(2, preg_match_all(
+            '~href="'.preg_quote($endereco, '~').'"\s+target="_blank"\s+rel="noopener noreferrer"~u',
+            $html,
+        ));
+
+        $this->get($endereco)
+            ->assertOk()
+            ->assertViewHas('edicaoAtual', $edicao->id);
+
+        $this->assertDatabaseCount('musicas_favoritas_edicao', 0);
+    }
+
     /**
      * Confirma que um utilizador comum não elimina uma edição.
      *
