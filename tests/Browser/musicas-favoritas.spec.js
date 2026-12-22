@@ -207,6 +207,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             const cartaoComum = page.getByRole('article').filter({
                 hasText: `Musica comum ${dados.sufixo}`,
             });
+            await expect(cartaoComum.locator('header h2')).toHaveClass(/\btext-white\b/u);
             await expect(cartaoComum.locator('.card-body p.fw-semibold')).toBeVisible();
             await expect(cartaoComum.locator('.card-body')).toContainText('Adicionada em');
 

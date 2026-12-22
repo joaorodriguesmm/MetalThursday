@@ -321,6 +321,13 @@ h6,
 }
 
 /**
+ * Alinhamento dos textos corridos, sem afetar títulos ou controlos.
+ */
+.texto-justificado {
+    text-align: justify;
+}
+
+/**
  * Tipografia dos títulos do SweetAlert2.
  *
  * Os diálogos utilizam internamente elementos de cabeçalho, mas estes não

@@ -22,7 +22,7 @@
     }}
 >
     <div class="card-body">
-        <h3 class="h5 card-title">
+        <h3 class="h5 card-title text-white">
             {{ $dados['titulo'] }}
 
             @if ($dados['ano'] !== null)
@@ -52,7 +52,7 @@
         </p>
 
         @if ($dados['descricao'] !== null)
-            <p class="card-text small fst-italic">
+            <p class="card-text small fst-italic texto-justificado">
                 “{!! $dados['descricao']->toHtml() !!}”
             </p>
         @endif

@@ -155,7 +155,7 @@
                 aria-labelledby="titulo-favorito-{{ $registo->id }}"
             >
                 <header class="card-header bg-dark">
-                    <h2 id="titulo-favorito-{{ $registo->id }}" class="h5 card-title mb-0 text-break">
+                    <h2 id="titulo-favorito-{{ $registo->id }}" class="h5 card-title mb-0 text-break text-white">
                         <i class="bi bi-star-fill me-1" aria-hidden="true"></i>
                         {{ $musica?->titulo ?? 'Música indisponível' }}
                     </h2>

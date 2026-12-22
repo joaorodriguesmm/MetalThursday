@@ -255,6 +255,8 @@ final class VisibilidadeHistoricoArtistaTest extends TestCase
 
         $resposta
             ->assertOk()
+            ->assertSeeHtml('class="h5 card-title text-white"')
+            ->assertSeeHtml('class="card-text small fst-italic texto-justificado"')
             ->assertSeeInOrder([
                 'Banda sonora',
                 'YouTube',

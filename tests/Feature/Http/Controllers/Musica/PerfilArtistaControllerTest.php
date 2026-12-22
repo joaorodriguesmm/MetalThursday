@@ -251,6 +251,8 @@ final class PerfilArtistaControllerTest extends TestCase
             ->assertSee('2017')
             ->assertSee('Atividade terminada')
             ->assertSee('Biografia local do artista.')
+            ->assertSeeHtml('class="mb-0 texto-justificado"')
+            ->assertSeeHtml('class="h5 mb-3 text-white"')
             ->assertSee('Site oficial')
             ->assertSee('https://example.com', false)
             ->assertSee('https://cdn.example.com/artista.jpg', false)

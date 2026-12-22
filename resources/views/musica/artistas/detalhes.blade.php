@@ -57,7 +57,7 @@
         <div class="card-body">
             <h2
                 id="titulo-perfil-artista"
-                class="h5 mb-3"
+                class="h5 mb-3 text-white"
             >
                 Perfil
             </h2>
@@ -120,7 +120,7 @@
                     Biografia
                 </h3>
 
-                <div class="mb-0">
+                <div class="mb-0 texto-justificado">
                     {!! nl2br(e($artista->biografia)) !!}
                 </div>
             @endif
