@@ -207,6 +207,10 @@ após confirmar que não existem tarefas legítimas ainda em execução.
 
 ## Deployment de uma nova versão
 
+No ambiente de produção com atualizador instalado, utilizar o procedimento da
+secção [Operação do ambiente de produção](#operação-do-ambiente-de-produção).
+Os comandos abaixo são uma referência genérica.
+
 Num deployment normal, depois de colocar a nova versão do código no servidor:
 
 ```bash
@@ -331,3 +335,190 @@ externa de que a aplicação só pode ser alcançada através desses proxies.
 Depois do deployment deve ser confirmado que o Laravel reconhece os pedidos
 públicos HTTPS como seguros, nomeadamente através da presença do cabeçalho
 `Strict-Transport-Security` nas respostas HTTPS.
+
+
+## Operação do ambiente de produção
+
+O ambiente instalado em dezembro de 2026 utiliza Debian, CloudPanel, Nginx,
+PHP-FPM dedicado, MariaDB e serviços systemd. As instruções genéricas anteriores
+destinam-se a instalações sem automatização própria. No ambiente existente,
+utilizar o atualizador descrito nesta secção.
+
+### Organização das versões
+
+O código é obtido a partir de um repositório Git bare mantido no servidor.
+
+- `releases/`: versões independentes, identificadas pelo SHA completo do commit.
+- `shared/.env`: configuração persistente.
+- `shared/storage/`: armazenamento persistente.
+- `current`: ligação simbólica para a versão ativa.
+- `public`: ligação simbólica para `current/public`, utilizada pelo Nginx.
+
+Cada versão tem as próprias dependências PHP e os assets compilados.
+O ficheiro `.env`, a `APP_KEY` e o armazenamento persistente são partilhados e
+devem ser preservados.
+
+### Atualização de produção
+
+1. Desenvolver e testar as alterações localmente.
+2. Criar o commit e publicar na branch `main`.
+3. Aguardar pela aprovação das GitHub Actions.
+4. Aceder ao servidor por SSH e executar:
+
+    ```bash
+    sudo atualizar-metalthursday
+    ```
+
+O atualizador valida o commit remoto e a execução das GitHub Actions,
+prepara uma versão independente, instala as dependências dos ficheiros lock,
+executa as auditorias de segurança e compila os assets. Depois identifica as
+migrações pendentes, ativa a manutenção, suspende os serviços da aplicação,
+cria e valida um backup externo, aplica as migrações necessárias, otimiza
+a aplicação e ativa a nova versão através de `current`. Por fim, reativa
+os serviços e valida a disponibilidade.
+
+Se não existir uma nova versão, termina sem colocar a aplicação em
+manutenção. Para consultar uma atualização sem a instalar:
+
+```bash
+sudo atualizar-metalthursday --verificar
+```
+
+É possível passar o SHA completo do commit aprovado como único argumento,
+para exigir que corresponda ao commit remoto.
+
+O script principal encontra-se em `/usr/local/sbin/atualizar-metalthursday`.
+Os auxiliares encontram-se em `/usr/local/libexec/metalthursday/`.
+
+Não executar seeders, regenerar a APP_KEY ou limpar indiscriminadamente
+a cache partilhada durante uma atualização normal.
+
+### Base de dados
+
+A conta MariaDB da aplicação tem privilégios limitados às operações do
+funcionamento diário. As migrações utilizam uma conta distinta com privilégios
+adicionais. A respetiva palavra-passe é pedida apenas quando existem migrações
+pendentes e não é guardada pelo atualizador.
+
+Analisar previamente migrações que necessitem de permissões estruturais
+adicionais, bem como alterações incompatíveis com versões anteriores.
+O atualizador recusa alterações ou remoções de ficheiros de migração
+existentes no diretório `database/migrations`.
+
+Os testes automáticos devem utilizar exclusivamente a base de dados de testes,
+nunca as bases de dados de produção ou recuperação.
+
+### Serviços persistentes
+
+O worker utiliza a ligação `database` e a fila `principal`.
+O scheduler é executado a cada minuto por um temporizador systemd.
+Não criar uma entrada cron adicional para o mesmo agendador.
+
+```bash
+sudo systemctl status metalthursday-worker.service
+sudo systemctl list-timers 'metalthursday-*' --all
+sudo journalctl -u metalthursday-worker.service -n 100 --no-pager
+sudo journalctl -u metalthursday-scheduler.service -n 100 --no-pager
+sudo journalctl -u metalthursday-backup.service -n 100 --no-pager
+sudo journalctl -u metalthursday-monitorizacao.service -n 100 --no-pager
+```
+
+### Cópias de segurança
+
+O backup diário é executado às 03:00 UTC e contém:
+
+- Exportação MariaDB da base de dados.
+- Ficheiro `.env`.
+- Conteúdo persistente de `storage/app/`.
+- SHA do commit ativo.
+
+Os backups são cifrados com GPG AES-256, validados através de SHA-256 e
+enviados para Backblaze B2 através de rclone crypt.
+
+A retenção local é de sete dias e a retenção remota visível é de 30 dias.
+As versões ocultas no B2 dependem das regras de ciclo de vida do bucket.
+A retenção só é aplicada depois da validação de uma nova cópia remota.
+
+Para executar um backup manual, incluindo a notificação de monitorização:
+
+```bash
+sudo systemctl start metalthursday-backup.service
+```
+
+Os backups da aplicação não incluem toda a configuração do servidor.
+Os scripts de administração, os serviços e temporizadores systemd e a
+configuração dedicada Nginx e PHP-FPM têm uma cópia cifrada independente
+de infraestrutura. Renovar essa cópia após alterações a estes ficheiros,
+validando a decifragem e o SHA-256 remoto. Não está sujeita à retenção diária.
+
+As credenciais e a chave de cifragem devem estar acessíveis através do gestor
+de palavras-passe, independentemente do servidor que é necessário recuperar.
+
+### Monitorização
+
+O Better Stack monitoriza externamente a disponibilidade HTTPS a cada
+três minutos e recebe dois heartbeats:
+
+- Serviços internos: a cada cinco minutos.
+- Backup: diariamente, após uma cópia externa validada.
+
+A verificação interna confirma o Nginx, PHP-FPM, MariaDB, worker, scheduler,
+temporizador de backup, ligação à base de dados, endpoint de saúde e
+validade restante do certificado de origem.
+
+O heartbeat de backup não deve ser enviado quando o backup falha.
+Uma falha de envio do heartbeat pode assinalar uma falha no serviço mesmo
+quando os ficheiros do backup foram criados corretamente.
+
+Os URLs confidenciais de heartbeat ficam exclusivamente em ficheiros
+protegidos e no gestor de palavras-passe.
+
+### Falhas durante uma atualização
+
+Uma falha durante a preparação não altera a versão ativa. Se existir
+uma versão preparada mas não ativada, analisá-la antes de repetir a
+atualização; o preparador não substitui diretórios de versões existentes.
+
+Se ocorrer uma falha depois de iniciar a manutenção, o atualizador tenta
+manter a aplicação indisponível e regista um marcador de deployment pendente.
+
+```bash
+sudo cat /etc/metalthursday/deployment-pendente
+```
+
+Antes de repetir a atualização:
+
+1. Identificar a fase da falha e a versão efetivamente ativa.
+2. Identificar o backup criado antes da atualização.
+3. Confirmar o estado das migrações e dos serviços.
+4. Avaliar a compatibilidade dos dados com a versão anterior.
+5. Resolver a causa e validar a aplicação antes de remover o marcador
+   ou retomar o funcionamento normal.
+
+Não executar rollbacks automáticos de migrações nem substituir a base
+de dados de produção sem avaliar os dados existentes. Não eliminar a
+versão ativa ou as versões anteriores indiscriminadamente.
+
+### Recuperação em caso de perda do servidor
+
+1. Recuperar os acessos e credenciais através do gestor de palavras-passe.
+2. Preparar um servidor com PHP, MariaDB, Nginx, Git, Composer, Node.js, npm,
+   GPG e rclone compatíveis.
+3. Descarregar a cópia cifrada de infraestrutura e a cópia dos dados,
+   confirmar os SHA-256 e decifrar num diretório temporário protegido.
+4. Analisar a configuração de infraestrutura antes de a aplicar.
+5. Preparar o código correspondente ao SHA guardado no backup e instalar
+   as dependências e assets.
+6. Recuperar o `.env` e preservar a APP_KEY.
+7. Ensaiar a importação SQL numa instância MariaDB isolada.
+8. Após validação explícita, recuperar a base de dados de produção e os
+   ficheiros persistentes, repondo as contas e permissões necessárias.
+9. Configurar HTTPS e validar as proteções do Nginx.
+10. Reativar os serviços systemd e confirmar o funcionamento funcional
+    da aplicação, as integrações externas e a monitorização.
+
+Em dezembro de 2026 foi ensaiada com sucesso a recuperação dos dados e
+ficheiros persistentes a partir do armazenamento externo, numa instância
+MariaDB independente. A recuperação integral de um novo VPS não foi
+ensaiada e requer ainda a reposição dos acessos, certificados e
+configurações externas que não fazem parte dos backups da aplicação.
