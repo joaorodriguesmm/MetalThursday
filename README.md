@@ -63,6 +63,28 @@ npm run compilar
 
 ## 🌐 Produção
 
+A aplicação encontra-se disponível em produção em:
+
+**[metalthursday.joaorodrigues.eu](https://metalthursday.joaorodrigues.eu)**
+
+### Atualizar produção
+
+Após a aprovação das validações do GitHub Actions na branch `main`, aceder ao VPS por SSH e executar:
+
+```bash
+sudo atualizar-metalthursday
+```
+
+Para consultar a existência de atualizações sem alterar a versão ativa:
+
+```bash
+sudo atualizar-metalthursday --verificar
+```
+
+O atualizador automatiza a preparação da versão, as auditorias de segurança, o backup, as migrações necessárias, a ativação e a validação da aplicação.
+
+### Documentação operacional
+
 Os requisitos operacionais, configuração do ambiente, fila, scheduler e
 sequência de deployment estão documentados em
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
