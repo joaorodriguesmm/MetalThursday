@@ -84,6 +84,8 @@ final class NotificacoesReservasEntregaTest extends TestCase
     #[Test]
     public function lembrete_de_tarefa_pendente_e_entregue(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-22 09:00:00'));
+
         $destinatario = Utilizador::factory()->create();
         $reserva = ReservaMetalThursday::factory()
             ->comData(CarbonImmutable::parse('2026-10-22'))
@@ -98,6 +100,8 @@ final class NotificacoesReservasEntregaTest extends TestCase
     #[Test]
     public function lembrete_de_tarefa_cumprida_antes_do_worker_e_cancelado(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-15 09:00:00'));
+
         $destinatario = Utilizador::factory()->create();
         $outro = Utilizador::factory()->create();
         $data = CarbonImmutable::parse('2026-10-15');
@@ -124,6 +128,8 @@ final class NotificacoesReservasEntregaTest extends TestCase
     #[Test]
     public function lembrete_de_tarefa_transferida_e_cancelado(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-10-22 09:00:00'));
+
         $antigo = Utilizador::factory()->create();
         $novo = Utilizador::factory()->create();
         $reserva = ReservaMetalThursday::factory()

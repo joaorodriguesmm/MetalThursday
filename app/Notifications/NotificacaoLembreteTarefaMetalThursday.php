@@ -7,6 +7,7 @@ namespace App\Notifications;
 use App\Enumeracoes\IdentificadorPermissaoEmail;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\MetalThursday\ReservaMetalThursday;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
@@ -99,9 +100,16 @@ final class NotificacaoLembreteTarefaMetalThursday extends NotificacaoAplicacao
             return false;
         }
 
+        $hoje = CarbonImmutable::today();
+
+        if ($this->prazo !== $hoje->format('d/m/Y')) {
+            return false;
+        }
+
         if (
             ! ReservaMetalThursday::query()
                 ->whereKey($this->identificadorReserva)
+                ->where('data', $hoje->toDateString())
                 ->where('responsavel_id', $notificavel->getKey())
                 ->whereNull('metal_thursday_id')
                 ->whereHas(
