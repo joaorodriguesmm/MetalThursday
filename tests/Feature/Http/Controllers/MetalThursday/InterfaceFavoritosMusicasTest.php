@@ -80,6 +80,7 @@ final class InterfaceFavoritosMusicasTest extends TestCase
         $this->album = $this->criarSeccao($this->publicacao, $this->lancamento, 2);
 
         SeccaoMetalThursday::factory()
+            ->doTipo(TipoSeccao::query()->where('identificador', 'texto')->firstOrFail())
             ->paraMetalThursday($this->publicacao)
             ->naOrdem(3)
             ->create();

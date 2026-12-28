@@ -221,6 +221,11 @@ final class EstadosFavoritosMusicasApresentacaoTest extends TestCase
     public function exclui_seccoes_textuais_e_publicacoes_eliminadas(): void
     {
         $textual = SeccaoMetalThursday::factory()
+            ->doTipo(
+                TipoSeccao::query()
+                    ->where('identificador', 'texto')
+                    ->firstOrFail(),
+            )
             ->paraMetalThursday($this->publicacao)
             ->naOrdem(3)
             ->create();

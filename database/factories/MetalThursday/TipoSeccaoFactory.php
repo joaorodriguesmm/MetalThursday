@@ -97,7 +97,7 @@ final class TipoSeccaoFactory extends Factory
                 ->faker
                 ->unique()
                 ->numberBetween(
-                    TipoSeccao::ORDEM_MINIMA,
+                    4, // Ordens 1 a 3 reservadas aos tipos predefinidos.
                     TipoSeccao::ORDEM_MAXIMA,
                 ),
         ];
