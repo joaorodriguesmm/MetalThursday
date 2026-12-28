@@ -9,6 +9,7 @@ use App\Http\Requests\Autenticacao\CriarConviteRequest;
 use App\Http\Requests\Autenticacao\RevogarConviteRequest;
 use App\Models\Autenticacao\Convite;
 use App\Servicos\Autenticacao\ServicoConvites;
+use App\Servicos\Autenticacao\ServicoEnvioConvite;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -316,6 +317,11 @@ final class ControladorConvite extends Controller
                 ],
             );
 
+        $resultadoEnvioConvite = app(ServicoEnvioConvite::class)->enviar(
+            $convite,
+            $ligacaoConvite,
+        );
+
         return response()
             ->view(
                 'convites.criado',
@@ -323,6 +329,8 @@ final class ControladorConvite extends Controller
                     'convite' => $convite,
 
                     'ligacaoConvite' => $ligacaoConvite,
+
+                    'resultadoEnvioConvite' => $resultadoEnvioConvite,
                 ],
             )
             ->header(

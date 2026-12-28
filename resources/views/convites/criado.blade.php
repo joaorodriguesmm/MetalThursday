@@ -25,12 +25,20 @@
         O convite de {{ $convite->nome_convidado }} foi criado com sucesso.
     </div>
 
-    <div
-        class="alert alert-warning"
-        role="alert"
-    >
-        Guarda ou envia esta ligação agora. O código original não foi
-        persistido e não poderá voltar a ser apresentado.
+    @if ($resultadoEnvioConvite === true)
+        <div class="alert alert-success" role="status">
+            O convite foi enviado para {{ $convite->email_destino }}.
+        </div>
+    @elseif ($resultadoEnvioConvite === false)
+        <div class="alert alert-warning" role="alert">
+            Não foi possível confirmar o envio do convite por e-mail.
+            Podes partilhar manualmente a ligação abaixo.
+        </div>
+    @endif
+
+    <div class="alert alert-warning" role="alert">
+        Guarda esta ligação se pretenderes voltar a partilhá-la.
+        O código original não foi persistido e não poderá voltar a ser apresentado.
     </div>
 
     <section class="card shadow-sm bg-dark">

@@ -45,10 +45,11 @@
 
                 <div class="mb-3">
                     <label
-                        class="form-label"
+                        class="form-label fw-bold"
                         for="nome-convidado"
                     >
                         Nome da pessoa convidada
+                        <span class="text-danger" aria-hidden="true">*</span>
                     </label>
 
                     <input
@@ -104,9 +105,7 @@
                         id="ajuda-email-destino"
                         class="form-text"
                     >
-                        Quando preenchido, apenas este endereço poderá utilizar
-                        o convite. Deixa vazio para criar um convite sem
-                        destinatário específico.
+                        Quando preenchido, o convite será enviado automaticamente para este endereço e apenas poderá ser utilizado pelo respetivo destinatário. Deixa vazio para partilhar a ligação manualmente.
                     </div>
 
                     <div
