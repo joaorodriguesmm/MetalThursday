@@ -87,6 +87,7 @@ final class ControladorDenunciaComentario extends Controller
                 [
                     'motivo' => $motivo,
                     'detalhes' => $detalhes,
+                    'conteudo_denunciado' => $comentarioAtual->conteudo,
                 ],
             );
 

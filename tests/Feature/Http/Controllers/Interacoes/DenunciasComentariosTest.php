@@ -30,6 +30,7 @@ final class DenunciasComentariosTest extends TestCase
         $this->actingAs($denunciante, 'sessao')
             ->postJson(route('comentarios.denuncias.guardar', $comentario), [
                 'motivo' => 'spam',
+                'conteudo_denunciado' => 'Conteúdo adulterado pelo pedido.',
             ])
             ->assertCreated()
             ->assertJsonPath('estado', 'pendente')
@@ -39,6 +40,7 @@ final class DenunciasComentariosTest extends TestCase
             'comentario_id' => $comentario->id,
             'denunciante_id' => $denunciante->id,
             'motivo' => 'spam',
+            'conteudo_denunciado' => $comentario->conteudo,
             'estado' => 'pendente',
         ]);
     }
@@ -48,11 +50,15 @@ final class DenunciasComentariosTest extends TestCase
     {
         [$comentario, $autor, $denunciante] = $this->criarCenario();
         $endereco = route('comentarios.denuncias.guardar', $comentario);
+        $conteudoOriginal = $comentario->conteudo;
 
         $this->actingAs($denunciante, 'sessao')
             ->postJson($endereco, ['motivo' => 'spam'])
             ->assertCreated()
             ->assertJsonPath('nova', true);
+
+        $comentario->conteudo = 'Conteúdo alterado após a denúncia.';
+        $comentario->saveOrFail();
 
         $this->postJson($endereco, ['motivo' => 'outro', 'detalhes' => 'Segunda tentativa.'])
             ->assertOk()
@@ -62,6 +68,7 @@ final class DenunciasComentariosTest extends TestCase
         $this->assertDatabaseHas('denuncias_comentarios', [
             'comentario_id' => $comentario->id,
             'motivo' => 'spam',
+            'conteudo_denunciado' => $conteudoOriginal,
         ]);
     }
 

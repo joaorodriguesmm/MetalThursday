@@ -85,6 +85,64 @@ final class InterfaceModeracaoComentariosTest extends TestCase
     }
 
     #[Test]
+    public function painel_distingue_conteudo_denunciado_do_atual(): void
+    {
+        [$comentario, $denuncia] = $this->criarDenuncia();
+
+        $conteudoOriginal = '<script>alert("denuncia")</script>';
+        $denuncia->conteudo_denunciado = $conteudoOriginal;
+        $denuncia->saveOrFail();
+
+        $comentario->conteudo = 'Versão atual do comentário.';
+        $comentario->saveOrFail();
+
+        $this->actingAs($this->criarSuperadministrador(), 'sessao')
+            ->get(route('moderacao.denuncias-comentarios.painel'))
+            ->assertOk()
+            ->assertSee('Conteúdo denunciado')
+            ->assertSee('Conteúdo atual')
+            ->assertSee($conteudoOriginal)
+            ->assertSee('Versão atual do comentário.')
+            ->assertDontSee($conteudoOriginal, false);
+    }
+
+    #[Test]
+    public function painel_preserva_conteudo_denunciado_apos_eliminacao(): void
+    {
+        [$comentario, $denuncia] = $this->criarDenuncia();
+
+        $denuncia->conteudo_denunciado = $comentario->conteudo;
+        $denuncia->saveOrFail();
+
+        $comentario->deleteOrFail();
+
+        $this->actingAs($this->criarSuperadministrador(), 'sessao')
+            ->get(route('moderacao.denuncias-comentarios.painel'))
+            ->assertOk()
+            ->assertSee('O comentário foi eliminado.')
+            ->assertSee('Conteúdo denunciado')
+            ->assertSee($denuncia->conteudo_denunciado)
+            ->assertDontSee('Conteúdo atual')
+            ->assertSee('Aceitar denúncia')
+            ->assertSee('Rejeitar denúncia');
+    }
+
+    #[Test]
+    public function painel_identifica_conteudo_de_denuncia_antiga(): void
+    {
+        [$comentario, $denuncia] = $this->criarDenuncia();
+
+        $comentario->deleteOrFail();
+
+        $this->actingAs($this->criarSuperadministrador(), 'sessao')
+            ->get(route('moderacao.denuncias-comentarios.painel'))
+            ->assertOk()
+            ->assertSee('A versão original do comentário denunciado não foi registada.')
+            ->assertSee('Último conteúdo disponível')
+            ->assertSee($comentario->conteudo);
+    }
+
+    #[Test]
     public function painel_filtra_estado_e_esconde_acoes_apos_decisao(): void
     {
         [, $denuncia] = $this->criarDenuncia();

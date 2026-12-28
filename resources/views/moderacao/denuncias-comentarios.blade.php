@@ -64,12 +64,33 @@
                         <p class="mb-3 small text-white-50" style="white-space: pre-wrap">{{ $denuncia->detalhes }}</p>
                     @endif
 
+                    @if ($denuncia->conteudo_denunciado !== null)
+                        <div class="rounded bg-secondary p-3 mb-3">
+                            <p class="small mb-1">
+                                Conteúdo denunciado — {{ $comentario?->utilizador?->nome ?? 'Utilizador removido' }}
+                            </p>
+                            <p class="mb-0 text-break" style="white-space: pre-wrap">{{ $denuncia->conteudo_denunciado }}</p>
+                        </div>
+                    @else
+                        <p class="small text-white-50 mb-3">
+                            A versão original do comentário denunciado não foi registada.
+                        </p>
+                    @endif
+
                     @if ($comentario === null || $comentario->trashed() || $comentario->temConteudoEliminado())
                         <p class="text-white-50 fst-italic mb-3">O comentário foi eliminado.</p>
-                    @else
+                        @if ($comentario !== null && $denuncia->conteudo_denunciado === null && $denuncia->estado === 'pendente')
+                            <div class="rounded bg-secondary p-3 mb-3">
+                                <p class="small mb-1">Último conteúdo disponível</p>
+                                <p class="mb-0 text-break" style="white-space: pre-wrap">{{ $comentario->conteudo }}</p>
+                            </div>
+                        @endif
+                    @elseif ($denuncia->conteudo_denunciado !== $comentario->conteudo)
                         <div class="rounded bg-secondary p-3 mb-3">
-                            <p class="small mb-1">Comentário de {{ $comentario->utilizador?->nome ?? 'Utilizador removido' }}</p>
-                            <p class="mb-0" style="white-space: pre-wrap">{{ $comentario->conteudo }}</p>
+                            <p class="small mb-1">
+                                Conteúdo atual — {{ $comentario->utilizador?->nome ?? 'Utilizador removido' }}
+                            </p>
+                            <p class="mb-0 text-break" style="white-space: pre-wrap">{{ $comentario->conteudo }}</p>
                         </div>
                     @endif
 

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $denunciante_id
  * @property string $motivo
  * @property string|null $detalhes
+ * @property string|null $conteudo_denunciado
  * @property 'pendente'|'rejeitada'|'aceite' $estado
  * @property int|null $moderador_id
  * @property CarbonInterface|null $decidida_em
@@ -38,6 +39,7 @@ final class DenunciaComentario extends Model
         'denunciante_id',
         'motivo',
         'detalhes',
+        'conteudo_denunciado',
     ];
 
     /**
