@@ -166,6 +166,7 @@ function iniciarValidacaoFormulario() {
                     'obrigatorio',
                     `minimo:${comprimentoMinimoPalavraPasse}`,
                     `maximo:${comprimentoMaximoPalavraPasse}`,
+                    'compativel_bcrypt',
                     'maiuscula',
                     'minuscula',
                     'numero',
@@ -175,6 +176,7 @@ function iniciarValidacaoFormulario() {
                 confirmacao_palavra_passe: [
                     'obrigatorio',
                     `maximo:${comprimentoMaximoConfirmacao}`,
+                    'compativel_bcrypt',
                     'confirmado:palavra_passe',
                 ],
             },

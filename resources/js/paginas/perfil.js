@@ -497,6 +497,7 @@ function iniciarValidacaoPalavraPasse() {
                     acrescentarRegraMaximo(
                         [
                             'obrigatorio',
+                            'compativel_bcrypt',
                         ],
                         maximoPalavraPasseAtual,
                     ),
@@ -505,6 +506,7 @@ function iniciarValidacaoPalavraPasse() {
                     acrescentarRegraMaximo(
                         [
                             'obrigatorio',
+                            'compativel_bcrypt',
                             `minimo:${minimoNovaPalavraPasse}`,
                             'maiuscula',
                             'minuscula',
@@ -519,6 +521,7 @@ function iniciarValidacaoPalavraPasse() {
                     acrescentarRegraMaximo(
                         [
                             'obrigatorio',
+                            'compativel_bcrypt',
                             'confirmado:nova_palavra_passe',
                         ],
                         maximoConfirmacao,

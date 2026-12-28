@@ -75,6 +75,7 @@ final class AtualizarPalavraPasseRequest extends FormRequest
                 'required',
                 'string',
                 'max:'.RequisitosPalavraPasse::comprimentoMaximo(),
+                RequisitosPalavraPasse::regraCompatibilidadeBcrypt(),
                 'current_password:sessao',
             ],
 
@@ -88,6 +89,7 @@ final class AtualizarPalavraPasseRequest extends FormRequest
                 'required',
                 'string',
                 'max:'.RequisitosPalavraPasse::comprimentoMaximo(),
+                RequisitosPalavraPasse::regraCompatibilidadeBcrypt(),
                 'same:nova_palavra_passe',
             ],
         ];

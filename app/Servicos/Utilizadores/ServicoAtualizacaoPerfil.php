@@ -7,6 +7,7 @@ namespace App\Servicos\Utilizadores;
 use App\Models\Autenticacao\Utilizador;
 use App\ObjetosValor\Utilizadores\EnderecoEmail;
 use App\ObjetosValor\Utilizadores\NomeUtilizador;
+use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use App\Resultados\Utilizadores\PerfilAtualizado;
 use DomainException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -139,7 +140,11 @@ final class ServicoAtualizacaoPerfil
                         );
 
                     if ($emailAlterado) {
-                        if ($palavraPasseAtual === null || ! Hash::check($palavraPasseAtual, $utilizadorBloqueado->password)) {
+                        if (
+                            $palavraPasseAtual === null
+                            || ! RequisitosPalavraPasse::compativelComBcrypt($palavraPasseAtual)
+                            || ! Hash::check($palavraPasseAtual, $utilizadorBloqueado->password)
+                        ) {
                             throw ValidationException::withMessages([
                                 'palavra_passe_atual' => 'Confirma a palavra-passe atual para alterar o endereço de e-mail.',
                             ])->errorBag('perfil');

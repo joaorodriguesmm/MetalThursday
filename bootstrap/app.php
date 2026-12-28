@@ -42,6 +42,18 @@ return Application::configure(
             $middleware->trustHosts();
 
             /*
+             * Preserva os caracteres introduzidos nos campos
+             * personalizados de palavras-passe.
+             */
+            $middleware->trimStrings(except: [
+                'palavra_passe',
+                'confirmacao_palavra_passe',
+                'palavra_passe_atual',
+                'nova_palavra_passe',
+                'confirmacao_nova_palavra_passe',
+            ]);
+
+            /*
              * O middleware é acrescentado ao grupo web para que uma conta
              * suspensa seja rejeitada mesmo quando a autenticação resulta de
              * uma sessão antiga ou de um cookie persistente.

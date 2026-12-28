@@ -155,6 +155,7 @@ final class AutenticarUtilizadorRequest extends FormRequest
                 'required',
                 'string',
                 'max:'.RequisitosPalavraPasse::comprimentoMaximo(),
+                RequisitosPalavraPasse::regraCompatibilidadeBcrypt(),
             ],
 
             'manter_sessao_iniciada' => [

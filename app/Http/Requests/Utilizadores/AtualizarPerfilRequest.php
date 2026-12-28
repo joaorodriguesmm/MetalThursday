@@ -162,6 +162,7 @@ final class AtualizarPerfilRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:'.RequisitosPalavraPasse::comprimentoMaximo(),
+                RequisitosPalavraPasse::regraCompatibilidadeBcrypt(),
             ],
 
             'disponivel_para_nomeacao' => [

@@ -166,6 +166,7 @@ final class AceitarConviteRequest extends FormRequest
                 'required',
                 'string',
                 'max:'.RequisitosPalavraPasse::comprimentoMaximo(),
+                RequisitosPalavraPasse::regraCompatibilidadeBcrypt(),
                 'same:palavra_passe',
             ],
 

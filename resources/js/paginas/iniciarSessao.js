@@ -103,6 +103,7 @@ function iniciarValidacaoFormulario() {
                 palavra_passe: [
                     'obrigatorio',
                     `maximo:${comprimentoMaximoPalavraPasse}`,
+                    'compativel_bcrypt',
                 ],
             },
 

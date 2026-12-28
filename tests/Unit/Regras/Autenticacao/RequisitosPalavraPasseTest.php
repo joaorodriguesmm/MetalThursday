@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Regras\Autenticacao;
 
 use App\Regras\Autenticacao\RequisitosPalavraPasse;
+use Closure;
 use Illuminate\Validation\Rules\Password;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,7 +63,7 @@ final class RequisitosPalavraPasseTest extends TestCase
             RequisitosPalavraPasse::regrasObrigatorias();
 
         self::assertCount(
-            5,
+            6,
             $regras,
         );
 
@@ -87,8 +88,13 @@ final class RequisitosPalavraPasseTest extends TestCase
         );
 
         self::assertInstanceOf(
-            Password::class,
+            Closure::class,
             $regras[4],
+        );
+
+        self::assertInstanceOf(
+            Password::class,
+            $regras[5],
         );
     }
 
@@ -106,6 +112,19 @@ final class RequisitosPalavraPasseTest extends TestCase
         $this->addToAssertionCount(
             1,
         );
+    }
+
+    public function test_aceita_palavras_passe_com_exatamente_72_bytes(): void
+    {
+        RequisitosPalavraPasse::validar(
+            'Aa1#'.str_repeat('a', 68),
+        );
+
+        RequisitosPalavraPasse::validar(
+            'Aa1#'.str_repeat('é', 34),
+        );
+
+        $this->addToAssertionCount(2);
     }
 
     /**
@@ -166,6 +185,18 @@ final class RequisitosPalavraPasseTest extends TestCase
                 'a',
                 4093,
             ),
+        ];
+
+        yield '73 bytes ASCII' => [
+            'Aa1#'.str_repeat('a', 69),
+        ];
+
+        yield 'mais de 72 bytes com caracteres multibyte' => [
+            'Aa1#'.str_repeat('é', 35),
+        ];
+
+        yield 'carácter nulo' => [
+            "MetalThursday#2026\0",
         ];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Regras\Autenticacao;
 
+use Closure;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use InvalidArgumentException;
@@ -41,6 +42,11 @@ final class RequisitosPalavraPasse
     private const COMPRIMENTO_MAXIMO = 4096;
 
     /**
+     * Comprimento máximo suportado pelo bcrypt, em bytes.
+     */
+    private const COMPRIMENTO_MAXIMO_BYTES = 72;
+
+    /**
      * Impede a instanciação desta classe utilitária.
      *
      * @since 2.0.0
@@ -72,6 +78,36 @@ final class RequisitosPalavraPasse
     }
 
     /**
+     * Verifica se a palavra-passe pode ser processada pelo bcrypt
+     * sem truncagem ou caracteres incompatíveis.
+     */
+    public static function compativelComBcrypt(
+        #[SensitiveParameter]
+        string $palavraPasse,
+    ): bool {
+        return strlen($palavraPasse) <= self::COMPRIMENTO_MAXIMO_BYTES
+            && ! str_contains($palavraPasse, "\0");
+    }
+
+    /**
+     * Cria a regra de compatibilidade com o bcrypt.
+     *
+     * @return Closure(string, mixed, Closure(string): void): void
+     */
+    public static function regraCompatibilidadeBcrypt(): Closure
+    {
+        return static function (
+            string $atributo,
+            mixed $valor,
+            Closure $falhar,
+        ): void {
+            if (is_string($valor) && ! self::compativelComBcrypt($valor)) {
+                $falhar('A palavra-passe não pode exceder 72 bytes nem conter caracteres nulos.');
+            }
+        };
+    }
+
+    /**
      * Cria a regra de complexidade da palavra-passe.
      *
      * A palavra-passe deve possuir letras maiúsculas e minúsculas, números
@@ -94,7 +130,7 @@ final class RequisitosPalavraPasse
     /**
      * Obtém as regras aplicáveis a uma palavra-passe obrigatória.
      *
-     * @return list<string|Password> Regras de validação.
+     * @return list<string|Password|Closure> Regras de validação.
      *
      * @since 2.0.0
      */
@@ -105,6 +141,7 @@ final class RequisitosPalavraPasse
             'required',
             'string',
             'max:'.self::COMPRIMENTO_MAXIMO,
+            self::regraCompatibilidadeBcrypt(),
             self::regra(),
         ];
     }

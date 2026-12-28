@@ -353,6 +353,12 @@ class ValidadorFormulario {
                     <= this.obterParametroNumerico(nome, parametro);
                 break;
 
+            case 'compativel_bcrypt':
+                valido = typeof valor === 'string'
+                    && new TextEncoder().encode(valor).length <= 72
+                    && !valor.includes('\0');
+                break;
+
             case 'confirmado':
                 valido = this.valoresIguais(
                     valor,
@@ -1060,6 +1066,8 @@ class ValidadorFormulario {
                 `O campo '${nomeAmigavel}' deve ter, pelo menos, ${parametro} caracteres.`,
             maximo:
                 `O campo '${nomeAmigavel}' não pode ter mais de ${parametro} caracteres.`,
+            compativel_bcrypt:
+                'A palavra-passe não pode exceder 72 bytes nem conter caracteres nulos.',
             confirmado: 'A confirmação não coincide.',
             diferente: `O campo '${nomeAmigavel}' deve ser diferente.`,
             data: `O campo '${nomeAmigavel}' deve conter uma data válida.`,

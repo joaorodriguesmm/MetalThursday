@@ -252,7 +252,8 @@ final class ServicoAtualizacaoPalavraPasse
         string $hashAtual,
     ): void {
         if (
-            Hash::check(
+            RequisitosPalavraPasse::compativelComBcrypt($palavraPasseAtual)
+            && Hash::check(
                 $palavraPasseAtual,
                 $hashAtual,
             )
