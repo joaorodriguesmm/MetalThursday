@@ -153,7 +153,7 @@ final class ControladorPalavraPasse extends Controller
         )->with(
             'sucesso',
             self::MENSAGEM_SUCESSO,
-        );
+        )->with('separador_perfil', 'seguranca');
     }
 
     /**

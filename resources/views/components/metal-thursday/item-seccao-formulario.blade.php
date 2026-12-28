@@ -47,7 +47,7 @@
 
         <div class="d-flex align-items-center flex-wrap gap-2">
             <button
-                class="btn btn-sm btn-secondary botao-alternar-seccao"
+                class="btn btn-secondary botao-alternar-seccao"
                 type="button"
                 aria-controls="conteudo-seccao-{{ $indice }}"
                 aria-expanded="true"
@@ -106,33 +106,19 @@
                 </strong>
             </label>
 
-            <button
-                class="btn border-0 bg-transparent text-muted p-0 align-baseline"
-                type="button"
-                data-bs-toggle="tooltip"
-                data-bs-title="Indica se a secção contém apenas texto, um álbum ou uma música."
-                aria-label="Ajuda sobre o tipo de secção"
-            >
-                <i
-                    class="bi bi-info-circle"
-                    aria-hidden="true"
-                ></i>
-            </button>
+            <x-ajuda-campo texto="Indica se a secção contém apenas texto, um álbum ou uma música." rotulo="Ajuda sobre o tipo de secção" />
 
             <select
                 id="{{ $identificadores['tipoSeccao'] }}"
                 class="form-select tom-select-unico seletor-tipo-seccao @error($chavesErro['tipoSeccao']) is-invalid @enderror"
                 name="{{ $nomeBaseCampo }}[tipo_seccao_id]"
-                placeholder="Seleciona um tipo"
                 aria-describedby="erro-{{ $identificadores['tipoSeccao'] }}"
                 required
                 @error($chavesErro['tipoSeccao'])
                     aria-invalid="true"
                 @enderror
             >
-                <option value="">
-                    Seleciona um tipo
-                </option>
+                <option value="" aria-label="Sem seleção"></option>
 
                 @foreach ($tiposSeccao as $tipoSeccao)
                     <option
@@ -194,25 +180,13 @@
                 </strong>
             </label>
 
-            <button
-                class="btn border-0 bg-transparent text-muted p-0 align-baseline"
-                type="button"
-                data-bs-toggle="tooltip"
-                data-bs-title="Artista associado ao álbum ou à música."
-                aria-label="Ajuda sobre o artista"
-            >
-                <i
-                    class="bi bi-info-circle"
-                    aria-hidden="true"
-                ></i>
-            </button>
+            <x-ajuda-campo texto="Artista associado ao álbum ou à música." rotulo="Ajuda sobre o artista" />
 
             <div class="input-group has-validation">
                 <select
                     id="{{ $identificadores['artista'] }}"
                     class="form-select tom-select-unico tom-select-artistas @error($chavesErro['artista']) is-invalid @enderror"
                     name="{{ $nomeBaseCampo }}[artista_id]"
-                    placeholder="Seleciona um artista"
                     aria-describedby="erro-{{ $identificadores['artista'] }}"
                     @if ($exigeDetalhes)
                         required
@@ -221,9 +195,7 @@
                         aria-invalid="true"
                     @enderror
                 >
-                    <option value="">
-                        Seleciona um artista
-                    </option>
+                    <option value="" aria-label="Sem seleção"></option>
 
                     @foreach ($artistas as $artista)
                         <option
@@ -279,22 +251,11 @@
             hidden
         >
             <label class="form-label">
-                <strong>Discogs</strong>
+                Discogs
 
             </label>
 
-            <button
-                class="btn border-0 bg-transparent text-muted p-0 align-baseline"
-                type="button"
-                data-bs-toggle="tooltip"
-                data-bs-title="Cola a ligação de uma Release do Discogs (/release/...) para preencher automaticamente os dados do lançamento."
-                aria-label="Ajuda sobre o preenchimento pelo Discogs"
-            >
-                <i
-                    class="bi bi-info-circle"
-                    aria-hidden="true"
-                ></i>
-            </button>
+            <x-ajuda-campo texto="Cola a ligação de uma Release do Discogs (/release/...) para preencher automaticamente os dados do lançamento." rotulo="Ajuda sobre o preenchimento pelo Discogs" />
 
             <div class="input-group">
                 <input
@@ -303,7 +264,6 @@
                     maxlength="2048"
                     autocomplete="url"
                     inputmode="url"
-                    placeholder="https://www.discogs.com/release/..."
                     aria-label="Ligação da edição no Discogs"
                     data-ligacao-lancamento-discogs
                 >
@@ -353,10 +313,9 @@
             class="col-md-6 grupo-campo-formulario coluna-titulo-seccao mb-3"
         >
             <label
-                class="form-label"
+                class="form-label{{ $exigeDetalhes ? ' fw-bold' : '' }}"
                 for="{{ $identificadores['titulo'] }}"
             >
-                <strong>
                     Título
 
                     <span
@@ -368,21 +327,9 @@
                     >
                         *
                     </span>
-                </strong>
             </label>
 
-            <button
-                class="btn border-0 bg-transparent text-muted p-0 align-baseline"
-                type="button"
-                data-bs-toggle="tooltip"
-                data-bs-title="Título do álbum ou da música."
-                aria-label="Ajuda sobre o título"
-            >
-                <i
-                    class="bi bi-info-circle"
-                    aria-hidden="true"
-                ></i>
-            </button>
+            <x-ajuda-campo texto="Título do álbum ou da música." rotulo="Ajuda sobre o título" />
 
             <input
                 id="{{ $identificadores['titulo'] }}"
@@ -440,7 +387,7 @@
         <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
             <button
                 type="button"
-                class="btn btn-primary btn-sm"
+                class="btn btn-primary"
                 data-acao-pesquisar-musicas
                 hidden
             >
@@ -450,7 +397,7 @@
 
             <button
                 type="button"
-                class="btn btn-success btn-sm"
+                class="btn btn-success"
                 data-acao-criar-musica-nova
                 hidden
             >
@@ -460,7 +407,7 @@
 
             <button
                 type="button"
-                class="btn btn-secondary btn-sm"
+                class="btn btn-secondary"
                 data-acao-remover-selecao-musical
                 hidden
             >
@@ -525,8 +472,9 @@
 
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label">
-                        <strong>Título do lançamento</strong>
+                    <label class="form-label fw-bold">
+                        Título do lançamento
+                        <span class="text-danger" aria-hidden="true">*</span>
                     </label>
 
                     <input
@@ -542,7 +490,7 @@
 
                 <div class="col-md-3">
                     <label class="form-label">
-                        <strong>Tipo</strong>
+                        Tipo
                     </label>
 
                     <select
@@ -570,7 +518,7 @@
 
                 <div class="col-md-3">
                     <label class="form-label">
-                        <strong>Ano original</strong>
+                        Ano original
                     </label>
 
                     <input
@@ -592,7 +540,7 @@
                 <strong>Tracklist</strong>
 
                 <button
-                    class="btn btn-sm btn-secondary d-inline-flex align-items-center gap-2"
+                    class="btn btn-secondary d-inline-flex align-items-center gap-2"
                     type="button"
                     data-acao-faixa-lancamento="adicionar"
                 >
@@ -641,14 +589,14 @@
 
                         <div class="col-sm-2">
                             <label
-                                class="form-label small mb-1"
+                                class="form-label"
                                 for="seccoes-{{ $indice }}-faixa-{{ $indiceFaixa }}-posicao"
                             >
                                 Posição
                             </label>
 
                             <input
-                                class="form-control form-control-sm"
+                                class="form-control"
                                 type="text"
                                 id="seccoes-{{ $indice }}-faixa-{{ $indiceFaixa }}-posicao"
                                 name="{{ $nomeBaseCampo }}[lancamento][faixas][{{ $indiceFaixa }}][posicao]"
@@ -660,14 +608,15 @@
 
                         <div class="col">
                             <label
-                                class="form-label small mb-1"
+                                class="form-label fw-bold"
                                 for="seccoes-{{ $indice }}-faixa-{{ $indiceFaixa }}-titulo"
                             >
                                 Título
+                                <span class="text-danger" aria-hidden="true">*</span>
                             </label>
 
                             <input
-                                class="form-control form-control-sm"
+                                class="form-control"
                                 type="text"
                                 id="seccoes-{{ $indice }}-faixa-{{ $indiceFaixa }}-titulo"
                                 name="{{ $nomeBaseCampo }}[lancamento][faixas][{{ $indiceFaixa }}][titulo]"
@@ -687,7 +636,7 @@
                             </span>
 
                             <button
-                                class="btn btn-sm btn-secondary"
+                                class="btn btn-secondary"
                                 type="button"
                                 data-acao-faixa-lancamento="subir"
                                 aria-label="Subir faixa"
@@ -698,7 +647,7 @@
                             </button>
 
                             <button
-                                class="btn btn-sm btn-secondary"
+                                class="btn btn-secondary"
                                 type="button"
                                 data-acao-faixa-lancamento="descer"
                                 aria-label="Descer faixa"
@@ -709,7 +658,7 @@
                             </button>
 
                             <button
-                                class="btn btn-sm btn-danger"
+                                class="btn btn-danger"
                                 type="button"
                                 data-acao-faixa-lancamento="remover"
                                 aria-label="Remover faixa"
@@ -741,22 +690,11 @@
                     <strong>Ligações</strong>
 
 
-                    <button
-                        class="btn btn-sm btn-secondary align-baseline ms-1"
-                        type="button"
-                        data-bs-toggle="tooltip"
-                        data-bs-title="Podes adicionar várias ligações. Spotify, Apple Music e YouTube são detetados automaticamente; as restantes usam uma etiqueta personalizada."
-                        aria-label="Ajuda sobre as ligações"
-                    >
-                        <i
-                            class="bi bi-info-circle"
-                            aria-hidden="true"
-                        ></i>
-                    </button>
+                    <x-ajuda-campo texto="Podes adicionar várias ligações. Spotify, Apple Music e YouTube são detetados automaticamente; as restantes usam uma etiqueta personalizada." rotulo="Ajuda sobre as ligações" />
                 </div>
 
                 <button
-                    class="btn btn-sm btn-secondary d-inline-flex align-items-center gap-2"
+                    class="btn btn-secondary d-inline-flex align-items-center gap-2"
                     type="button"
                     data-acao-ligacao-seccao="adicionar"
                 >
@@ -794,11 +732,12 @@
                         <div class="row g-3 align-items-start">
                             <div class="col-xl-7 col-lg-6">
                                 <label
-                                    class="form-label small mb-1"
+                                    class="form-label fw-bold"
                                     for="{{ $idBaseLigacao }}-url"
                                     data-etiqueta-url-ligacao
                                 >
                                     URL
+                                    <span class="text-danger" aria-hidden="true">*</span>
                                 </label>
 
                                 <input
@@ -807,7 +746,6 @@
                                     type="url"
                                     name="{{ $nomeBaseCampo }}[ligacoes][{{ $indiceLigacao }}][url]"
                                     value="{{ $ligacao['url'] }}"
-                                    placeholder="https://..."
                                     maxlength="{{ $comprimentoMaximoLigacao }}"
                                     inputmode="url"
                                     autocomplete="url"
@@ -838,11 +776,12 @@
                                 hidden
                             >
                                 <label
-                                    class="form-label small mb-1"
+                                    class="form-label fw-bold"
                                     for="{{ $idBaseLigacao }}-etiqueta"
                                     data-etiqueta-etiqueta-ligacao
                                 >
                                     Etiqueta
+                                    <span class="text-danger" aria-hidden="true">*</span>
                                 </label>
 
                                 <input
@@ -852,7 +791,6 @@
                                     name="{{ $nomeBaseCampo }}[ligacoes][{{ $indiceLigacao }}][etiqueta]"
                                     value="{{ $ligacao['etiqueta'] }}"
                                     maxlength="{{ $comprimentoMaximoEtiquetaLigacao }}"
-                                    placeholder="Ex.: Comprar, Crítica, Site oficial"
                                     aria-describedby="{{ $idBaseLigacao }}-erro-etiqueta"
                                     data-campo-etiqueta-ligacao
                                     @error($chaveEtiquetaLigacao)
@@ -874,7 +812,7 @@
                             </div>
 
                             <div class="col-md-3 col-xl-2">
-                                <div class="form-label small mb-1">
+                                <div class="form-label">
                                     Plataforma
                                 </div>
 
@@ -890,7 +828,7 @@
 
                         <div class="d-flex justify-content-end align-items-center gap-1 mt-3">
                             <button
-                                class="btn btn-sm btn-secondary"
+                                class="btn btn-secondary"
                                 type="button"
                                 data-acao-ligacao-seccao="subir"
                                 aria-label="Subir ligação"
@@ -904,7 +842,7 @@
                             </button>
 
                             <button
-                                class="btn btn-sm btn-secondary"
+                                class="btn btn-secondary"
                                 type="button"
                                 data-acao-ligacao-seccao="descer"
                                 aria-label="Descer ligação"
@@ -918,7 +856,7 @@
                             </button>
 
                             <button
-                                class="btn btn-sm btn-danger"
+                                class="btn btn-danger"
                                 type="button"
                                 data-acao-ligacao-seccao="remover"
                                 aria-label="Remover ligação"
@@ -943,11 +881,12 @@
                     <div class="row g-3 align-items-start">
                         <div class="col-xl-7 col-lg-6">
                             <label
-                                class="form-label small mb-1"
+                                class="form-label fw-bold"
                                 for="seccoes-{{ $indice }}-ligacao-__INDICE_LIGACAO__-url"
                                 data-etiqueta-url-ligacao
                             >
                                 URL
+                                <span class="text-danger" aria-hidden="true">*</span>
                             </label>
 
                             <input
@@ -956,7 +895,6 @@
                                 type="url"
                                 name="{{ $nomeBaseCampo }}[ligacoes][__INDICE_LIGACAO__][url]"
                                 value=""
-                                placeholder="https://..."
                                 maxlength="{{ $comprimentoMaximoLigacao }}"
                                 inputmode="url"
                                 autocomplete="url"
@@ -980,11 +918,12 @@
                             hidden
                         >
                             <label
-                                class="form-label small mb-1"
+                                class="form-label fw-bold"
                                 for="seccoes-{{ $indice }}-ligacao-__INDICE_LIGACAO__-etiqueta"
                                 data-etiqueta-etiqueta-ligacao
                             >
                                 Etiqueta
+                                <span class="text-danger" aria-hidden="true">*</span>
                             </label>
 
                             <input
@@ -994,7 +933,6 @@
                                 name="{{ $nomeBaseCampo }}[ligacoes][__INDICE_LIGACAO__][etiqueta]"
                                 value=""
                                 maxlength="{{ $comprimentoMaximoEtiquetaLigacao }}"
-                                placeholder="Ex.: Comprar, Crítica, Site oficial"
                                 aria-describedby="seccoes-{{ $indice }}-ligacao-__INDICE_LIGACAO__-erro-etiqueta"
                                 data-campo-etiqueta-ligacao
                             >
@@ -1009,7 +947,7 @@
                         </div>
 
                         <div class="col-md-3 col-xl-2">
-                            <div class="form-label small mb-1">
+                            <div class="form-label">
                                 Plataforma
                             </div>
 
@@ -1025,7 +963,7 @@
 
                     <div class="d-flex justify-content-end align-items-center gap-1 mt-3">
                         <button
-                            class="btn btn-sm btn-secondary"
+                            class="btn btn-secondary"
                             type="button"
                             data-acao-ligacao-seccao="subir"
                             aria-label="Subir ligação"
@@ -1038,7 +976,7 @@
                         </button>
 
                         <button
-                            class="btn btn-sm btn-secondary"
+                            class="btn btn-secondary"
                             type="button"
                             data-acao-ligacao-seccao="descer"
                             aria-label="Descer ligação"
@@ -1051,7 +989,7 @@
                         </button>
 
                         <button
-                            class="btn btn-sm btn-danger"
+                            class="btn btn-danger"
                             type="button"
                             data-acao-ligacao-seccao="remover"
                             aria-label="Remover ligação"
@@ -1084,18 +1022,7 @@
                 </strong>
             </label>
 
-            <button
-                class="btn border-0 bg-transparent text-muted p-0 align-baseline"
-                type="button"
-                data-bs-toggle="tooltip"
-                data-bs-title="Ano de lançamento do álbum ou da música."
-                aria-label="Ajuda sobre o ano"
-            >
-                <i
-                    class="bi bi-info-circle"
-                    aria-hidden="true"
-                ></i>
-            </button>
+            <x-ajuda-campo texto="Ano de lançamento do álbum ou da música." rotulo="Ajuda sobre o ano" />
 
             <input
                 id="{{ $identificadores['ano'] }}"
@@ -1147,18 +1074,7 @@
             </strong>
         </label>
 
-        <button
-            class="btn border-0 bg-transparent text-muted p-0 align-baseline"
-            type="button"
-            data-bs-toggle="tooltip"
-            data-bs-title="Descrição da secção."
-            aria-label="Ajuda sobre a descrição"
-        >
-            <i
-                class="bi bi-info-circle"
-                aria-hidden="true"
-            ></i>
-        </button>
+        <x-ajuda-campo texto="Descrição da secção." rotulo="Ajuda sobre a descrição" />
 
         <textarea
             id="{{ $identificadores['descricao'] }}"
@@ -1188,7 +1104,7 @@
     </div>
 
     <button
-        class="btn btn-sm btn-danger botao-remover-seccao"
+        class="btn btn-danger botao-remover-seccao"
         type="button"
         aria-label="Remover esta secção"
     >

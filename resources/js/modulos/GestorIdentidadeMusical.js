@@ -433,7 +433,7 @@ export default class GestorIdentidadeMusical {
 
         const botao = document.createElement('button');
         botao.type = 'button';
-        botao.className = 'btn btn-primary btn-sm mt-2';
+        botao.className = 'btn btn-primary mt-2';
         botao.textContent = 'Selecionar música';
 
         botao.addEventListener('click', () => {

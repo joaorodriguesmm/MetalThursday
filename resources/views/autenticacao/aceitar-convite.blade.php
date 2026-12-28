@@ -76,36 +76,33 @@
 
             <div class="flex-grow-1 w-100">
                 <div class="grupo-campo-formulario mb-3">
-                    <div class="form-floating">
-                        <input
-                            id="nome"
-                            class="form-control @error('nome') is-invalid @enderror"
-                            type="text"
-                            name="nome"
-                            placeholder="Nome"
-                            value="{{ old('nome', $convite->nome_convidado) }}"
-                            minlength="3"
-                            maxlength="255"
-                            autocomplete="name"
-                            aria-describedby="erro-nome"
-                            required
-                            autofocus
-                            @error('nome')
-                                aria-invalid="true"
-                            @enderror
+                    <label class="form-label fw-bold" for="nome">
+                        Nome
+
+                        <span
+                            class="text-danger"
+                            aria-hidden="true"
                         >
+                            *
+                        </span>
+                    </label>
 
-                        <label for="nome">
-                            Nome
-
-                            <span
-                                class="text-danger"
-                                aria-hidden="true"
-                            >
-                                *
-                            </span>
-                        </label>
-                    </div>
+                    <input
+                        id="nome"
+                        class="form-control @error('nome') is-invalid @enderror"
+                        type="text"
+                        name="nome"
+                        value="{{ old('nome', $convite->nome_convidado) }}"
+                        minlength="3"
+                        maxlength="255"
+                        autocomplete="name"
+                        aria-describedby="erro-nome"
+                        required
+                        autofocus
+                        @error('nome')
+                            aria-invalid="true"
+                        @enderror
+                    >
 
                     <div
                         id="erro-nome"
@@ -120,7 +117,7 @@
 
                 <div class="grupo-campo-formulario">
                     <label
-                        class="form-label small text-muted"
+                        class="form-label"
                         for="fotografia-perfil"
                     >
                         Fotografia
@@ -170,42 +167,39 @@
         </div>
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="form-floating">
-                <input
-                    id="email"
-                    class="form-control @error('email') is-invalid @enderror"
-                    type="email"
-                    name="email"
-                    placeholder="E-mail"
-                    value="{{ old('email', $emailConvite) }}"
-                    maxlength="255"
-                    autocomplete="email"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    inputmode="email"
-                    aria-describedby="{{
-                        $emailBloqueado
-                            ? 'ajuda-email erro-email'
-                            : 'erro-email'
-                    }}"
-                    required
-                    @readonly($emailBloqueado)
-                    @error('email')
-                        aria-invalid="true"
-                    @enderror
+            <label class="form-label fw-bold" for="email">
+                E-mail
+
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
+                    *
+                </span>
+            </label>
 
-                <label for="email">
-                    E-mail
-
-                    <span
-                        class="text-danger"
-                        aria-hidden="true"
-                    >
-                        *
-                    </span>
-                </label>
-            </div>
+            <input
+                id="email"
+                class="form-control @error('email') is-invalid @enderror"
+                type="email"
+                name="email"
+                value="{{ old('email', $emailConvite) }}"
+                maxlength="255"
+                autocomplete="email"
+                autocapitalize="none"
+                spellcheck="false"
+                inputmode="email"
+                aria-describedby="{{
+                    $emailBloqueado
+                        ? 'ajuda-email erro-email'
+                        : 'erro-email'
+                }}"
+                required
+                @readonly($emailBloqueado)
+                @error('email')
+                    aria-invalid="true"
+                @enderror
+            >
 
             @if ($emailBloqueado)
                 <div
@@ -228,50 +222,34 @@
         </div>
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="input-group">
-                <div class="form-floating">
-                    <input
-                        id="palavra-passe"
-                        class="form-control @error('palavra_passe') is-invalid @enderror"
-                        type="password"
-                        name="palavra_passe"
-                        placeholder="Palavra-passe"
-                        minlength="{{ $comprimentoMinimoPalavraPasse }}"
-                        maxlength="{{ $comprimentoMaximoPalavraPasse }}"
-                        autocomplete="new-password"
-                        aria-describedby="ajuda-palavra-passe erro-palavra-passe"
-                        required
-                        @error('palavra_passe')
-                            aria-invalid="true"
-                        @enderror
-                    >
+            <label class="form-label fw-bold" for="palavra-passe">
+                Palavra-passe
 
-                    <label for="palavra-passe">
-                        Palavra-passe
-
-                        <span
-                            class="text-danger"
-                            aria-hidden="true"
-                        >
-                            *
-                        </span>
-                    </label>
-                </div>
-
-                <button
-                    class="input-group-text"
-                    type="button"
-                    data-alvo-palavra-passe="palavra-passe"
-                    data-descricao-palavra-passe="a palavra-passe"
-                    aria-label="Mostrar a palavra-passe"
-                    aria-controls="palavra-passe"
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
-                    <i
-                        class="bi bi-eye-fill"
-                        data-icone-palavra-passe
-                        aria-hidden="true"
-                    ></i>
-                </button>
+                    *
+                </span>
+            </label>
+
+            <div class="input-group">
+                <input
+                    id="palavra-passe"
+                    class="form-control @error('palavra_passe') is-invalid @enderror"
+                    type="password"
+                    name="palavra_passe"
+                    minlength="{{ $comprimentoMinimoPalavraPasse }}"
+                    maxlength="{{ $comprimentoMaximoPalavraPasse }}"
+                    autocomplete="new-password"
+                    aria-describedby="ajuda-palavra-passe erro-palavra-passe"
+                    required
+                    @error('palavra_passe')
+                        aria-invalid="true"
+                    @enderror
+                >
+
+                <x-alternador-palavra-passe alvo="palavra-passe" descricao="a palavra-passe" />
             </div>
 
             <div
@@ -296,50 +274,34 @@
         </div>
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="input-group">
-                <div class="form-floating">
-                    <input
-                        id="confirmacao-palavra-passe"
-                        class="form-control @error('confirmacao_palavra_passe') is-invalid @enderror"
-                        type="password"
-                        name="confirmacao_palavra_passe"
-                        placeholder="Confirmar palavra-passe"
-                        minlength="{{ $comprimentoMinimoPalavraPasse }}"
-                        maxlength="{{ $comprimentoMaximoPalavraPasse }}"
-                        autocomplete="new-password"
-                        aria-describedby="erro-confirmacao-palavra-passe"
-                        required
-                        @error('confirmacao_palavra_passe')
-                            aria-invalid="true"
-                        @enderror
-                    >
+            <label class="form-label fw-bold" for="confirmacao-palavra-passe">
+                Confirmar palavra-passe
 
-                    <label for="confirmacao-palavra-passe">
-                        Confirmar palavra-passe
-
-                        <span
-                            class="text-danger"
-                            aria-hidden="true"
-                        >
-                            *
-                        </span>
-                    </label>
-                </div>
-
-                <button
-                    class="input-group-text"
-                    type="button"
-                    data-alvo-palavra-passe="confirmacao-palavra-passe"
-                    data-descricao-palavra-passe="a confirmação da palavra-passe"
-                    aria-label="Mostrar a confirmação da palavra-passe"
-                    aria-controls="confirmacao-palavra-passe"
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
-                    <i
-                        class="bi bi-eye-fill"
-                        data-icone-palavra-passe
-                        aria-hidden="true"
-                    ></i>
-                </button>
+                    *
+                </span>
+            </label>
+
+            <div class="input-group">
+                <input
+                    id="confirmacao-palavra-passe"
+                    class="form-control @error('confirmacao_palavra_passe') is-invalid @enderror"
+                    type="password"
+                    name="confirmacao_palavra_passe"
+                    minlength="{{ $comprimentoMinimoPalavraPasse }}"
+                    maxlength="{{ $comprimentoMaximoPalavraPasse }}"
+                    autocomplete="new-password"
+                    aria-describedby="erro-confirmacao-palavra-passe"
+                    required
+                    @error('confirmacao_palavra_passe')
+                        aria-invalid="true"
+                    @enderror
+                >
+
+                <x-alternador-palavra-passe alvo="confirmacao-palavra-passe" descricao="a confirmação da palavra-passe" />
             </div>
 
             <div
@@ -394,19 +356,7 @@
                     </label>
 
                     @if (filled($permissaoTodas->descricao))
-                        <button
-                            class="btn btn-link p-0 ms-1 border-0 align-baseline"
-                            type="button"
-                            data-bs-toggle="tooltip"
-                            data-bs-placement="right"
-                            data-bs-title="{{ $permissaoTodas->descricao }}"
-                            aria-label="Informação sobre {{ $permissaoTodas->nome }}"
-                        >
-                            <i
-                                class="bi bi-info-circle-fill"
-                                aria-hidden="true"
-                            ></i>
-                        </button>
+                        <x-ajuda-campo texto="{{ $permissaoTodas->descricao }}" rotulo="Informação sobre {{ $permissaoTodas->nome }}" posicao="right" />
                     @endif
                 </div>
             @endif
@@ -435,19 +385,7 @@
                     </label>
 
                     @if (filled($permissao->descricao))
-                        <button
-                            class="btn btn-link p-0 ms-1 border-0 align-baseline"
-                            type="button"
-                            data-bs-toggle="tooltip"
-                            data-bs-placement="right"
-                            data-bs-title="{{ $permissao->descricao }}"
-                            aria-label="Informação sobre {{ $permissao->nome }}"
-                        >
-                            <i
-                                class="bi bi-info-circle-fill"
-                                aria-hidden="true"
-                            ></i>
-                        </button>
+                        <x-ajuda-campo texto="{{ $permissao->descricao }}" rotulo="Informação sobre {{ $permissao->nome }}" posicao="right" />
                     @endif
                 </div>
             @endforeach
@@ -471,7 +409,7 @@
         </fieldset>
 
         <button
-            class="w-100 btn btn-lg btn-primary mt-4"
+            class="w-100 btn btn-primary mt-4"
             type="submit"
         >
             Finalizar registo

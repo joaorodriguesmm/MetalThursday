@@ -90,27 +90,40 @@
 
                 <li class="nav-item">
                     <a
-                        class="nav-link {{ request()->routeIs('ouvir-mais-tarde.*') ? 'active' : '' }}"
+                        @class([
+                            'nav-link',
+                            'active' => request()->routeIs(
+                                'ouvir-mais-tarde.indice',
+                                'musicas-favoritas.indice',
+                            ),
+                        ])
                         href="{{ route('ouvir-mais-tarde.indice') }}"
-                        @if (request()->routeIs('ouvir-mais-tarde.*'))
+                        @if (request()->routeIs('ouvir-mais-tarde.indice'))
                             aria-current="page"
+                        @elseif (request()->routeIs('musicas-favoritas.indice'))
+                            aria-current="true"
                         @endif
                     >
-                        Ouvir mais tarde
+                        Área pessoal
                     </a>
                 </li>
 
-                <li class="nav-item">
-                    <a
-                        class="nav-link {{ request()->routeIs('musicas-favoritas.indice') ? 'active' : '' }}"
-                        href="{{ route('musicas-favoritas.indice') }}"
-                        @if (request()->routeIs('musicas-favoritas.indice'))
-                            aria-current="page"
-                        @endif
-                    >
-                        Músicas favoritas
-                    </a>
-                </li>
+                @if ($podeConsultarPerfil)
+                    <li class="nav-item">
+                        <a
+                            @class([
+                                'nav-link',
+                                'active' => request()->routeIs('membros.indice'),
+                            ])
+                            href="{{ route('membros.indice') }}"
+                            @if (request()->routeIs('membros.indice'))
+                                aria-current="page"
+                            @endif
+                        >
+                            Membros
+                        </a>
+                    </li>
+                @endif
 
                 @if ($podeGerirUtilizadores)
                     <li class="nav-item">
@@ -168,6 +181,23 @@
                 >
                     <hr class="border-secondary">
                 </li>
+
+                @if ($podeConsultarPerfil)
+                    <li class="nav-item d-md-none">
+                        <a
+                            @class([
+                                'nav-link',
+                                'active' => $paginaMeuPerfilAtiva,
+                            ])
+                            href="{{ route('utilizadores.perfil', $utilizadorAutenticado->id) }}"
+                            @if ($paginaMeuPerfilAtiva)
+                                aria-current="page"
+                            @endif
+                        >
+                            O meu perfil
+                        </a>
+                    </li>
+                @endif
 
                 <li class="nav-item d-md-none">
                     <a
@@ -235,6 +265,23 @@
                         class="dropdown-menu dropdown-menu-end bg-dark border-secondary"
                         aria-labelledby="alternador-menu-utilizador"
                     >
+                        @if ($podeConsultarPerfil)
+                            <li>
+                                <a
+                                    @class([
+                                        'dropdown-item text-white',
+                                        'active' => $paginaMeuPerfilAtiva,
+                                    ])
+                                    href="{{ route('utilizadores.perfil', $utilizadorAutenticado->id) }}"
+                                    @if ($paginaMeuPerfilAtiva)
+                                        aria-current="page"
+                                    @endif
+                                >
+                                    O meu perfil
+                                </a>
+                            </li>
+                        @endif
+
                         <li>
                             <a
                                 class="dropdown-item text-white {{

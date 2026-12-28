@@ -151,7 +151,7 @@
                     class="d-flex justify-content-end gap-2 mt-4"
                 >
                     <a
-                        class="btn btn-secondary btn-lg"
+                        class="btn btn-secondary"
                         href="{{ route('inicio') }}"
                     >
                         Cancelar
@@ -159,7 +159,7 @@
 
                     @if ($modoPreparacaoReserva)
                         <button
-                            class="btn btn-primary btn-lg"
+                            class="btn btn-primary"
                             type="submit"
                         >
                             {{
@@ -171,7 +171,7 @@
                         </button>
 
                         <button
-                            class="btn btn-secondary btn-lg"
+                            class="btn btn-secondary"
                             type="submit"
                             formaction="{{
                                 route(
@@ -185,7 +185,7 @@
                         </button>
                     @else
                         <button
-                            class="btn btn-primary btn-lg"
+                            class="btn btn-primary"
                             type="submit"
                         >
                             {{ $tituloFormulario }}

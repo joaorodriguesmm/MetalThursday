@@ -1,8 +1,16 @@
+import 'bootstrap/js/dist/tab';
+
 import AlternadorPalavraPasse
     from '../modulos/AlternadorPalavraPasse';
 
+import inicializarConfirmadorAlteracaoEmail
+    from '../modulos/ConfirmadorAlteracaoEmail';
+
 import GestorFotografiaPerfil
     from '../modulos/GestorFotografiaPerfil';
+
+import inicializarPerfilMembro
+    from '../modulos/InicializadorPerfilMembro';
 
 import InicializadorTooltips
     from '../modulos/InicializadorTooltips';
@@ -584,9 +592,33 @@ function iniciarAlternadoresPalavraPasse() {
         return;
     }
 
-    new AlternadorPalavraPasse(
+    const alternador = new AlternadorPalavraPasse(
         alternadores,
     );
+
+    const modal = document.querySelector(
+        '#modal-confirmar-alteracao-email',
+    );
+
+    const campo = modal?.querySelector(
+        '#palavra-passe-atual-email',
+    );
+
+    const botao = modal?.querySelector(
+        '[data-alvo-palavra-passe="palavra-passe-atual-email"]',
+    );
+
+    if (
+        modal instanceof HTMLElement
+        && campo instanceof HTMLInputElement
+        && botao instanceof HTMLButtonElement
+    ) {
+        modal.addEventListener('hidden.bs.modal', () => {
+            if (campo.type === 'text') {
+                alternador.alternarVisibilidade(campo, botao);
+            }
+        });
+    }
 }
 
 /**
@@ -612,6 +644,18 @@ function iniciarTooltips() {
 function iniciarPaginaPerfil() {
     iniciarFotografiaPerfil();
     iniciarValidacaoPerfil();
+    inicializarConfirmadorAlteracaoEmail();
+    inicializarPerfilMembro();
+
+    document.getElementById('separador-informacoes-pessoais')
+        ?.addEventListener('shown.bs.tab', () => {
+            document.querySelectorAll(
+                '[data-altura-automatica]',
+            ).forEach((campo) => {
+                campo.dispatchEvent(new Event('input'));
+            });
+        });
+
     iniciarPermissoesEmail();
     iniciarValidacaoPalavraPasse();
     iniciarAlternadoresPalavraPasse();

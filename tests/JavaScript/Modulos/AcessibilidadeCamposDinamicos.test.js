@@ -260,7 +260,21 @@ describe('B27.8 — acessibilidade dos campos dinamicos', () => {
 
             expect(
                 titulo.labels[0].textContent.trim(),
-            ).toBe('Título');
+            ).toBe('Título *');
+
+            expect(posicao.required).toBe(false);
+            expect(titulo.required).toBe(true);
+
+            expect(posicao.labels[0].classList.contains('fw-bold')).toBe(false);
+            expect(titulo.labels[0].classList.contains('fw-bold')).toBe(true);
+
+            const indicador = titulo.labels[0].querySelector(
+                '.text-danger[aria-hidden="true"]',
+            );
+
+            expect(indicador).not.toBeNull();
+            expect(indicador.textContent).toBe('*');
+            expect(posicao.labels[0].querySelector('.text-danger')).toBeNull();
         },
     );
     it(

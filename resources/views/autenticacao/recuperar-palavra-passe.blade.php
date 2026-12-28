@@ -36,38 +36,35 @@
         @csrf
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="form-floating">
-                <input
-                    id="email"
-                    class="form-control @error('email') is-invalid @enderror"
-                    type="email"
-                    name="email"
-                    placeholder="E-mail"
-                    value="{{ old('email') }}"
-                    maxlength="255"
-                    autocomplete="email"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    inputmode="email"
-                    aria-describedby="erro-email"
-                    required
-                    autofocus
-                    @error('email')
-                        aria-invalid="true"
-                    @enderror
+            <label class="form-label fw-bold" for="email">
+                E-mail
+
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
+                    *
+                </span>
+            </label>
 
-                <label for="email">
-                    E-mail
-
-                    <span
-                        class="text-danger"
-                        aria-hidden="true"
-                    >
-                        *
-                    </span>
-                </label>
-            </div>
+            <input
+                id="email"
+                class="form-control @error('email') is-invalid @enderror"
+                type="email"
+                name="email"
+                value="{{ old('email') }}"
+                maxlength="255"
+                autocomplete="email"
+                autocapitalize="none"
+                spellcheck="false"
+                inputmode="email"
+                aria-describedby="erro-email"
+                required
+                autofocus
+                @error('email')
+                    aria-invalid="true"
+                @enderror
+            >
 
             <div
                 id="erro-email"
@@ -81,7 +78,7 @@
         </div>
 
         <button
-            class="w-100 btn btn-lg btn-primary"
+            class="w-100 btn btn-primary"
             type="submit"
         >
             Enviar ligação de redefinição

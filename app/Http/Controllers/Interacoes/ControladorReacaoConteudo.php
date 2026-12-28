@@ -170,6 +170,7 @@ final class ControladorReacaoConteudo extends Controller
 
         return response()->json([
             'utilizadores_por_reacao' => $dados['utilizadores_por_reacao'],
+            'perfis_por_reacao' => $dados['perfis_por_reacao'],
         ]);
     }
 

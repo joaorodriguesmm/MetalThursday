@@ -68,7 +68,10 @@
                         class="d-flex justify-content-between align-items-start gap-3"
                     >
                         <p class="mb-0 fw-semibold text-white">
-                            {{ $nomeUtilizador }}
+                            <x-ligacao-perfil-membro
+                                :nome="$nomeUtilizador"
+                                :endereco="$enderecoPerfilUtilizador"
+                            />
                         </p>
 
                         @if ($momentoCriacao !== null)
@@ -145,15 +148,15 @@
                                 data-grupo-campo
                             >
                                 <label
-                                    class="visually-hidden"
+                                    class="form-label fw-bold"
                                     for="conteudo-edicao-comentario-{{ $identificadorComentario }}"
                                 >
-                                    Editar comentário
+                                    Editar comentário <span class="text-danger" aria-hidden="true">*</span>
                                 </label>
 
                                 <textarea
                                     id="conteudo-edicao-comentario-{{ $identificadorComentario }}"
-                                    class="form-control form-control-sm bg-dark text-white border-secondary"
+                                    class="form-control"
                                     name="conteudo"
                                     rows="3"
                                     maxlength="2000"
@@ -173,7 +176,7 @@
 
                             <div class="mt-2 text-end">
                                 <button
-                                    class="btn btn-sm btn-dark border border-light"
+                                    class="btn btn-secondary"
                                     type="button"
                                     data-tipo-interacao="cancelar-edicao-comentario"
                                     aria-controls="contentor-edicao-comentario-{{ $identificadorComentario }}"
@@ -182,7 +185,7 @@
                                 </button>
 
                                 <button
-                                    class="btn btn-sm btn-primary"
+                                    class="btn btn-primary"
                                     type="submit"
                                 >
                                     Guardar alterações
@@ -311,20 +314,20 @@
 
                             <div class="grupo-campo-formulario mb-3" data-grupo-campo>
                                 <label
-                                    class="form-label"
+                                    class="form-label fw-bold"
                                     for="motivo-denuncia-{{ $identificadorComentario }}"
                                 >
-                                    Motivo da denúncia
+                                    <strong>Motivo da denúncia <span class="text-danger" aria-hidden="true">*</span></strong>
                                 </label>
 
                                 <select
-                                    class="form-select form-select-sm"
+                                    class="form-select"
                                     id="motivo-denuncia-{{ $identificadorComentario }}"
                                     name="motivo"
                                     aria-describedby="erro-motivo-denuncia-{{ $identificadorComentario }}"
                                     required
                                 >
-                                    <option value="">Selecionar motivo</option>
+                                    <option value="" aria-label="Sem seleção"></option>
                                     <option value="spam">Spam</option>
                                     <option value="ofensivo">Conteúdo ofensivo</option>
                                     <option value="assedio">Assédio</option>
@@ -345,10 +348,11 @@
                                     for="detalhes-denuncia-{{ $identificadorComentario }}"
                                 >
                                     Detalhes (obrigatórios para «Outro»)
+                                    <span class="text-danger" data-indicador-detalhes-obrigatorios aria-hidden="true" hidden>*</span>
                                 </label>
 
                                 <textarea
-                                    class="form-control form-control-sm"
+                                    class="form-control"
                                     id="detalhes-denuncia-{{ $identificadorComentario }}"
                                     name="detalhes"
                                     aria-describedby="erro-detalhes-denuncia-{{ $identificadorComentario }}"
@@ -366,14 +370,14 @@
 
                             <div class="d-flex justify-content-end flex-wrap gap-2">
                                 <button
-                                    class="btn btn-sm btn-secondary"
+                                    class="btn btn-secondary"
                                     type="button"
                                     data-cancelar-denuncia-comentario
                                 >
                                     Cancelar
                                 </button>
 
-                                <button class="btn btn-sm btn-warning" type="submit">
+                                <button class="btn btn-warning" type="submit">
                                     Enviar denúncia
                                 </button>
                             </div>
@@ -438,19 +442,18 @@
                                 data-grupo-campo
                             >
                                 <label
-                                    class="visually-hidden"
+                                    class="form-label fw-bold"
                                     for="conteudo-resposta-comentario-{{ $identificadorComentario }}"
                                 >
-                                    Resposta
+                                    Responder a {{ $nomeUtilizador }} <span class="text-danger" aria-hidden="true">*</span>
                                 </label>
 
                                 <textarea
                                     id="conteudo-resposta-comentario-{{ $identificadorComentario }}"
-                                    class="form-control form-control-sm bg-secondary text-white border-secondary"
+                                    class="form-control"
                                     name="conteudo"
                                     rows="2"
                                     maxlength="2000"
-                                    placeholder="Responder a {{ $nomeUtilizador }}"
                                     aria-describedby="erro-resposta-comentario-{{ $identificadorComentario }}"
                                     data-endereco-mencoes="{{ route('utilizadores.mencoes') }}"
                                     required
@@ -464,7 +467,7 @@
 
                                 <div class="mt-2 text-end">
                                     <button
-                                        class="btn btn-sm btn-secondary"
+                                        class="btn btn-secondary"
                                         type="button"
                                         data-tipo-interacao="cancelar-resposta-comentario"
                                         aria-controls="contentor-resposta-comentario-{{ $identificadorComentario }}"
@@ -473,7 +476,7 @@
                                     </button>
 
                                     <button
-                                        class="btn btn-sm btn-primary"
+                                        class="btn btn-primary"
                                         type="submit"
                                     >
                                         Publicar resposta

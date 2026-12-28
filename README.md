@@ -47,6 +47,13 @@ php artisan key:generate
 php artisan migrate
 ```
 
+As bases de dados locais devem permanecer separadas:
+
+- `metalthursday_desenvolvimento`: desenvolvimento e validações manuais.
+- `metalthursday_testes`: utilização exclusiva pelos testes automáticos.
+
+Os testes automáticos nunca devem utilizar as bases de dados de desenvolvimento, de arquivo ou de produção.
+
 Para iniciar o ambiente de desenvolvimento completo — servidor Laravel, processamento da fila e Vite — executa:
 
 ```bash
@@ -129,3 +136,8 @@ Não é concedida autorização para utilizar, copiar, modificar, distribuir ou 
 ## 📌 Versão publicada
 
 **v1.0.0** (2025-12-28) — consulta o [CHANGELOG.md](CHANGELOG.md) para o histórico de alterações e alterações ainda não publicadas.
+
+## Normas de interface
+
+Os padrões visuais e de acessibilidade dos formulários e componentes
+encontram-se definidos em [docs/INTERFACE.md](docs/INTERFACE.md).

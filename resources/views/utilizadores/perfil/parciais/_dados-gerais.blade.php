@@ -29,6 +29,7 @@
     <div class="card-body">
         <form
             id="formulario-atualizar-perfil"
+            autocomplete="off"
             method="POST"
             action="{{ route('perfil.atualizar') }}"
             enctype="multipart/form-data"
@@ -80,40 +81,37 @@
 
                 <div class="flex-grow-1 w-100">
                     <div class="grupo-campo-formulario mb-3">
-                        <div class="form-floating">
-                            <input
-                                id="nome"
-                                class="form-control @error('nome', 'perfil') is-invalid @enderror"
-                                type="text"
-                                name="nome"
-                                value="{{
-                                    old(
-                                        'nome',
-                                        $utilizador->nome,
-                                    )
-                                }}"
-                                placeholder="Nome"
-                                autocomplete="name"
-                                minlength="{{ App\ObjetosValor\Utilizadores\NomeUtilizador::COMPRIMENTO_MINIMO }}"
-                                maxlength="{{ App\ObjetosValor\Utilizadores\NomeUtilizador::COMPRIMENTO_MAXIMO }}"
-                                aria-describedby="erro-nome"
-                                required
-                                @error('nome', 'perfil')
-                                    aria-invalid="true"
-                                @enderror
+                        <label class="form-label fw-bold" for="nome">
+                            Nome
+
+                            <span
+                                class="text-danger"
+                                aria-hidden="true"
                             >
+                                *
+                            </span>
+                        </label>
 
-                            <label for="nome">
-                                Nome
-
-                                <span
-                                    class="text-danger"
-                                    aria-hidden="true"
-                                >
-                                    *
-                                </span>
-                            </label>
-                        </div>
+                        <input
+                            id="nome"
+                            class="form-control @error('nome', 'perfil') is-invalid @enderror"
+                            type="text"
+                            name="nome"
+                            value="{{
+                                old(
+                                    'nome',
+                                    $utilizador->nome,
+                                )
+                            }}"
+                            autocomplete="off"
+                            minlength="{{ App\ObjetosValor\Utilizadores\NomeUtilizador::COMPRIMENTO_MINIMO }}"
+                            maxlength="{{ App\ObjetosValor\Utilizadores\NomeUtilizador::COMPRIMENTO_MAXIMO }}"
+                            aria-describedby="erro-nome"
+                            required
+                            @error('nome', 'perfil')
+                                aria-invalid="true"
+                            @enderror
+                        >
 
                         <div
                             id="erro-nome"
@@ -128,7 +126,7 @@
 
                     <div class="grupo-campo-formulario">
                         <label
-                            class="form-label small text-muted"
+                            class="form-label"
                             for="fotografia"
                         >
                             Fotografia
@@ -152,7 +150,7 @@
                             >
 
                             <label
-                                class="etiqueta-campo-ficheiro etiqueta-campo-ficheiro-perfil"
+                                class="etiqueta-campo-ficheiro"
                                 for="fotografia"
                             >
                                 <span id="texto-fotografia">
@@ -188,39 +186,37 @@
             </div>
 
             <div class="grupo-campo-formulario mb-3">
-                <div class="form-floating">
-                    <input
-                        id="email"
-                        class="form-control @error('email', 'perfil') is-invalid @enderror"
-                        type="email"
-                        name="email"
-                        value="{{
-                            old(
-                                'email',
-                                $utilizador->email,
-                            )
-                        }}"
-                        placeholder="Endereço de e-mail"
-                        autocomplete="email"
-                        maxlength="{{ App\ObjetosValor\Utilizadores\EnderecoEmail::COMPRIMENTO_MAXIMO }}"
-                        aria-describedby="ajuda-email erro-email"
-                        required
-                        @error('email', 'perfil')
-                            aria-invalid="true"
-                        @enderror
+                <label class="form-label fw-bold" for="email">
+                    Endereço de e-mail
+
+                    <span
+                        class="text-danger"
+                        aria-hidden="true"
                     >
+                        *
+                    </span>
+                </label>
 
-                    <label for="email">
-                        Endereço de e-mail
-
-                        <span
-                            class="text-danger"
-                            aria-hidden="true"
-                        >
-                            *
-                        </span>
-                    </label>
-                </div>
+                <input
+                    id="email"
+                    class="form-control @error('email', 'perfil') is-invalid @enderror"
+                    type="email"
+                    name="email"
+                    value="{{
+                        old(
+                            'email',
+                            $utilizador->email,
+                        )
+                    }}"
+                    autocomplete="off"
+                    data-email-atual="{{ $utilizador->email }}"
+                    maxlength="{{ App\ObjetosValor\Utilizadores\EnderecoEmail::COMPRIMENTO_MAXIMO }}"
+                    aria-describedby="ajuda-email erro-email"
+                    required
+                    @error('email', 'perfil')
+                        aria-invalid="true"
+                    @enderror
+                >
 
                 <div
                     id="erro-email"
@@ -238,42 +234,6 @@
                 >
                     A alteração do endereço termina a sessão e exige uma nova
                     verificação por e-mail.
-                </div>
-            </div>
-
-            <div class="grupo-campo-formulario mb-3">
-                <div class="form-floating">
-                    <input
-                        id="palavra-passe-atual-email"
-                        class="form-control @error('palavra_passe_atual', 'perfil') is-invalid @enderror"
-                        type="password"
-                        name="palavra_passe_atual"
-                        placeholder="Palavra-passe atual"
-                        autocomplete="current-password"
-                        maxlength="{{ App\Regras\Autenticacao\RequisitosPalavraPasse::comprimentoMaximo() }}"
-                        aria-describedby="ajuda-palavra-passe-email erro-palavra-passe-email"
-                        @error('palavra_passe_atual', 'perfil')
-                            aria-invalid="true"
-                        @enderror
-                    >
-
-                    <label for="palavra-passe-atual-email">
-                        Palavra-passe atual
-                    </label>
-                </div>
-
-                <div
-                    id="erro-palavra-passe-email"
-                    class="invalid-feedback @error('palavra_passe_atual', 'perfil') d-block @enderror"
-                    aria-live="polite"
-                >
-                    @error('palavra_passe_atual', 'perfil')
-                        {{ $message }}
-                    @enderror
-                </div>
-
-                <div id="ajuda-palavra-passe-email" class="form-text">
-                    Só é necessária se alterares o endereço de e-mail.
                 </div>
             </div>
 
@@ -296,6 +256,7 @@
                 <div class="form-check form-switch">
                     <input
                         id="disponivel-para-nomeacao"
+                        autocomplete="off"
                         class="form-check-input @error('disponivel_para_nomeacao', 'perfil') is-invalid @enderror"
                         type="checkbox"
                         name="disponivel_para_nomeacao"
@@ -349,6 +310,10 @@
                     Guardar alterações
                 </button>
             </div>
+
+            @include(
+                'utilizadores.perfil.parciais._modal-confirmar-alteracao-email'
+            )
         </form>
 
         @if ($utilizador->fotografia !== null)

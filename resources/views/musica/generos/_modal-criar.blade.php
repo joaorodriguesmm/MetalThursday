@@ -59,7 +59,7 @@
                             data-grupo-campo
                         >
                             <label
-                                class="form-label"
+                                class="form-label fw-bold"
                                 for="nome-novo-genero"
                             >
                                 Nome
@@ -77,7 +77,6 @@
                                 class="form-control"
                                 type="text"
                                 name="nome"
-                                placeholder="Nome do género"
                                 maxlength="{{ App\Models\Musica\Genero::COMPRIMENTO_MAXIMO_NOME }}"
                                 autocomplete="off"
                                 aria-describedby="erro-nome-novo-genero"
@@ -114,7 +113,6 @@
                                 id="generos-pai-novo-genero"
                                 class="form-select tom-select-multiplo"
                                 name="generos_pai[]"
-                                placeholder="Seleciona um ou mais géneros pais"
                                 aria-describedby="ajuda-generos-pai-novo-genero erro-generos-pai-novo-genero"
                                 autocomplete="off"
                                 data-ordenar-alfabeticamente

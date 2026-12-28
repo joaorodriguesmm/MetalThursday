@@ -52,51 +52,35 @@
         >
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="input-group">
-                <div class="form-floating">
-                    <input
-                        id="nova-palavra-passe"
-                        class="form-control @error('palavra_passe') is-invalid @enderror"
-                        type="password"
-                        name="palavra_passe"
-                        placeholder="Nova palavra-passe"
-                        minlength="{{ $comprimentoMinimoPalavraPasse }}"
-                        maxlength="{{ $comprimentoMaximoPalavraPasse }}"
-                        autocomplete="new-password"
-                        aria-describedby="requisitos-nova-palavra-passe erro-nova-palavra-passe"
-                        required
-                        autofocus
-                        @error('palavra_passe')
-                            aria-invalid="true"
-                        @enderror
-                    >
+            <label class="form-label fw-bold" for="nova-palavra-passe">
+                Nova palavra-passe
 
-                    <label for="nova-palavra-passe">
-                        Nova palavra-passe
-
-                        <span
-                            class="text-danger"
-                            aria-hidden="true"
-                        >
-                            *
-                        </span>
-                    </label>
-                </div>
-
-                <button
-                    class="input-group-text"
-                    type="button"
-                    data-alvo-palavra-passe="nova-palavra-passe"
-                    data-descricao-palavra-passe="a nova palavra-passe"
-                    aria-label="Mostrar a nova palavra-passe"
-                    aria-controls="nova-palavra-passe"
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
-                    <i
-                        class="bi bi-eye-fill"
-                        data-icone-palavra-passe
-                        aria-hidden="true"
-                    ></i>
-                </button>
+                    *
+                </span>
+            </label>
+
+            <div class="input-group">
+                <input
+                    id="nova-palavra-passe"
+                    class="form-control @error('palavra_passe') is-invalid @enderror"
+                    type="password"
+                    name="palavra_passe"
+                    minlength="{{ $comprimentoMinimoPalavraPasse }}"
+                    maxlength="{{ $comprimentoMaximoPalavraPasse }}"
+                    autocomplete="new-password"
+                    aria-describedby="requisitos-nova-palavra-passe erro-nova-palavra-passe"
+                    required
+                    autofocus
+                    @error('palavra_passe')
+                        aria-invalid="true"
+                    @enderror
+                >
+
+                <x-alternador-palavra-passe alvo="nova-palavra-passe" descricao="a nova palavra-passe" />
             </div>
 
             <div
@@ -121,50 +105,34 @@
         </div>
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="input-group">
-                <div class="form-floating">
-                    <input
-                        id="confirmacao-nova-palavra-passe"
-                        class="form-control @error('confirmacao_palavra_passe') is-invalid @enderror"
-                        type="password"
-                        name="confirmacao_palavra_passe"
-                        placeholder="Confirmar nova palavra-passe"
-                        minlength="{{ $comprimentoMinimoPalavraPasse }}"
-                        maxlength="{{ $comprimentoMaximoPalavraPasse }}"
-                        autocomplete="new-password"
-                        aria-describedby="erro-confirmacao-nova-palavra-passe"
-                        required
-                        @error('confirmacao_palavra_passe')
-                            aria-invalid="true"
-                        @enderror
-                    >
+            <label class="form-label fw-bold" for="confirmacao-nova-palavra-passe">
+                Confirmar nova palavra-passe
 
-                    <label for="confirmacao-nova-palavra-passe">
-                        Confirmar nova palavra-passe
-
-                        <span
-                            class="text-danger"
-                            aria-hidden="true"
-                        >
-                            *
-                        </span>
-                    </label>
-                </div>
-
-                <button
-                    class="input-group-text"
-                    type="button"
-                    data-alvo-palavra-passe="confirmacao-nova-palavra-passe"
-                    data-descricao-palavra-passe="a confirmação da nova palavra-passe"
-                    aria-label="Mostrar a confirmação da nova palavra-passe"
-                    aria-controls="confirmacao-nova-palavra-passe"
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
-                    <i
-                        class="bi bi-eye-fill"
-                        data-icone-palavra-passe
-                        aria-hidden="true"
-                    ></i>
-                </button>
+                    *
+                </span>
+            </label>
+
+            <div class="input-group">
+                <input
+                    id="confirmacao-nova-palavra-passe"
+                    class="form-control @error('confirmacao_palavra_passe') is-invalid @enderror"
+                    type="password"
+                    name="confirmacao_palavra_passe"
+                    minlength="{{ $comprimentoMinimoPalavraPasse }}"
+                    maxlength="{{ $comprimentoMaximoPalavraPasse }}"
+                    autocomplete="new-password"
+                    aria-describedby="erro-confirmacao-nova-palavra-passe"
+                    required
+                    @error('confirmacao_palavra_passe')
+                        aria-invalid="true"
+                    @enderror
+                >
+
+                <x-alternador-palavra-passe alvo="confirmacao-nova-palavra-passe" descricao="a confirmação da nova palavra-passe" />
             </div>
 
             <div
@@ -179,7 +147,7 @@
         </div>
 
         <button
-            class="w-100 btn btn-lg btn-primary mt-4"
+            class="w-100 btn btn-primary mt-4"
             type="submit"
         >
             Redefinir palavra-passe

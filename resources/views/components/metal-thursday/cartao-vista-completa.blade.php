@@ -46,14 +46,20 @@
 
                 <p class="mb-0 small text-muted">
                     Autor:
-                    {{ $nomeAutor }}
+                    <x-ligacao-perfil-membro
+                        :nome="$nomeAutor"
+                        :endereco="$enderecoPerfilAutor"
+                    />
 
                     <span aria-hidden="true">
                         |
                     </span>
 
                     Próximo nomeado:
-                    {{ $nomeProximoNomeado }}
+                    <x-ligacao-perfil-membro
+                        :nome="$nomeProximoNomeado"
+                        :endereco="$enderecoPerfilProximoNomeado"
+                    />
                 </p>
             </div>
 

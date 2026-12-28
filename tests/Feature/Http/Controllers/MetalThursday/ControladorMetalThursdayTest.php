@@ -193,7 +193,7 @@ final class ControladorMetalThursdayTest extends TestCase
             'sessao',
         );
 
-        $this->get(
+        $resposta = $this->get(
             route(
                 'metal-thursday.reservas.preparar',
                 $reserva,
@@ -205,10 +205,19 @@ final class ControladorMetalThursdayTest extends TestCase
             )
             ->assertSeeHtml(
                 'readonly',
-            )
-            ->assertDontSeeHtml(
-                'placeholder="Seleciona o autor"',
             );
+
+        $html = (string) $resposta->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '~<input\b[^>]*\bid="autor-metal-thursday"[^>]*\breadonly\b[^>]*>~',
+            $html,
+        );
+
+        $this->assertDoesNotMatchRegularExpression(
+            '~<select\b[^>]*\bid="autor-metal-thursday"[^>]*>~',
+            $html,
+        );
     }
 
     /**
@@ -232,18 +241,27 @@ final class ControladorMetalThursdayTest extends TestCase
             'sessao',
         );
 
-        $this->get(
+        $resposta = $this->get(
             route(
                 'metal-thursday.criar',
             ),
         )
             ->assertOk()
-            ->assertSeeHtml(
-                'placeholder="Seleciona o autor"',
-            )
             ->assertSee(
                 $autor->nome,
             );
+
+        $html = (string) $resposta->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '~<select\b[^>]*\bid="autor-metal-thursday"[^>]*\bname="autor_id"[^>]*\brequired\b[^>]*>~',
+            $html,
+        );
+
+        $this->assertDoesNotMatchRegularExpression(
+            '~<input\b[^>]*\bid="autor-metal-thursday"[^>]*\breadonly\b[^>]*>~',
+            $html,
+        );
     }
 
     /**
@@ -3800,7 +3818,7 @@ final class ControladorMetalThursdayTest extends TestCase
                 'data-lancamento-associado',
             )
             ->assertSeeHtml(
-                'placeholder="https://www.discogs.com/release/..."',
+                'aria-label="Ligação da edição no Discogs"',
             );
     }
 }

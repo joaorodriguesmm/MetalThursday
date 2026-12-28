@@ -84,7 +84,7 @@
                                 }
                             @endphp
                             <a
-                                class="btn btn-sm btn-primary"
+                                class="btn btn-primary"
                                 href="{{ route("metal-thursday.detalhes", $parametrosLigacao) }}"
                             >
                                 {{ $comentarioDisponivel ? "Ver comentário" : "Ver publicação" }}
@@ -95,7 +95,7 @@
                             <form method="POST" action="{{ route('moderacao.denuncias-comentarios.decidir', $denuncia) }}">
                                 @csrf
                                 @method('PATCH')
-                                <button class="btn btn-sm btn-secondary" type="submit" name="decisao" value="rejeitar">
+                                <button class="btn btn-secondary" type="submit" name="decisao" value="rejeitar">
                                     Rejeitar denúncia
                                 </button>
                             </form>
@@ -103,7 +103,7 @@
                             <form method="POST" action="{{ route('moderacao.denuncias-comentarios.decidir', $denuncia) }}">
                                 @csrf
                                 @method('PATCH')
-                                <button class="btn btn-sm btn-warning" type="submit" name="decisao" value="aceitar">
+                                <button class="btn btn-warning" type="submit" name="decisao" value="aceitar">
                                     Aceitar denúncia
                                 </button>
                             </form>

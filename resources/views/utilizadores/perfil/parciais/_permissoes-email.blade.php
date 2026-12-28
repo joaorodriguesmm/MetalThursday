@@ -94,23 +94,7 @@
                             </label>
 
                             @if ($permissaoEmail['descricao'] !== null)
-                                <button
-                                    class="btn btn-link btn-sm p-0 ms-1 tooltip-personalizado"
-                                    type="button"
-                                    data-bs-toggle="tooltip"
-                                    data-bs-placement="right"
-                                    data-bs-title="{{
-                                        $permissaoEmail['descricao']
-                                    }}"
-                                    aria-label="Informação sobre {{
-                                        $permissaoEmail['nome']
-                                    }}"
-                                >
-                                    <i
-                                        class="bi bi-info-circle-fill"
-                                        aria-hidden="true"
-                                    ></i>
-                                </button>
+                                <x-ajuda-campo texto="{{ $permissaoEmail['descricao'] }}" rotulo="Informação sobre {{ $permissaoEmail['nome'] }}" posicao="right" />
                             @endif
                         </div>
                     @endforeach
@@ -153,7 +137,7 @@
                         class="btn btn-primary"
                         type="submit"
                     >
-                        Guardar permissões
+                        Guardar alterações
                     </button>
                 </div>
             @endif

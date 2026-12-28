@@ -70,12 +70,13 @@ final class AmbienteTestesTest extends TestCase
     public static function configuracoesInseguras(): array
     {
         return [
-            'base de dados de recuperação' => ['database.connections.mariadb.database', 'metalthursday_recuperacao'],
+            'base de dados de desenvolvimento' => ['database.connections.mariadb.database', 'metalthursday_desenvolvimento'],
+            'base de dados de arquivo' => ['database.connections.mariadb.database', 'metalthursday_arquivo_backup_producao'],
             'base de dados de produção' => ['database.connections.mariadb.database', 'metalthursday_producao'],
             'ligação inesperada' => ['database.default', 'sqlite'],
             'servidor remoto' => ['database.connections.mariadb.host', '192.0.2.1'],
             'porta inesperada' => ['database.connections.mariadb.port', 3307],
-            'URL de ligação' => ['database.connections.mariadb.url', 'mysql://localhost/metalthursday_recuperacao'],
+            'URL de ligação' => ['database.connections.mariadb.url', 'mysql://localhost/metalthursday_desenvolvimento'],
             'socket inesperado' => ['database.connections.mariadb.unix_socket', '/socket'],
             'ambiente inconsistente' => ['app.env', 'production'],
         ];

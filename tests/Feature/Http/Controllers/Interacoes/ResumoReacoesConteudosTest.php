@@ -66,6 +66,29 @@ final class ResumoReacoesConteudosTest extends TestCase
             ->getJson("/reacoes-conteudos/metal-thursday/{$metalThursday->id}/utilizadores")
             ->assertOk()
             ->assertExactJson([
+                'perfis_por_reacao' => [
+                    'gosto' => [],
+                    'adoro' => [],
+                    'metal' => [
+                        [
+                            'nome' => 'Nome repetido',
+                            'endereco' => route('utilizadores.perfil', $primeiro->id),
+                        ],
+                        [
+                            'nome' => 'Nome repetido',
+                            'endereco' => route('utilizadores.perfil', $segundo->id),
+                        ],
+                    ],
+                    'excelente' => [],
+                    'divertido' => [],
+                    'surpresa' => [],
+                    'nao_gosto' => [
+                        [
+                            'nome' => 'Utilizador negativo',
+                            'endereco' => route('utilizadores.perfil', $terceiro->id),
+                        ],
+                    ],
+                ],
                 'utilizadores_por_reacao' => [
                     'gosto' => [],
                     'adoro' => [],
@@ -82,6 +105,20 @@ final class ResumoReacoesConteudosTest extends TestCase
         $this->getJson("/reacoes-conteudos/seccao-metal-thursday/{$seccao->id}/utilizadores")
             ->assertOk()
             ->assertExactJson([
+                'perfis_por_reacao' => [
+                    'gosto' => [],
+                    'adoro' => [
+                        [
+                            'nome' => 'Nome repetido',
+                            'endereco' => route('utilizadores.perfil', $primeiro->id),
+                        ],
+                    ],
+                    'metal' => [],
+                    'excelente' => [],
+                    'divertido' => [],
+                    'surpresa' => [],
+                    'nao_gosto' => [],
+                ],
                 'utilizadores_por_reacao' => [
                     'gosto' => [],
                     'adoro' => ['Nome repetido'],

@@ -525,13 +525,13 @@ class EditorLancamentoDiscogs {
         colunaPosicao.className = 'col-sm-2';
 
         const rotuloPosicao = document.createElement('label');
-        rotuloPosicao.className = 'form-label small mb-1';
+        rotuloPosicao.className = 'form-label';
         rotuloPosicao.textContent = 'Posição';
         rotuloPosicao.htmlFor =
             `faixa-dinamica-${identificador}-posicao`;
 
         const campoPosicao = document.createElement('input');
-        campoPosicao.className = 'form-control form-control-sm';
+        campoPosicao.className = 'form-control';
         campoPosicao.type = 'text';
         campoPosicao.id = rotuloPosicao.htmlFor;
         campoPosicao.maxLength = 100;
@@ -547,13 +547,20 @@ class EditorLancamentoDiscogs {
         colunaTitulo.className = 'col';
 
         const rotuloTitulo = document.createElement('label');
-        rotuloTitulo.className = 'form-label small mb-1';
-        rotuloTitulo.textContent = 'Título';
+        rotuloTitulo.className = 'form-label fw-bold';
+        rotuloTitulo.textContent = 'Título ';
+
+        const indicadorObrigatorio = document.createElement('span');
+        indicadorObrigatorio.className = 'text-danger';
+        indicadorObrigatorio.setAttribute('aria-hidden', 'true');
+        indicadorObrigatorio.textContent = '*';
+
+        rotuloTitulo.append(indicadorObrigatorio);
         rotuloTitulo.htmlFor =
             `faixa-dinamica-${identificador}-titulo`;
 
         const campoTitulo = document.createElement('input');
-        campoTitulo.className = 'form-control form-control-sm';
+        campoTitulo.className = 'form-control';
         campoTitulo.type = 'text';
         campoTitulo.id = rotuloTitulo.htmlFor;
         campoTitulo.maxLength = 255;
@@ -1006,7 +1013,7 @@ class EditorLancamentoDiscogs {
         classe = 'btn-secondary',
     ) {
         const botao = document.createElement('button');
-        botao.className = `btn btn-sm ${classe}`;
+        botao.className = `btn ${classe}`;
         botao.type = 'button';
         botao.dataset.acaoFaixaLancamento = acao;
         botao.setAttribute(

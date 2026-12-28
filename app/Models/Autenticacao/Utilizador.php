@@ -7,6 +7,7 @@ namespace App\Models\Autenticacao;
 use App\Enumeracoes\ModoVisualizacaoLigacao;
 use App\Enumeracoes\PapelUtilizador;
 use App\Enumeracoes\PlataformaLigacao;
+use App\Models\Comum\Ligacao;
 use App\Models\Comunicacao\PermissaoEmail;
 use App\Models\Interacoes\Audicao;
 use App\Models\Interacoes\Avaliacao;
@@ -99,6 +100,16 @@ use SensitiveParameter;
  * @property bool $disponivel_para_nomeacao
  * @property bool $remover_guardados_ao_ouvir
  * @property array<string, string>|null $preferencias_visualizacao_ligacoes
+ * @property string|null $biografia
+ * @property string|null $localidade
+ * @property CarbonImmutable|null $membro_desde
+ * @property CarbonImmutable|null $data_nascimento
+ * @property list<string>|null $generos_preferidos
+ * @property list<string>|null $bandas_preferidas
+ * @property bool $partilhar_data_nascimento
+ * @property bool $partilhar_estatisticas_pessoais
+ * @property bool $partilhar_musicas_favoritas
+ * @property-read Collection<int, Ligacao> $ligacoes
  * @property-read Collection<int, ReservaMetalThursday> $reservasMetalThursday
  *
  * @since 1.0.0
@@ -148,6 +159,15 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
      */
     protected $attributes = [
         'remover_guardados_ao_ouvir' => true,
+        'biografia' => null,
+        'localidade' => null,
+        'membro_desde' => null,
+        'data_nascimento' => null,
+        'generos_preferidos' => null,
+        'bandas_preferidas' => null,
+        'partilhar_data_nascimento' => false,
+        'partilhar_estatisticas_pessoais' => false,
+        'partilhar_musicas_favoritas' => false,
     ];
 
     /**
@@ -184,6 +204,16 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
         'suspenso_em',
         'motivo_suspensao',
         'suspenso_por_id',
+        'biografia',
+        'localidade',
+        'membro_desde',
+        'data_nascimento',
+        'generos_preferidos',
+        'bandas_preferidas',
+        'partilhar_data_nascimento',
+        'partilhar_estatisticas_pessoais',
+        'partilhar_musicas_favoritas',
+        'ligacoes',
     ];
 
     /**
@@ -224,6 +254,20 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
             'remover_guardados_ao_ouvir' => 'boolean',
 
             'preferencias_visualizacao_ligacoes' => 'array',
+
+            'membro_desde' => 'immutable_date',
+
+            'data_nascimento' => 'immutable_date',
+
+            'generos_preferidos' => 'array',
+
+            'bandas_preferidas' => 'array',
+
+            'partilhar_data_nascimento' => 'boolean',
+
+            'partilhar_estatisticas_pessoais' => 'boolean',
+
+            'partilhar_musicas_favoritas' => 'boolean',
         ];
     }
 
@@ -875,6 +919,18 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
                     'metal_thursday_id',
                 ),
             );
+    }
+
+    /**
+     * Obtém as ligações externas do perfil de membro.
+     *
+     * @return MorphMany<Ligacao, $this>
+     */
+    public function ligacoes(): MorphMany
+    {
+        return $this->morphMany(Ligacao::class, 'ligavel', 'tipo_ligavel', 'ligavel_id')
+            ->orderBy('ordem')
+            ->orderBy('id');
     }
 
     /**

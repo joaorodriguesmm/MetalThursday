@@ -72,7 +72,6 @@
                             type="search"
                             name="pesquisa"
                             value="{{ $pesquisaAtual }}"
-                            placeholder="Pesquisar convites"
                             maxlength="100"
                             autocomplete="off"
                         >

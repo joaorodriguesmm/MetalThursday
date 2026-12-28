@@ -54,7 +54,7 @@
 
         <div class="d-flex align-items-start gap-2 flex-shrink-0">
             <button
-                class="btn btn-sm btn-primary"
+                class="btn btn-primary"
                 type="button"
                 data-acao-pesquisar-importacao
             >
@@ -63,7 +63,7 @@
             </button>
 
             <button
-                class="btn btn-sm btn-danger"
+                class="btn btn-danger"
                 type="button"
                 data-acao-remover-importacao
                 @if (

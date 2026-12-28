@@ -25,7 +25,7 @@
 
     <div class="grupo-campo-formulario mb-3">
         <label
-            class="form-label"
+            class="form-label fw-bold"
             for="nome-genero"
         >
             Nome
@@ -44,7 +44,6 @@
             type="text"
             name="nome"
             value="{{ $nomeGenero }}"
-            placeholder="Nome do género"
             maxlength="{{ App\Models\Musica\Genero::COMPRIMENTO_MAXIMO_NOME }}"
             autocomplete="off"
             aria-describedby="erro-nome-genero"
@@ -91,7 +90,6 @@
                     || $errors->has('generos_pai.*'),
             ])
             name="generos_pai[]"
-            placeholder="Seleciona um ou mais géneros pais"
             aria-describedby="ajuda-generos-pai erro-generos-pai"
             autocomplete="off"
             data-ordenar-alfabeticamente

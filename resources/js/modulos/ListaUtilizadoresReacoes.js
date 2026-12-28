@@ -5,9 +5,35 @@ import { obterGrupoReacoes } from './ApresentadorReacoes.js';
 const estados = new WeakMap();
 
 /**
+ * Aceita exclusivamente endereços HTTP ou HTTPS da própria aplicação.
+ */
+function normalizarEnderecoPerfil(endereco) {
+    if (typeof endereco !== 'string' || endereco.trim() === '') {
+        return null;
+    }
+
+    try {
+        const url = new URL(endereco, window.location.href);
+
+        if (
+            !['http:', 'https:'].includes(url.protocol)
+            || url.origin !== window.location.origin
+            || url.username !== ''
+            || url.password !== ''
+        ) {
+            return null;
+        }
+
+        return url.href;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Constrói a lista de utilizadores sem interpretar HTML.
  */
-function construirLista(grupo, dados) {
+function construirLista(grupo, dados, perfis) {
     const indicadores = Array.from(
         grupo.querySelectorAll('[data-contagem-reacao]'),
     );
@@ -63,10 +89,32 @@ function construirLista(grupo, dados) {
         const lista = document.createElement('ul');
         lista.className = 'list-unstyled mb-2';
 
-        for (const nome of nomes) {
+        const perfisReacao = Array.isArray(perfis?.[tipo])
+            ? perfis[tipo]
+            : [];
+
+        for (const [indice, nome] of nomes.entries()) {
             const item = document.createElement('li');
             item.className = 'text-break';
-            item.textContent = nome;
+            const perfil = perfisReacao[indice];
+
+            const endereco = perfil?.nome === nome
+                ? normalizarEnderecoPerfil(perfil.endereco)
+                : null;
+
+            if (endereco === null) {
+                item.textContent = nome;
+            } else {
+                const ligacao = document.createElement('a');
+
+                ligacao.className =
+                    'dropdown-item px-0 text-wrap text-decoration-underline';
+
+                ligacao.href = endereco;
+                ligacao.textContent = nome;
+
+                item.append(ligacao);
+            }
             lista.append(item);
         }
 
@@ -116,6 +164,7 @@ export async function carregarLista(botao, endereco) {
         const conteudo = construirLista(
             grupo,
             resposta.data?.utilizadores_por_reacao,
+            resposta.data?.perfis_por_reacao,
         );
 
         lista.replaceChildren(conteudo);

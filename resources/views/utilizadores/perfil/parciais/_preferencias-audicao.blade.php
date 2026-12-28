@@ -82,7 +82,7 @@
 
             <div class="d-flex justify-content-end mt-4">
                 <button class="btn btn-primary" type="submit">
-                    Guardar preferências
+                    Guardar alterações
                 </button>
             </div>
         </form>

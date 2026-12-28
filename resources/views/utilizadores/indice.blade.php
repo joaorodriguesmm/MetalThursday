@@ -46,7 +46,6 @@
                             type="search"
                             name="pesquisa"
                             value="{{ $pesquisaAtual }}"
-                            placeholder="Pesquisar utilizadores"
                             maxlength="100"
                             autocomplete="off"
                         >

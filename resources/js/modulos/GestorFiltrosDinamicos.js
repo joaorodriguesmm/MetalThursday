@@ -440,13 +440,14 @@ class GestorFiltrosDinamicos {
         selecao.id = identificadorCampo;
         selecao.name = nomeFiltro;
         selecao.className =
-            'form-select bg-dark text-white border-secondary';
+            'form-select';
 
         const opcaoInicial =
             document.createElement('option');
 
         opcaoInicial.value = '';
-        opcaoInicial.textContent = 'Seleciona uma opção';
+        opcaoInicial.textContent = '';
+        opcaoInicial.setAttribute('aria-label', 'Sem seleção');
         opcaoInicial.selected = valorAtual === '';
 
         selecao.append(opcaoInicial);
@@ -508,7 +509,7 @@ class GestorFiltrosDinamicos {
         campo.name = nomeFiltro;
         campo.value = valorAtual;
         campo.className =
-            'form-control bg-dark text-white border-secondary';
+            'form-control';
 
         return campo;
     }
@@ -534,7 +535,7 @@ class GestorFiltrosDinamicos {
         selecao.id = identificadorCampo;
         selecao.name = nomeFiltro;
         selecao.className =
-            'form-select bg-dark text-white border-secondary filtro-binario';
+            'form-select filtro-binario';
 
         const valorSelecionado =
             ['sim', 'nao'].includes(valorAtual)
@@ -609,7 +610,7 @@ class GestorFiltrosDinamicos {
 
         botaoRemover.type = 'button';
         botaoRemover.className =
-            'btn btn-sm btn-secondary bi bi-x-lg';
+            'btn btn-secondary bi bi-x-lg';
 
         botaoRemover.dataset.removerFiltro =
             nomeFiltro;
@@ -895,8 +896,8 @@ class GestorFiltrosDinamicos {
             document.createElement('option');
 
         opcaoInicial.value = '';
-        opcaoInicial.textContent =
-            'Seleciona uma opção';
+        opcaoInicial.textContent = '';
+        opcaoInicial.setAttribute('aria-label', 'Sem seleção');
         opcaoInicial.selected =
             valorAtual === '';
 

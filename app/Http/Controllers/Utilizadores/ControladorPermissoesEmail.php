@@ -88,7 +88,7 @@ final class ControladorPermissoesEmail extends Controller
         )->with(
             'sucesso',
             self::MENSAGEM_SUCESSO,
-        );
+        )->with('separador_perfil', 'notificacoes');
     }
 
     /**

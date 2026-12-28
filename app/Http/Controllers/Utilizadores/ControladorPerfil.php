@@ -8,6 +8,7 @@ use App\Enumeracoes\IdentificadorPermissaoEmail;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Utilizadores\AtualizarPerfilRequest;
 use App\Models\Autenticacao\Utilizador;
+use App\Models\Comum\Ligacao;
 use App\Models\Comunicacao\PermissaoEmail;
 use App\Servicos\Utilizadores\ServicoAtualizacaoPerfil;
 use DomainException;
@@ -149,10 +150,35 @@ final class ControladorPerfil extends Controller
                 $utilizador,
             );
 
+        $dadosPerfilMembro = null;
+
+        if (
+            $utilizador->temAcessoAtivo()
+            && $utilizador->hasVerifiedEmail()
+        ) {
+            $dadosPerfilMembro = [
+                'generos' => $utilizador->generos_preferidos ?? [],
+
+                'bandas' => $utilizador->bandas_preferidas ?? [],
+
+                'ligacoes' => $utilizador
+                    ->ligacoes()
+                    ->get(['titulo', 'url'])
+                    ->map(static fn (Ligacao $ligacao): array => [
+                        'titulo' => $ligacao->titulo,
+                        'url' => $ligacao->url,
+                    ])
+                    ->values()
+                    ->all(),
+            ];
+        }
+
         return view(
             'utilizadores.perfil.editar',
             [
                 'utilizador' => $utilizador,
+
+                'dadosPerfilMembro' => $dadosPerfilMembro,
 
                 'permissoesEmailFormulario' => $this->prepararPermissoesEmailFormulario(
                     $pedido,

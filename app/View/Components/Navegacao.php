@@ -60,6 +60,16 @@ final class Navegacao extends Component
     public readonly bool $paginaPerfilAtiva;
 
     /**
+     * Indica se o utilizador consulta o próprio perfil comunitário.
+     */
+    public readonly bool $paginaMeuPerfilAtiva;
+
+    /**
+     * Indica se o utilizador pode consultar o perfil comunitário.
+     */
+    public readonly bool $podeConsultarPerfil;
+
+    /**
      * Indica se a gestão dos utilizadores está ativa.
      *
      * @since 2.0.0
@@ -130,10 +140,22 @@ final class Navegacao extends Component
                 'perfil.*',
             );
 
+        $this->podeConsultarPerfil =
+            $this->utilizadorAutenticado->temAcessoAtivo()
+            && $this->utilizadorAutenticado->hasVerifiedEmail();
+
+        $this->paginaMeuPerfilAtiva =
+            $pedido->routeIs('utilizadores.perfil')
+            && filter_var(
+                $pedido->route('utilizador'),
+                FILTER_VALIDATE_INT,
+            ) === $this->utilizadorAutenticado->id;
+
         $this->paginaUtilizadoresAtiva =
             $pedido->routeIs(
                 'utilizadores.*',
-            );
+            )
+            && ! $pedido->routeIs('utilizadores.perfil');
 
         $this->paginaConvitesAtiva =
             $pedido->routeIs(

@@ -57,6 +57,6 @@ final class ControladorPreferenciasAudicao extends Controller
         return to_route('perfil.editar')->with(
             'sucesso',
             'Preferências de audição guardadas com sucesso.',
-        );
+        )->with('separador_perfil', 'preferencias');
     }
 }

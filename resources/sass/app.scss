@@ -469,6 +469,8 @@ h6,
  * Grupos de campos.
  */
 .input-group:has(.form-control.is-invalid)
+    .botao-alternar-palavra-passe,
+.input-group:has(.form-control.is-invalid)
     .input-group-text,
 .input-group:has(.form-control.is-invalid)
     .form-control {
@@ -623,26 +625,6 @@ h6,
     &:hover {
         background-color:
             $fundo-controlo-hover;
-    }
-}
-
-/**
- * Botão preenchido de seleção da fotografia no perfil.
- */
-.etiqueta-campo-ficheiro-perfil {
-    background-color: $vermelho-destaque;
-    border-color: $vermelho-destaque;
-
-    &:hover {
-        background-color: color.adjust(
-            $vermelho-destaque,
-            $lightness: 8%,
-        );
-
-        border-color: color.adjust(
-            $vermelho-destaque,
-            $lightness: 8%,
-        );
     }
 }
 
@@ -1017,14 +999,6 @@ a:not(.btn) {
 #area-filtros-ativos .filtro-binario {
     border-color: $cinzento-borda !important;
     background-image: url("/resources/icones/seta-selecao.svg?no-inline");
-}
-
-#area-filtros-ativos .ts-control {
-    background-color:
-        rgba(
-            var(--bs-dark-rgb),
-            var(--bs-bg-opacity)
-        ) !important;
 }
 
 #area-filtros-ativos .ts-wrapper.single > .ts-control {
@@ -1541,12 +1515,8 @@ a.mencao-utilizador {
         overflow-y: auto;
         resize: none;
 
-        &.form-control-sm {
-            min-height: calc(2lh + 0.5rem + 2px);
-        }
-
         &[data-campo-conteudo-comentario] {
-            min-height: calc(3lh + 0.5rem + 2px);
+            min-height: calc(3lh + 0.75rem + 2px);
         }
     }
 }

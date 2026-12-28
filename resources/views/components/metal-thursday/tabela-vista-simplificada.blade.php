@@ -108,7 +108,10 @@
                         </td>
 
                         <td>
-                            {{ $linha['nomeAutor'] }}
+                            <x-ligacao-perfil-membro
+                                :nome="$linha['nomeAutor']"
+                                :endereco="$linha['enderecoPerfilAutor']"
+                            />
                         </td>
 
                         <td>

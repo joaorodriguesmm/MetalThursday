@@ -52,21 +52,21 @@
                 action="{{ route('generos.indice') }}"
                 role="search"
             >
+                <label
+                    class="form-label"
+                    for="pesquisa-generos"
+                >
+                    Pesquisar géneros pelo nome
+                </label>
+
                 <div class="input-group">
-                    <label
-                        class="visually-hidden"
-                        for="pesquisa-generos"
-                    >
-                        Pesquisar géneros pelo nome
-                    </label>
 
                     <input
                         id="pesquisa-generos"
-                        class="form-control bg-dark text-white border-secondary"
+                        class="form-control"
                         type="search"
                         name="pesquisa"
                         value="{{ $pesquisaAtual ?? '' }}"
-                        placeholder="Pesquisar por nome"
                         maxlength="100"
                         autocomplete="off"
                     >

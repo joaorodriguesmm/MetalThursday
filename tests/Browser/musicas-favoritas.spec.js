@@ -180,7 +180,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             await verificarEstado(outra, true);
 
             const ligacao = page.getByRole('link', {
-                name: 'Músicas favoritas',
+                name: 'Área pessoal',
                 exact: true,
             });
 
@@ -191,10 +191,24 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             }
 
             await ligacao.click();
+            await expect(page).toHaveURL(/\/ouvir-mais-tarde$/u);
+
+            const separadores = page.getByRole('navigation', {
+                name: 'Secções da área pessoal',
+            });
+
+            const separadorFavoritos = separadores.getByRole('link', {
+                name: 'Músicas favoritas',
+                exact: true,
+            });
+
+            await separadorFavoritos.click();
+            await expect(separadorFavoritos)
+                .toHaveAttribute('aria-current', 'page');
             await expect(page).toHaveURL(/\/musicas-favoritas$/u);
 
             await expect(page.getByRole('heading', {
-                name: 'Músicas favoritas',
+                name: 'Área pessoal',
                 level: 1,
             })).toBeVisible();
 

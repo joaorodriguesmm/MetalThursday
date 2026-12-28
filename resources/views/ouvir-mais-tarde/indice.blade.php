@@ -5,11 +5,13 @@
 
     <x-slot name="cabecalho">
         <h1 class="h4 mb-0 fw-bold">
-            Ouvir mais tarde
+            Área pessoal
         </h1>
     </x-slot>
 
     <x-estado-sessao class="mb-4" />
+
+    <x-separadores-area-pessoal />
 
     @php
         $tipos = [
@@ -84,20 +86,19 @@
                 <div class="row g-3 mb-3">
                     <div class="col-12">
                         <label
-                            class="form-label small text-muted"
+                            class="form-label"
                             for="pesquisa-guardados"
                         >
-                            Pesquisar nos guardados
+                            Pesquisar nos guardados por nome, título ou artista
                         </label>
 
                         <input
-                            class="form-control bg-secondary text-white border-secondary"
+                            class="form-control"
                             type="search"
                             id="pesquisa-guardados"
                             name="pesquisa"
                             value="{{ $pesquisaAtual }}"
                             maxlength="100"
-                            placeholder="Nome da MetalThursday, título ou artista"
                         >
                     </div>
                 </div>
@@ -105,14 +106,14 @@
                 <div class="row g-3 align-items-end">
                     <div class="col-12 col-md-4">
                         <label
-                            class="form-label small text-muted"
+                            class="form-label"
                             for="por-pagina-guardados"
                         >
                             Resultados por página
                         </label>
 
                         <select
-                            class="form-select bg-secondary text-white border-secondary"
+                            class="form-select"
                             id="por-pagina-guardados"
                             name="por_pagina"
                         >
@@ -129,14 +130,14 @@
 
                     <div class="col-12 col-md-4">
                         <label
-                            class="form-label small text-muted"
+                            class="form-label"
                             for="ordenacao-guardados"
                         >
                             Ordenar por
                         </label>
 
                         <select
-                            class="form-select bg-secondary text-white border-secondary"
+                            class="form-select"
                             id="ordenacao-guardados"
                             name="ordenar_por"
                         >
@@ -152,14 +153,14 @@
 
                     <div class="col-12 col-md-4">
                         <label
-                            class="form-label small text-muted"
+                            class="form-label"
                             for="ordem-guardados"
                         >
                             Ordem
                         </label>
 
                         <select
-                            class="form-select bg-secondary text-white border-secondary"
+                            class="form-select"
                             id="ordem-guardados"
                             name="ordem"
                         >

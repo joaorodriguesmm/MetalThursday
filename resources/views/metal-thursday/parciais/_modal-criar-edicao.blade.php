@@ -53,7 +53,7 @@
                             data-grupo-campo
                         >
                             <label
-                                class="form-label"
+                                class="form-label fw-bold"
                                 for="nome-nova-edicao"
                             >
                                 Nome da edição
@@ -71,7 +71,6 @@
                                 class="form-control"
                                 type="text"
                                 name="nome"
-                                placeholder="Nome da edição"
                                 maxlength="{{ App\Models\MetalThursday\Edicao::COMPRIMENTO_MAXIMO_NOME }}"
                                 aria-describedby="erro-nome-nova-edicao"
                                 required
@@ -91,7 +90,7 @@
                                 data-grupo-campo
                             >
                                 <label
-                                    class="form-label"
+                                    class="form-label fw-bold"
                                     for="data-inicio-nova-edicao"
                                 >
                                     Data de início

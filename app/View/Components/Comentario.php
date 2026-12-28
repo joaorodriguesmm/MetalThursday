@@ -8,6 +8,7 @@ use App\Enumeracoes\Interacoes\TipoReacao;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Comentario as ModeloComentario;
 use App\Models\Interacoes\DenunciaComentario;
+use App\Servicos\Utilizadores\ServicoLigacaoPerfilMembro;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -69,6 +70,8 @@ final class Comentario extends Component
      * @since 2.0.0
      */
     public readonly string $nomeUtilizador;
+
+    public readonly ?string $enderecoPerfilUtilizador;
 
     /**
      * Quantidade de gostos atribuídos ao comentário.
@@ -154,6 +157,13 @@ final class Comentario extends Component
             $nomeUtilizador !== ''
             ? $nomeUtilizador
             : 'Utilizador removido';
+
+        $this->enderecoPerfilUtilizador =
+            $comentario->temConteudoEliminado()
+                ? null
+                : ServicoLigacaoPerfilMembro::obterEndereco(
+                    $this->utilizador,
+                );
 
         $this->tiposReacao = TipoReacao::cases();
         $this->contagensReacoes = $comentario->obterContagensReacoes();

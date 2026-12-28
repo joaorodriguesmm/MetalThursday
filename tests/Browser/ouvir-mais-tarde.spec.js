@@ -73,13 +73,42 @@ test('valida a acessibilidade das paginas pessoais de guardados', async ({
             await page.goto('/ouvir-mais-tarde');
 
             await expect(page.getByRole('heading', {
-                name: 'Ouvir mais tarde',
+                name: 'Área pessoal',
                 level: 1,
             })).toBeVisible();
 
             await expect(page.getByText(
                 'Ainda não tens conteúdos guardados para ouvir mais tarde.',
             )).toBeVisible();
+
+            const separadores = page.getByRole('navigation', {
+                name: 'Secções da área pessoal',
+            });
+
+            const ouvirMaisTarde = separadores.getByRole('link', {
+                name: 'Ouvir mais tarde',
+                exact: true,
+            });
+
+            const musicasFavoritas = separadores.getByRole('link', {
+                name: 'Músicas favoritas',
+                exact: true,
+            });
+
+            await expect(ouvirMaisTarde)
+                .toHaveAttribute('aria-current', 'page');
+
+            await musicasFavoritas.click();
+            await expect(page).toHaveURL(/\/musicas-favoritas$/u);
+
+            await expect(musicasFavoritas)
+                .toHaveAttribute('aria-current', 'page');
+
+            await ouvirMaisTarde.click();
+            await expect(page).toHaveURL(/\/ouvir-mais-tarde$/u);
+
+            await expect(ouvirMaisTarde)
+                .toHaveAttribute('aria-current', 'page');
 
             await validarLarguraMovel(page);
             await validarAcessibilidade(page);

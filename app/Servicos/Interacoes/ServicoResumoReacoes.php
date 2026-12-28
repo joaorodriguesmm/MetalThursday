@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Servicos\Interacoes;
 
 use App\Enumeracoes\Interacoes\TipoReacao;
+use App\Models\Autenticacao\Utilizador;
+use App\Servicos\Utilizadores\ServicoLigacaoPerfilMembro;
 use Illuminate\Database\Query\Builder;
 use LogicException;
 
@@ -21,7 +23,8 @@ final class ServicoResumoReacoes
      * @param  'gostos'|'reacoes_conteudos'  $tabela
      * @return array{
      *     nomes: list<string>,
-     *     utilizadores_por_reacao: array<string, list<string>>
+     *     utilizadores_por_reacao: array<string, list<string>>,
+     *     perfis_por_reacao: array<string, list<array{nome: string, endereco: string|null}>>
      * }
      */
     public function obterUtilizadores(
@@ -38,15 +41,20 @@ final class ServicoResumoReacoes
             ->orderBy('utilizadores.nome')
             ->orderBy('utilizadores.id')
             ->get([
+                'utilizadores.id',
                 'utilizadores.nome',
+                'utilizadores.suspenso_em',
+                'utilizadores.email_verified_at',
                 "{$tabela}.tipo_reacao",
             ]);
 
         $nomes = [];
         $utilizadoresPorReacao = [];
+        $perfisPorReacao = [];
 
         foreach (TipoReacao::cases() as $tipo) {
             $utilizadoresPorReacao[$tipo->value] = [];
+            $perfisPorReacao[$tipo->value] = [];
         }
 
         foreach ($registos as $registo) {
@@ -63,11 +71,26 @@ final class ServicoResumoReacoes
 
             $nomes[] = trim($nome);
             $utilizadoresPorReacao[$tipo][] = trim($nome);
+
+            $utilizador = new Utilizador;
+            $utilizador->setRawAttributes([
+                'id' => $registo->id,
+                'suspenso_em' => $registo->suspenso_em,
+                'email_verified_at' => $registo->email_verified_at,
+            ]);
+
+            $perfisPorReacao[$tipo][] = [
+                'nome' => trim($nome),
+                'endereco' => ServicoLigacaoPerfilMembro::obterEndereco(
+                    $utilizador,
+                ),
+            ];
         }
 
         return [
             'nomes' => $nomes,
             'utilizadores_por_reacao' => $utilizadoresPorReacao,
+            'perfis_por_reacao' => $perfisPorReacao,
         ];
     }
 

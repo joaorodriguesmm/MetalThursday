@@ -15,6 +15,7 @@ use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Artista;
 use App\Models\Musica\Genero;
 use App\Servicos\Musica\ServicoApresentacaoArtistas;
+use App\Servicos\Utilizadores\ServicoLigacaoPerfilMembro;
 use DateTimeInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,6 +37,7 @@ use LogicException;
  *     dataIso: string|null,
  *     dataApresentacao: string,
  *     nomeAutor: string,
+ *     enderecoPerfilAutor: string|null,
  *     artistas: list<array{nome: string, identificador: int|null}>,
  *     nomeOrigemGeografica: string,
  *     titulo: string,
@@ -271,6 +273,8 @@ final class TabelaVistaSimplificada extends Component
                 $autor?->nome,
             )
                 ?? 'Utilizador removido',
+
+            'enderecoPerfilAutor' => ServicoLigacaoPerfilMembro::obterEndereco($autor),
 
             'artistas' => ServicoApresentacaoArtistas::obterParaSeccao(
                 $seccao,

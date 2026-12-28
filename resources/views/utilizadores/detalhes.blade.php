@@ -555,10 +555,11 @@
 
                     <div class="mb-3">
                         <label
-                            class="form-label"
+                            class="form-label fw-bold"
                             for="papel-utilizador"
                         >
                             Novo papel
+                            <span class="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <select
@@ -626,11 +627,12 @@
                         >
 
                         <label
-                            class="form-check-label"
+                            class="form-check-label fw-bold"
                             for="confirmar-alteracao-papel"
                         >
                             Confirmo que pretendo alterar o papel deste
                             utilizador.
+                            <span class="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <div
@@ -695,10 +697,11 @@
 
                     <div class="mb-3">
                         <label
-                            class="form-label"
+                            class="form-label fw-bold"
                             for="motivo-suspensao"
                         >
                             Motivo da suspensão
+                            <span class="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <textarea
@@ -798,11 +801,12 @@
                         >
 
                         <label
-                            class="form-check-label"
+                            class="form-check-label fw-bold"
                             for="confirmar-reativacao"
                         >
                             Confirmo que pretendo reativar o acesso deste
                             utilizador.
+                            <span class="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <div
@@ -881,11 +885,12 @@
                         >
 
                         <label
-                            class="form-check-label"
+                            class="form-check-label fw-bold"
                             for="confirmar-encerramento-sessoes"
                         >
                             Confirmo que pretendo encerrar todas as sessões
                             deste utilizador.
+                            <span class="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <div

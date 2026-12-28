@@ -324,7 +324,7 @@ describe(
                     {
                         valor: '',
                         texto:
-                            'Seleciona uma opção',
+                            '',
                     },
                     {
                         valor: '1',
@@ -415,8 +415,15 @@ describe('apresentação dos filtros binários', () => {
             '',
         );
 
+        expect(campoSimNao.classList.contains('form-select')).toBe(true);
+        expect(campoSelecao.classList.contains('form-select')).toBe(true);
+        expect(campoData.classList.contains('form-control')).toBe(true);
+
         for (const campo of [campoSimNao, campoSelecao, campoData]) {
-            expect(campo.classList.contains('bg-dark')).toBe(true);
+            expect(campo.classList.contains('bg-dark')).toBe(false);
+            expect(campo.classList.contains('bg-secondary')).toBe(false);
+            expect(campo.classList.contains('text-white')).toBe(false);
+            expect(campo.classList.contains('border-secondary')).toBe(false);
         }
 
         expect(campoSimNao.classList.contains('filtro-binario')).toBe(true);

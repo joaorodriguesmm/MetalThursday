@@ -21,7 +21,7 @@
 
     <div class="grupo-campo-formulario mb-3">
         <label
-            class="form-label"
+            class="form-label fw-bold"
             for="nome-edicao"
         >
             Nome
@@ -40,7 +40,6 @@
             type="text"
             name="nome"
             value="{{ old('nome', $nomeEdicao) }}"
-            placeholder="Nome da edição"
             maxlength="{{ App\Models\MetalThursday\Edicao::COMPRIMENTO_MAXIMO_NOME }}"
             aria-describedby="erro-nome-edicao"
             required
@@ -64,7 +63,7 @@
     <div class="row">
         <div class="col-md-6 grupo-campo-formulario mb-3">
             <label
-                class="form-label"
+                class="form-label fw-bold"
                 for="data-inicio-edicao"
             >
                 Data de início

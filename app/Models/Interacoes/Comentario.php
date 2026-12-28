@@ -534,7 +534,7 @@ class Comentario extends Model
     ): Builder {
         $construtor
             ->with([
-                'utilizador:id,nome,fotografia',
+                'utilizador:id,nome,fotografia,suspenso_em,email_verified_at',
                 'mencoesAtivas',
             ])
             ->withCount([

@@ -1121,7 +1121,7 @@ final class ControladorComentario extends Controller
         Comentario $comentario,
     ): void {
         $comentario->load([
-            'utilizador:id,nome,fotografia',
+            'utilizador:id,nome,fotografia,suspenso_em,email_verified_at',
             'mencoesAtivas',
         ]);
 

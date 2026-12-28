@@ -333,6 +333,7 @@ final class ControladorGosto extends Controller
             'nomes' => $dadosIndicador['nomes'],
 
             'utilizadores_por_reacao' => $dadosIndicador['utilizadores_por_reacao'],
+            'perfis_por_reacao' => $dadosIndicador['perfis_por_reacao'],
 
             'conteudo_indicador_html' => $dadosIndicador['conteudo_html'],
         ]);
@@ -349,6 +350,7 @@ final class ControladorGosto extends Controller
      * @return array{
      *     nomes: list<string>,
      *     utilizadores_por_reacao: array<string, list<string>>,
+     *     perfis_por_reacao: array<string, list<array{nome: string, endereco: string|null}>>,
      *     numero_gostos: int,
      *     conteudo_html: string
      * } Dados preparados.
@@ -383,6 +385,7 @@ final class ControladorGosto extends Controller
             'nomes' => $nomes,
 
             'utilizadores_por_reacao' => $utilizadoresPorReacao,
+            'perfis_por_reacao' => $dados['perfis_por_reacao'],
 
             'numero_gostos' => count(
                 $nomes,

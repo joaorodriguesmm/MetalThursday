@@ -172,6 +172,18 @@ final class ControladorPerfilTest extends TestCase
 
         $resposta
             ->assertOk()
+            ->assertSee(
+                'id="modal-confirmar-alteracao-email"',
+                false,
+            )
+            ->assertSee(
+                'data-email-atual="'.$utilizador->email.'"',
+                false,
+            )
+            ->assertSee(
+                'data-confirmar-alteracao-email',
+                false,
+            )
             ->assertViewIs(
                 'utilizadores.perfil.editar',
             )

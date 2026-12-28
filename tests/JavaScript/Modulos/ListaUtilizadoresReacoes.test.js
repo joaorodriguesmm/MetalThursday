@@ -270,6 +270,86 @@ describe('Lista de utilizadores por reação', () => {
         expect(pedido).toHaveBeenCalledTimes(1);
     });
 
+    it('liga nomes iguais aos respetivos perfis', async () => {
+        const resposta = respostaLista([
+            'Nome repetido',
+            'Nome repetido',
+            'Utilizador sem perfil',
+        ]);
+
+        resposta.data.perfis_por_reacao = {
+            metal: [
+                {
+                    nome: 'Nome repetido',
+                    endereco: '/utilizadores/12/perfil',
+                },
+                {
+                    nome: 'Nome repetido',
+                    endereco: '/utilizadores/34/perfil',
+                },
+                {
+                    nome: 'Utilizador sem perfil',
+                    endereco: null,
+                },
+            ],
+        };
+
+        vi.spyOn(axios, 'get').mockResolvedValue(resposta);
+
+        abrir(botao);
+
+        await vi.waitFor(() => {
+            expect(lista.querySelectorAll('a')).toHaveLength(2);
+        });
+
+        const ligacoes = lista.querySelectorAll('a');
+
+        expect(new URL(ligacoes[0].href).pathname)
+            .toBe('/utilizadores/12/perfil');
+
+        expect(new URL(ligacoes[1].href).pathname)
+            .toBe('/utilizadores/34/perfil');
+
+        expect(lista.textContent)
+            .toContain('Utilizador sem perfil');
+    });
+
+    it('rejeita enderecos externos e esquemas inseguros', async () => {
+        const resposta = respostaLista([
+            'Utilizador externo',
+            'Utilizador inseguro',
+            'Utilizador diferente',
+        ]);
+
+        resposta.data.perfis_por_reacao = {
+            metal: [
+                {
+                    nome: 'Utilizador externo',
+                    endereco: 'https://exemplo.invalid/perfil',
+                },
+                {
+                    nome: 'Utilizador inseguro',
+                    endereco: 'javascript:alert(1)',
+                },
+                {
+                    nome: 'Outro utilizador',
+                    endereco: '/utilizadores/12/perfil',
+                },
+            ],
+        };
+
+        vi.spyOn(axios, 'get').mockResolvedValue(resposta);
+
+        abrir(botao);
+
+        await vi.waitFor(() => {
+            expect(lista.textContent)
+                .toContain('Utilizador diferente');
+        });
+
+        expect(lista.querySelectorAll('a')).toHaveLength(0);
+    });
+
     it('permite repetir um pedido que tenha falhado', async () => {
         const pedido = vi.spyOn(axios, 'get')
             .mockRejectedValueOnce(new Error('Falha simulada.'))

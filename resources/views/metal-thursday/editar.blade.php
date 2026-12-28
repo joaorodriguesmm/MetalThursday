@@ -171,7 +171,7 @@
                     class="d-flex flex-column flex-sm-row justify-content-end gap-2 mt-4"
                 >
                     <a
-                        class="btn btn-secondary btn-lg"
+                        class="btn btn-secondary"
                         href="{{
                             route(
                                 'metal-thursday.detalhes',
@@ -183,7 +183,7 @@
                     </a>
 
                     <button
-                        class="btn btn-primary btn-lg"
+                        class="btn btn-primary"
                         type="submit"
                     >
                         Guardar alterações

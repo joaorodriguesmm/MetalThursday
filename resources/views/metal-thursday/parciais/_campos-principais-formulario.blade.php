@@ -18,19 +18,10 @@
             class="form-label"
             for="edicao-metal-thursday"
         >
-            <strong>
-                Edição
-            </strong>
-
-            <span
-                class="bi bi-info-circle"
-                role="img"
-                tabindex="0"
-                data-bs-toggle="tooltip"
-                data-bs-title="A edição é determinada automaticamente pela data da MetalThursday."
-                aria-label="A edição é determinada automaticamente pela data da MetalThursday."
-            ></span>
+            Edição
         </label>
+
+        <x-ajuda-campo texto="A edição é determinada automaticamente pela data da MetalThursday." rotulo="A edição é determinada automaticamente pela data da MetalThursday." />
 
         <div class="input-group">
             <input
@@ -48,7 +39,6 @@
                         )
                         ?->nome
                 }}"
-                placeholder="Determinada automaticamente pela data"
                 aria-describedby="estado-edicao-metal-thursday"
                 readonly
             >
@@ -132,16 +122,9 @@
                     *
                 </span>
             </strong>
-
-            <span
-                class="bi bi-info-circle"
-                role="img"
-                tabindex="0"
-                data-bs-toggle="tooltip"
-                data-bs-title="Data de realização da MetalThursday."
-                aria-label="Data de realização da MetalThursday."
-            ></span>
         </label>
+
+        <x-ajuda-campo texto="Data de realização da MetalThursday." rotulo="Data de realização da MetalThursday." />
 
         <input
             id="data-metal-thursday"
@@ -196,16 +179,9 @@
             <span class="fw-normal text-muted">
                 (apenas para edições especiais)
             </span>
-
-            <span
-                class="bi bi-info-circle"
-                role="img"
-                tabindex="0"
-                data-bs-toggle="tooltip"
-                data-bs-title="Preenche apenas se esta for uma MetalThursday especial, como um especial de Natal."
-                aria-label="Preenche apenas se esta for uma MetalThursday especial, como um especial de Natal."
-            ></span>
         </label>
+
+        <x-ajuda-campo texto="Preenche apenas se esta for uma MetalThursday especial, como um especial de Natal." rotulo="Preenche apenas se esta for uma MetalThursday especial, como um especial de Natal." />
 
         <input
             id="nome-metal-thursday"
@@ -222,7 +198,6 @@
                     ),
                 )
             }}"
-            placeholder="Exemplo: Especial de Natal"
             maxlength="{{ App\Models\MetalThursday\MetalThursday::COMPRIMENTO_MAXIMO_NOME }}"
             aria-describedby="erro-nome-metal-thursday"
             @error('nome')
@@ -258,32 +233,22 @@
                     *
                 </span>
             </strong>
-
-            <span
-                class="bi bi-info-circle"
-                role="img"
-                tabindex="0"
-                data-bs-toggle="tooltip"
-                data-bs-title="Utilizador responsável por esta MetalThursday."
-                aria-label="Utilizador responsável por esta MetalThursday."
-            ></span>
         </label>
+
+        <x-ajuda-campo texto="Utilizador responsável por esta MetalThursday." rotulo="Utilizador responsável por esta MetalThursday." />
 
         @if ($podeSelecionarAutor)
             <select
                 id="autor-metal-thursday"
                 class="form-select tom-select-unico @error('autor_id') is-invalid @enderror"
                 name="autor_id"
-                placeholder="Seleciona o autor"
                 aria-describedby="erro-autor-metal-thursday"
                 required
                 @error('autor_id')
                     aria-invalid="true"
                 @enderror
             >
-                <option value="">
-                    Seleciona o autor
-                </option>
+                <option value="" aria-label="Sem seleção"></option>
 
                 @foreach ($utilizadoresAutores as $utilizador)
                     <option
@@ -348,19 +313,10 @@
                 class="form-label"
                 for="proximo-nomeado-metal-thursday"
             >
-                <strong>
-                    Próximo nomeado
-                </strong>
-
-                <span
-                    class="bi bi-info-circle"
-                    role="img"
-                    tabindex="0"
-                    data-bs-toggle="tooltip"
-                    data-bs-title="A nomeação efetiva já foi definida pela reserva seguinte e não pode ser alterada nesta edição."
-                    aria-label="A nomeação efetiva já foi definida pela reserva seguinte e não pode ser alterada nesta edição."
-                ></span>
+                Próximo nomeado
             </label>
+
+            <x-ajuda-campo texto="A nomeação efetiva já foi definida pela reserva seguinte e não pode ser alterada nesta edição." rotulo="A nomeação efetiva já foi definida pela reserva seguinte e não pode ser alterada nesta edição." />
 
             <input
                 id="proximo-nomeado-metal-thursday"
@@ -396,19 +352,10 @@
                 class="form-label"
                 for="reserva-seguinte-metal-thursday"
             >
-                <strong>
-                    Próxima reserva
-                </strong>
-
-                <span
-                    class="bi bi-info-circle"
-                    role="img"
-                    tabindex="0"
-                    data-bs-toggle="tooltip"
-                    data-bs-title="A reserva da próxima quinta-feira já existe e não pode ser substituída por uma nova nomeação."
-                    aria-label="A reserva da próxima quinta-feira já existe e não pode ser substituída por uma nova nomeação."
-                ></span>
+                Próxima reserva
             </label>
+
+            <x-ajuda-campo texto="A reserva da próxima quinta-feira já existe e não pode ser substituída por uma nova nomeação." rotulo="A reserva da próxima quinta-feira já existe e não pode ser substituída por uma nova nomeação." />
 
             <input
                 id="reserva-seguinte-metal-thursday"
@@ -442,32 +389,22 @@
                         *
                     </span>
                 </strong>
-
-                <span
-                    class="bi bi-info-circle"
-                    role="img"
-                    tabindex="0"
-                    data-bs-toggle="tooltip"
-                    data-bs-title="Utilizador nomeado para preparar a próxima MetalThursday."
-                    aria-label="Utilizador nomeado para preparar a próxima MetalThursday."
-                ></span>
             </label>
+
+            <x-ajuda-campo texto="Utilizador nomeado para preparar a próxima MetalThursday." rotulo="Utilizador nomeado para preparar a próxima MetalThursday." />
 
             <div class="input-group has-validation">
                 <select
                     id="proximo-nomeado-metal-thursday"
                     class="form-select tom-select-unico @error('proximo_nomeado_id') is-invalid @enderror"
                     name="proximo_nomeado_id"
-                    placeholder="Seleciona o próximo nomeado"
                     aria-describedby="erro-proximo-nomeado-metal-thursday"
                     required
                     @error('proximo_nomeado_id')
                         aria-invalid="true"
                     @enderror
                 >
-                    <option value="">
-                        Seleciona o próximo nomeado
-                    </option>
+                    <option value="" aria-label="Sem seleção"></option>
 
                     @foreach ($utilizadoresElegiveisNomeacao as $utilizador)
                         <option

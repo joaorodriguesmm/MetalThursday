@@ -36,9 +36,20 @@ final class PerfilMembroTest extends TestCase
                 ->assertOk()
                 ->assertViewIs('utilizadores.perfil-membro')
                 ->assertViewHas('membro', static fn (Utilizador $valor): bool => $valor->id === $perfil->id
-                    && array_keys($valor->getAttributes()) === ['id', 'nome', 'fotografia'])
+                    && array_keys($valor->getAttributes()) === [
+                        'id',
+                        'nome',
+                        'fotografia',
+                        'biografia',
+                        'localidade',
+                        'membro_desde',
+                        'generos_preferidos',
+                        'bandas_preferidas',
+                        'partilhar_data_nascimento',
+                        'data_nascimento',
+                    ])
                 ->assertSee('Álvaro')
-                ->assertSee('Membro #'.$perfil->id)
+                ->assertDontSee('Membro #')
                 ->assertDontSee($perfil->email)
                 ->assertDontSee('Endereço de e-mail');
         }

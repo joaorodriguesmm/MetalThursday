@@ -50,19 +50,18 @@
                 data-grupo-campo
             >
                 <label
-                    class="visually-hidden"
+                    class="form-label fw-bold"
                     for="{{ $identificadorConteudo }}"
                 >
-                    Comentário
+                    Comentário <span class="text-danger" aria-hidden="true">*</span>
                 </label>
 
                 <textarea
                     id="{{ $identificadorConteudo }}"
-                    class="form-control bg-secondary text-white border-secondary"
+                    class="form-control"
                     name="conteudo"
                     rows="2"
                     maxlength="2000"
-                    placeholder="Escreve o teu comentário"
                     aria-describedby="{{ $identificadorErro }}"
                     data-endereco-mencoes="{{ route('utilizadores.mencoes') }}"
                     required
@@ -77,7 +76,7 @@
 
                 <div class="mt-2 text-end">
                     <button
-                        class="btn btn-sm btn-primary"
+                        class="btn btn-primary"
                         type="submit"
                     >
                         Comentar
@@ -88,12 +87,12 @@
     </form>
 
     <div class="d-flex justify-content-end align-items-center mb-3 gap-2">
-        <label class="small text-muted" for="ordenacao-comentarios-{{ $identificadorFormulario }}">
+        <label class="form-label mb-0" for="ordenacao-comentarios-{{ $identificadorFormulario }}">
             Ordenar comentários
         </label>
         <select
             id="ordenacao-comentarios-{{ $identificadorFormulario }}"
-            class="form-select form-select-sm w-auto bg-secondary text-white border-secondary"
+            class="form-select w-auto"
             data-ordenacao-comentarios
         >
             <option value="recentes">Mais recentes</option>

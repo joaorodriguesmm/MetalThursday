@@ -52,13 +52,14 @@
                 action="{{ route('artistas.indice') }}"
                 role="search"
             >
+                <label
+                    class="form-label"
+                    for="pesquisa-artistas"
+                >
+                    Pesquisar artistas pelo nome
+                </label>
+
                 <div class="input-group">
-                    <label
-                        class="visually-hidden"
-                        for="pesquisa-artistas"
-                    >
-                        Pesquisar artistas pelo nome
-                    </label>
 
                     <input
                         id="pesquisa-artistas"
@@ -66,7 +67,6 @@
                         type="search"
                         name="pesquisa"
                         value="{{ $pesquisaAtual }}"
-                        placeholder="Pesquisar por nome"
                         maxlength="100"
                         autocomplete="off"
                     >

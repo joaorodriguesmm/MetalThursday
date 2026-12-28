@@ -1,10 +1,12 @@
 {{--
-    Botão de ajuda contextual reutilizável e acessível por teclado.
+    Controlo de ajuda contextual comum aos formulários.
 --}}
 
 @props([
-    'campo',
+    'campo' => null,
     'texto',
+    'rotulo' => null,
+    'posicao' => null,
 ])
 
 <button
@@ -12,7 +14,10 @@
     type="button"
     data-bs-toggle="tooltip"
     data-bs-title="{{ $texto }}"
-    aria-label="Ajuda sobre {{ $campo }}"
+    @if ($posicao !== null)
+        data-bs-placement="{{ $posicao }}"
+    @endif
+    aria-label="{{ $rotulo ?? 'Ajuda sobre ' . $campo }}"
 >
     <i class="bi bi-info-circle" aria-hidden="true"></i>
 </button>

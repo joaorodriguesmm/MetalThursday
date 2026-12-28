@@ -17,28 +17,26 @@
         @csrf
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="form-floating">
-                <input
-                    id="email"
-                    class="form-control @error('email') is-invalid @enderror"
-                    type="email"
-                    name="email"
-                    placeholder="E-mail"
-                    value="{{ old('email') }}"
-                    maxlength="255"
-                    autocomplete="email"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    inputmode="email"
-                    aria-describedby="erro-email"
-                    required
-                    autofocus
-                    @error('email') aria-invalid="true" @enderror
-                >
-                <label for="email">
-                    E-mail <span class="text-danger" aria-hidden="true">*</span>
-                </label>
-            </div>
+            <label class="form-label fw-bold" for="email">
+                E-mail <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+
+            <input
+                id="email"
+                class="form-control @error('email') is-invalid @enderror"
+                type="email"
+                name="email"
+                value="{{ old('email') }}"
+                maxlength="255"
+                autocomplete="email"
+                autocapitalize="none"
+                spellcheck="false"
+                inputmode="email"
+                aria-describedby="erro-email"
+                required
+                autofocus
+                @error('email') aria-invalid="true" @enderror
+            >
             <div
                 id="erro-email"
                 class="invalid-feedback @error('email') d-block @enderror"
@@ -48,7 +46,7 @@
             </div>
         </div>
 
-        <button class="w-100 btn btn-lg btn-primary" type="submit">
+        <button class="w-100 btn btn-primary" type="submit">
             Enviar nova ligação de verificação
         </button>
     </form>

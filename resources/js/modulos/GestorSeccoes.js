@@ -883,6 +883,10 @@ class GestorSeccoes {
         ) {
             indicadorTituloObrigatorio.hidden =
                 !exigeDetalhes;
+
+            indicadorTituloObrigatorio
+                .closest('label')
+                ?.classList.toggle('fw-bold', exigeDetalhes);
         }
 
         seccao.dispatchEvent(

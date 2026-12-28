@@ -10,8 +10,10 @@ use App\Http\Controllers\Autenticacao\ControladorSessaoAutenticada;
 use App\Http\Controllers\Autenticacao\ControladorVerificacaoEmail;
 use App\Http\Controllers\Utilizadores\ControladorPalavraPasse;
 use App\Http\Controllers\Utilizadores\ControladorPerfil;
+use App\Http\Controllers\Utilizadores\ControladorPerfilMembroEdicao;
 use App\Http\Controllers\Utilizadores\ControladorPermissoesEmail;
 use App\Http\Controllers\Utilizadores\ControladorPreferenciasAudicao;
+use App\Http\Controllers\Utilizadores\ControladorPreferenciasPrivacidade;
 use App\Http\Controllers\Utilizadores\ControladorPreferenciasVisualizacao;
 use App\Models\Autenticacao\Convite;
 use Illuminate\Support\Facades\Route;
@@ -272,6 +274,16 @@ Route::middleware([
                         'atualizar',
                     );
 
+                    Route::patch(
+                        'informacoes-pessoais',
+                        [
+                            ControladorPerfilMembroEdicao::class,
+                            'atualizar',
+                        ],
+                    )
+                        ->middleware('verified')
+                        ->name('membro.atualizar');
+
                     Route::delete(
                         'fotografia',
                         [
@@ -311,6 +323,16 @@ Route::middleware([
                     )->name(
                         'audicao.atualizar',
                     );
+
+                    Route::patch(
+                        'privacidade',
+                        [
+                            ControladorPreferenciasPrivacidade::class,
+                            'atualizar',
+                        ],
+                    )
+                        ->middleware('verified')
+                        ->name('privacidade.atualizar');
 
                     Route::put(
                         'palavra-passe',

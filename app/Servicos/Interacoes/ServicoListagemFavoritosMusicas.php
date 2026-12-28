@@ -54,6 +54,8 @@ final class ServicoListagemFavoritosMusicas
         int $porPagina = 10,
         string $ordenarPor = 'data',
         string $ordem = 'desc',
+        bool $apenasDisponiveis = false,
+        string $nomePagina = 'page',
     ): LengthAwarePaginator {
         $ordem = $ordem === 'asc' ? 'asc' : 'desc';
 
@@ -61,7 +63,7 @@ final class ServicoListagemFavoritosMusicas
             ->where('utilizador_id', $identificadorUtilizador)
             ->with('musica.artistas');
 
-        if ($identificadorEdicao !== null) {
+        if ($identificadorEdicao !== null || $apenasDisponiveis) {
             $consulta->whereIn(
                 'musica_id',
                 $this->consultaOrigens($identificadorEdicao)->select('musica_id'),
@@ -92,7 +94,7 @@ final class ServicoListagemFavoritosMusicas
             $consulta->orderBy('created_at', $ordem);
         }
 
-        return $consulta->orderBy('id', $ordem)->paginate($porPagina, ['*'], 'page', $pagina);
+        return $consulta->orderBy('id', $ordem)->paginate($porPagina, ['*'], $nomePagina, $pagina);
     }
 
     /**

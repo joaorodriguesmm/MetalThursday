@@ -68,7 +68,7 @@
     <div class="grupo-campo-formulario mb-3">
         <div class="d-flex align-items-start gap-2 mb-2">
             <label
-                class="form-label mb-0"
+                class="form-label mb-0 fw-bold"
                 for="nome-artista"
             >
                 Nome
@@ -87,7 +87,6 @@
             type="text"
             name="nome"
             value="{{ $nomeArtista }}"
-            placeholder="Nome do artista"
             maxlength="{{ App\Models\Musica\Artista::COMPRIMENTO_MAXIMO_NOME }}"
             autocomplete="off"
             aria-describedby="erro-nome-artista"
@@ -126,13 +125,12 @@
             id="origem-geografica-artista"
             class="form-select tom-select-unico @error('origem_geografica_id') is-invalid @enderror"
             name="origem_geografica_id"
-            placeholder="Seleciona uma origem geográfica"
             aria-describedby="erro-origem-geografica-artista"
             autocomplete="off"
             data-ordenar-alfabeticamente
             @error('origem_geografica_id') aria-invalid="true" @enderror
         >
-            <option value="">Seleciona uma origem geográfica</option>
+            <option value="" aria-label="Sem seleção"></option>
 
             @foreach ($origensGeograficas as $origemGeografica)
                 <option
@@ -182,7 +180,6 @@
                         : ''
                 }}"
                 name="generos[]"
-                placeholder="Seleciona um ou mais géneros"
                 aria-describedby="erro-generos-artista"
                 autocomplete="off"
                 data-ordenar-alfabeticamente
@@ -247,7 +244,7 @@
 
     <div class="mb-3">
         <button
-            class="btn btn-sm btn-secondary"
+            class="btn btn-secondary"
             type="button"
             data-bs-toggle="collapse"
             data-bs-target="#campos-adicionais-artista"
@@ -422,7 +419,6 @@
                     name="imagem"
                     value="{{ $imagemArtista }}"
                     maxlength="{{ App\Models\Musica\Artista::COMPRIMENTO_MAXIMO_URL_IMAGEM }}"
-                    placeholder="https://exemplo.com/imagem.jpg"
                     inputmode="url"
                     autocomplete="url"
                 >
@@ -443,7 +439,7 @@
                     </div>
 
                     <button
-                        class="btn btn-sm btn-secondary"
+                        class="btn btn-secondary"
                         type="button"
                         data-adicionar-ligacao
                     >
@@ -454,32 +450,38 @@
 
                 <div data-lista-ligacoes>
                     @foreach ($ligacoesFormulario as $indice => $ligacaoFormulario)
-                        <div class="row g-2 mb-2" data-ligacao>
+                        <div class="row g-2 align-items-end mb-3" data-ligacao>
                             <div class="col-md-4">
-                                <input
-                                    class="form-control"
-                                    type="text"
-                                    name="ligacoes[{{ $indice }}][titulo]"
-                                    value="{{ $ligacaoFormulario['titulo'] }}"
-                                    maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_TITULO }}"
-                                    placeholder="Ex.: Site oficial"
-                                    aria-label="Título da ligação"
-                                    data-campo-ligacao="titulo"
-                                >
+                                <label class="form-label d-block mb-0">
+                                    Título
+
+                                    <input
+                                        class="form-control mt-1"
+                                        type="text"
+                                        name="ligacoes[{{ $indice }}][titulo]"
+                                        value="{{ $ligacaoFormulario['titulo'] }}"
+                                        maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_TITULO }}"
+                                        aria-label="Título da ligação"
+                                        data-campo-ligacao="titulo"
+                                    >
+                                </label>
                             </div>
 
                             <div class="col-md-7">
-                                <input
-                                    class="form-control"
-                                    type="url"
-                                    name="ligacoes[{{ $indice }}][url]"
-                                    value="{{ $ligacaoFormulario['url'] }}"
-                                    maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_URL }}"
-                                    placeholder="https://..."
-                                    inputmode="url"
-                                    aria-label="Endereço da ligação"
-                                    data-campo-ligacao="url"
-                                >
+                                <label class="form-label d-block mb-0">
+                                    Endereço
+
+                                    <input
+                                        class="form-control mt-1"
+                                        type="url"
+                                        name="ligacoes[{{ $indice }}][url]"
+                                        value="{{ $ligacaoFormulario['url'] }}"
+                                        maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_URL }}"
+                                        inputmode="url"
+                                        aria-label="Endereço da ligação"
+                                        data-campo-ligacao="url"
+                                    >
+                                </label>
                             </div>
 
                             <div class="col-md-1 d-grid">
@@ -497,30 +499,36 @@
                 </div>
 
                 <template data-modelo-ligacao>
-                    <div class="row g-2 mb-2" data-ligacao>
+                    <div class="row g-2 align-items-end mb-3" data-ligacao>
                         <div class="col-md-4">
-                            <input
-                                class="form-control"
-                                type="text"
-                                name="ligacoes[__INDICE__][titulo]"
-                                maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_TITULO }}"
-                                placeholder="Ex.: Site oficial"
-                                aria-label="Título da ligação"
-                                data-campo-ligacao="titulo"
-                            >
+                            <label class="form-label d-block mb-0">
+                                Título
+
+                                <input
+                                    class="form-control mt-1"
+                                    type="text"
+                                    name="ligacoes[__INDICE__][titulo]"
+                                    maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_TITULO }}"
+                                    aria-label="Título da ligação"
+                                    data-campo-ligacao="titulo"
+                                >
+                            </label>
                         </div>
 
                         <div class="col-md-7">
-                            <input
-                                class="form-control"
-                                type="url"
-                                name="ligacoes[__INDICE__][url]"
-                                maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_URL }}"
-                                placeholder="https://..."
-                                inputmode="url"
-                                aria-label="Endereço da ligação"
-                                data-campo-ligacao="url"
-                            >
+                            <label class="form-label d-block mb-0">
+                                Endereço
+
+                                <input
+                                    class="form-control mt-1"
+                                    type="url"
+                                    name="ligacoes[__INDICE__][url]"
+                                    maxlength="{{ App\Models\Comum\Ligacao::COMPRIMENTO_MAXIMO_URL }}"
+                                    inputmode="url"
+                                    aria-label="Endereço da ligação"
+                                    data-campo-ligacao="url"
+                                >
+                            </label>
                         </div>
 
                         <div class="col-md-1 d-grid">

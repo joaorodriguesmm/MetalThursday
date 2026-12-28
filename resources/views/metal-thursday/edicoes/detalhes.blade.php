@@ -150,7 +150,6 @@
                                                             $campo['valorPredefinido'],
                                                         )
                                                     }}"
-                                                    placeholder="Artista: álbum — música"
                                                     maxlength="{{ App\Models\MetalThursday\MusicaFavoritaEdicao::COMPRIMENTO_MAXIMO_MUSICA }}"
                                                     aria-describedby="{{
                                                         $campo['identificadorErro']
@@ -251,7 +250,6 @@
                                     $ligacaoCompilacao,
                                 )
                             }}"
-                            placeholder="https://..."
                             maxlength="{{ App\Models\MetalThursday\Edicao::COMPRIMENTO_MAXIMO_LIGACAO_COMPILACAO }}"
                             inputmode="url"
                             autocomplete="url"

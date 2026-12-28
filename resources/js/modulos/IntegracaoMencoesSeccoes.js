@@ -66,7 +66,7 @@ export default class IntegracaoMencoesSeccoes {
             mensagem.textContent = 'Não foi possível recuperar as menções. Reabre o formulário ou limpa explicitamente as associações.';
             const limpar = document.createElement('button');
             limpar.type = 'button';
-            limpar.className = 'btn btn-sm btn-warning ms-2';
+            limpar.className = 'btn btn-warning ms-2';
             limpar.textContent = 'Limpar associações de menções';
             aviso.append(mensagem, limpar);
             campo.after(oculto, aviso);

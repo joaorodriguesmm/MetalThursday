@@ -36,6 +36,6 @@ final class ControladorPreferenciasVisualizacao extends Controller
         return to_route('perfil.editar')->with(
             'sucesso',
             'Preferências de visualização guardadas com sucesso.',
-        );
+        )->with('separador_perfil', 'preferencias');
     }
 }

@@ -5,11 +5,13 @@
 
     <x-slot name="cabecalho">
         <h1 class="h4 mb-0 fw-bold">
-            Músicas favoritas
+            Área pessoal
         </h1>
     </x-slot>
 
     <x-estado-sessao class="mb-4" />
+
+    <x-separadores-area-pessoal />
 
     <section class="card shadow-sm mb-4 bg-dark" aria-labelledby="titulo-filtro-favoritos">
         <div class="card-body">
@@ -20,30 +22,29 @@
             <form method="GET" action="{{ route('musicas-favoritas.indice') }}">
                 <div class="row g-3 mb-3">
                     <div class="col-12">
-                        <label class="form-label small text-muted" for="pesquisa-favoritos">
-                            Pesquisar nas músicas favoritas
+                        <label class="form-label" for="pesquisa-favoritos">
+                            Pesquisar nas músicas favoritas por título ou artista
                         </label>
 
                         <input
-                            class="form-control bg-secondary text-white border-secondary"
+                            class="form-control"
                             type="search"
                             id="pesquisa-favoritos"
                             name="pesquisa"
                             value="{{ $pesquisaAtual }}"
                             maxlength="100"
-                            placeholder="Título da música ou artista"
                         >
                     </div>
                 </div>
 
                 <div class="row g-3 align-items-end">
                     <div class="col-12 col-md-6 col-xl-3">
-                        <label class="form-label small text-muted" for="edicao-favoritos">
+                        <label class="form-label" for="edicao-favoritos">
                             Edição
                         </label>
 
                         <select
-                            class="form-select bg-secondary text-white border-secondary"
+                            class="form-select"
                             id="edicao-favoritos"
                             name="edicao_id"
                         >
@@ -60,12 +61,12 @@
                     </div>
 
                     <div class="col-12 col-md-6 col-xl-3">
-                        <label class="form-label small text-muted" for="por-pagina-favoritos">
+                        <label class="form-label" for="por-pagina-favoritos">
                             Resultados por página
                         </label>
 
                         <select
-                            class="form-select bg-secondary text-white border-secondary"
+                            class="form-select"
                             id="por-pagina-favoritos"
                             name="por_pagina"
                         >
@@ -78,12 +79,12 @@
                     </div>
 
                     <div class="col-12 col-md-6 col-xl-3">
-                        <label class="form-label small text-muted" for="ordenacao-favoritos">
+                        <label class="form-label" for="ordenacao-favoritos">
                             Ordenar por
                         </label>
 
                         <select
-                            class="form-select bg-secondary text-white border-secondary"
+                            class="form-select"
                             id="ordenacao-favoritos"
                             name="ordenar_por"
                         >
@@ -98,12 +99,12 @@
                     </div>
 
                     <div class="col-12 col-md-6 col-xl-3">
-                        <label class="form-label small text-muted" for="ordem-favoritos">
+                        <label class="form-label" for="ordem-favoritos">
                             Ordem
                         </label>
 
                         <select
-                            class="form-select bg-secondary text-white border-secondary"
+                            class="form-select"
                             id="ordem-favoritos"
                             name="ordem"
                         >

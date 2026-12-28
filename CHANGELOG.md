@@ -9,6 +9,10 @@ e este projeto segue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Adicionado
 
+- Perfis comunitários, diretório de membros e informações pessoais.
+- Preferências musicais e controlos de privacidade dos perfis.
+- Histórico de publicações, estatísticas pessoais e músicas favoritas nos perfis.
+- Envio automático de convites de registo por e-mail.
 - Gestão administrativa de utilizadores, papéis, suspensões, sessões e convites.
 - Reservas, nomeações, rascunhos, publicação temporal e lembretes de
   MetalThursday.
@@ -22,6 +26,10 @@ e este projeto segue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Alterado
 
+- Consolidação das músicas favoritas e dos conteúdos para ouvir mais tarde numa área pessoal.
+- Uniformização visual e de acessibilidade dos formulários e componentes.
+- Ligações para perfis de membros nas publicações, comentários e reações.
+- Separação dos ambientes locais de desenvolvimento e testes automatizados.
 - Reconstrução do esquema de dados e consolidação dos modelos, serviços,
   pedidos HTTP, políticas e notificações para a v2.
 - Evolução do domínio musical de bandas para artistas, permitindo nomes
@@ -33,6 +41,8 @@ e este projeto segue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Corrigido
 
+- Preservação indevida de alterações não guardadas após atualização da página de perfil.
+- Colisões não determinísticas na ordem dos tipos de secção durante os testes.
 - Recuperação da verificação de e-mail após expiração da ligação ou falha de
   envio, com reenvio limitado e sem revelar contas registadas.
 - Enfileiramento atómico das notificações de publicação, permitindo repetir

@@ -35,19 +35,18 @@
             <div class="row g-3 mb-3">
                 <div class="col-12">
                     <label
-                        class="form-label small text-muted"
+                        class="form-label"
                         for="campo-pesquisa-arquivo"
                     >
-                        Pesquisar no arquivo
+                        Pesquisar por nome, título, descrição ou artista
                     </label>
 
                     <input
                         id="campo-pesquisa-arquivo"
-                        class="form-control bg-secondary text-white border-secondary"
+                        class="form-control"
                         type="search"
                         name="{{ $nomeParametroPesquisa }}"
                         value="{{ $pesquisaAtual }}"
-                        placeholder="Nome da MetalThursday, título, descrição ou artista"
                     >
                 </div>
             </div>
@@ -55,7 +54,7 @@
             <div class="row g-3 align-items-end">
                 <div class="col-12 col-md-3">
                     <label
-                        class="form-label small text-muted"
+                        class="form-label"
                         for="seletor-adicionar-filtro"
                     >
                         Adicionar filtro
@@ -63,11 +62,9 @@
 
                     <select
                         id="seletor-adicionar-filtro"
-                        class="form-select bg-secondary text-white border-secondary"
+                        class="form-select"
                     >
-                        <option value="">
-                            Seleciona um filtro
-                        </option>
+                        <option value="" aria-label="Sem seleção"></option>
 
                         @foreach ($gruposFiltrosDisponiveis as $grupo)
                             <optgroup label="{{ $grupo['rotulo'] }}">
@@ -83,7 +80,7 @@
 
                 <div class="col-12 col-md-3">
                     <label
-                        class="form-label small text-muted"
+                        class="form-label"
                         for="seletor-por-pagina"
                     >
                         Resultados por página
@@ -91,7 +88,7 @@
 
                     <select
                         id="seletor-por-pagina"
-                        class="form-select bg-secondary text-white border-secondary submissao-automatica"
+                        class="form-select submissao-automatica"
                         name="{{ $nomeParametroPorPagina }}"
                     >
                         @foreach ($opcoesPorPagina as $opcao)
@@ -107,7 +104,7 @@
 
                 <div class="col-12 col-md-3">
                     <label
-                        class="form-label small text-muted"
+                        class="form-label"
                         for="seletor-ordenacao"
                     >
                         Ordenar por
@@ -115,7 +112,7 @@
 
                     <select
                         id="seletor-ordenacao"
-                        class="form-select bg-secondary text-white border-secondary submissao-automatica"
+                        class="form-select submissao-automatica"
                         name="{{ $nomeParametroOrdenacao }}"
                     >
                         @foreach ($opcoesOrdenacao as $opcao)
@@ -134,7 +131,7 @@
 
                 <div class="col-12 col-md-3">
                     <label
-                        class="form-label small text-muted"
+                        class="form-label"
                         for="seletor-direcao-ordenacao"
                     >
                         Ordem
@@ -142,7 +139,7 @@
 
                     <select
                         id="seletor-direcao-ordenacao"
-                        class="form-select bg-secondary text-white border-secondary submissao-automatica"
+                        class="form-select submissao-automatica"
                         name="{{ $nomeParametroDirecaoOrdenacao }}"
                     >
                         @foreach ($opcoesDirecaoOrdenacao as $opcao)

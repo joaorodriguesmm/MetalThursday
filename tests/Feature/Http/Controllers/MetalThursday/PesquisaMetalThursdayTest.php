@@ -1525,7 +1525,7 @@ final class PesquisaMetalThursdayTest extends TestCase
         )
             ->assertOk()
             ->assertSeeText(
-                'Pesquisar no arquivo',
+                'Pesquisar',
             )
             ->assertSeeHtml(
                 'type="search"',

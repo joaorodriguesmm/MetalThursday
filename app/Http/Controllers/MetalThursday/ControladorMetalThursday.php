@@ -1209,7 +1209,7 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
             ])
             ->with([
                 'metalThursday:id,autor_id,data',
-                'metalThursday.autor:id,nome',
+                'metalThursday.autor:id,nome,suspenso_em,email_verified_at',
                 'artista:id,nome,origem_geografica_id,deleted_at',
                 'musica:id',
                 'musica.artistas:id,nome,deleted_at',
@@ -1357,8 +1357,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
     {
         return [
             'edicao:id,nome',
-            'autor:id,nome',
-            'proximoNomeado:id,nome',
+            'autor:id,nome,suspenso_em,email_verified_at',
+            'proximoNomeado:id,nome,suspenso_em,email_verified_at',
 
             'seccoes' => static function (
                 Relation $relacao,
@@ -1406,8 +1406,8 @@ final class ControladorMetalThursday extends Controller implements HasMiddleware
     ): array {
         $relacoes = [
             'edicao:id,nome',
-            'autor:id,nome',
-            'proximoNomeado:id,nome',
+            'autor:id,nome,suspenso_em,email_verified_at',
+            'proximoNomeado:id,nome,suspenso_em,email_verified_at',
 
             'seccoes' => function (
                 Relation $relacao,

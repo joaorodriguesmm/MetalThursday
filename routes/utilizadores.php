@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Utilizadores\ControladorDiretorioMembros;
 use App\Http\Controllers\Utilizadores\ControladorMencaoUtilizador;
 use App\Http\Controllers\Utilizadores\ControladorPerfilMembro;
 use App\Http\Controllers\Utilizadores\ControladorUtilizador;
@@ -124,3 +125,14 @@ Route::middleware([
                 );
         },
     );
+
+Route::get(
+    'membros',
+    ControladorDiretorioMembros::class,
+)
+    ->middleware([
+        'auth:sessao',
+        'auth.session',
+        'verified',
+    ])
+    ->name('membros.indice');

@@ -16,6 +16,7 @@ use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Musica;
 use App\Servicos\MetalThursday\ServicoProgressoAudicao;
 use App\Servicos\Musica\ServicoApresentacaoArtistas;
+use App\Servicos\Utilizadores\ServicoLigacaoPerfilMembro;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -144,6 +145,10 @@ final class CartaoVistaCompleta extends Component
      * @since 2.0.0
      */
     public readonly string $nomeProximoNomeado;
+
+    public readonly ?string $enderecoPerfilAutor;
+
+    public readonly ?string $enderecoPerfilProximoNomeado;
 
     /**
      * Indica se as secções de comentários são carregadas sob pedido.
@@ -292,6 +297,12 @@ final class CartaoVistaCompleta extends Component
                 $proximoNomeado?->nome,
             )
             ?? 'Não definido';
+
+        $this->enderecoPerfilAutor =
+            ServicoLigacaoPerfilMembro::obterEndereco($autor);
+
+        $this->enderecoPerfilProximoNomeado =
+            ServicoLigacaoPerfilMembro::obterEndereco($proximoNomeado);
 
         $this->tituloMetalThursday =
             $this->criarTituloMetalThursday(

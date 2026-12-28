@@ -31,12 +31,11 @@ test.beforeEach(async ({ page }) => {
                 <form id="formulario-comentario">
                     <textarea
                         id="novo-comentario"
-                        class="form-control bg-secondary text-white border-secondary"
+                        class="form-control"
                         name="conteudo"
                         rows="2"
                         maxlength="2000"
                         data-endereco-mencoes="/mencoes"
-                        placeholder="Escreve o teu comentário"
                     ></textarea>
                 </form>
 
@@ -44,7 +43,7 @@ test.beforeEach(async ({ page }) => {
                       data-formulario-resposta-comentario>
                     <textarea
                         id="resposta"
-                        class="form-control form-control-sm bg-secondary text-white border-secondary"
+                        class="form-control"
                         name="conteudo"
                         rows="2"
                         maxlength="2000"
@@ -56,7 +55,7 @@ test.beforeEach(async ({ page }) => {
                       data-formulario-edicao-comentario hidden>
                     <textarea
                         id="edicao"
-                        class="form-control form-control-sm bg-dark text-white border-secondary"
+                        class="form-control"
                         name="conteudo"
                         rows="3"
                         maxlength="2000"

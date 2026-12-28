@@ -30,38 +30,35 @@
         @csrf
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="form-floating">
-                <input
-                    id="email"
-                    class="form-control @error('email') is-invalid @enderror"
-                    type="email"
-                    name="email"
-                    placeholder="E-mail"
-                    value="{{ old('email') }}"
-                    maxlength="255"
-                    autocomplete="username"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    inputmode="email"
-                    aria-describedby="erro-email"
-                    required
-                    autofocus
-                    @error('email')
-                        aria-invalid="true"
-                    @enderror
+            <label class="form-label fw-bold" for="email">
+                E-mail
+
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
+                    *
+                </span>
+            </label>
 
-                <label for="email">
-                    E-mail
-
-                    <span
-                        class="text-danger"
-                        aria-hidden="true"
-                    >
-                        *
-                    </span>
-                </label>
-            </div>
+            <input
+                id="email"
+                class="form-control @error('email') is-invalid @enderror"
+                type="email"
+                name="email"
+                value="{{ old('email') }}"
+                maxlength="255"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                inputmode="email"
+                aria-describedby="erro-email"
+                required
+                autofocus
+                @error('email')
+                    aria-invalid="true"
+                @enderror
+            >
 
             <div
                 id="erro-email"
@@ -86,49 +83,33 @@
         </div>
 
         <div class="grupo-campo-formulario mb-3">
-            <div class="input-group">
-                <div class="form-floating">
-                    <input
-                        id="palavra-passe"
-                        class="form-control @error('palavra_passe') is-invalid @enderror"
-                        type="password"
-                        name="palavra_passe"
-                        placeholder="Palavra-passe"
-                        maxlength="{{ $comprimentoMaximoPalavraPasse }}"
-                        autocomplete="current-password"
-                        aria-describedby="erro-palavra-passe"
-                        required
-                        @error('palavra_passe')
-                            aria-invalid="true"
-                        @enderror
-                    >
+            <label class="form-label fw-bold" for="palavra-passe">
+                Palavra-passe
 
-                    <label for="palavra-passe">
-                        Palavra-passe
-
-                        <span
-                            class="text-danger"
-                            aria-hidden="true"
-                        >
-                            *
-                        </span>
-                    </label>
-                </div>
-
-                <button
-                    class="input-group-text"
-                    type="button"
-                    data-alvo-palavra-passe="palavra-passe"
-                    data-descricao-palavra-passe="a palavra-passe"
-                    aria-label="Mostrar a palavra-passe"
-                    aria-controls="palavra-passe"
+                <span
+                    class="text-danger"
+                    aria-hidden="true"
                 >
-                    <i
-                        class="bi bi-eye-fill"
-                        data-icone-palavra-passe
-                        aria-hidden="true"
-                    ></i>
-                </button>
+                    *
+                </span>
+            </label>
+
+            <div class="input-group">
+                <input
+                    id="palavra-passe"
+                    class="form-control @error('palavra_passe') is-invalid @enderror"
+                    type="password"
+                    name="palavra_passe"
+                    maxlength="{{ $comprimentoMaximoPalavraPasse }}"
+                    autocomplete="current-password"
+                    aria-describedby="erro-palavra-passe"
+                    required
+                    @error('palavra_passe')
+                        aria-invalid="true"
+                    @enderror
+                >
+
+                <x-alternador-palavra-passe alvo="palavra-passe" descricao="a palavra-passe" />
             </div>
 
             <div
@@ -192,7 +173,7 @@
         </div>
 
         <button
-            class="w-100 btn btn-lg btn-primary"
+            class="w-100 btn btn-primary"
             type="submit"
         >
             Iniciar sessão

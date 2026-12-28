@@ -135,6 +135,18 @@ export default class DenunciadorComentarios {
 
         if (detalhes instanceof HTMLTextAreaElement) {
             detalhes.required = seletor.value === 'outro';
+
+            const etiqueta = detalhes.labels?.[0];
+
+            etiqueta?.classList.toggle('fw-bold', detalhes.required);
+
+            const indicador = etiqueta?.querySelector(
+                '[data-indicador-detalhes-obrigatorios]',
+            );
+
+            if (indicador instanceof HTMLElement) {
+                indicador.hidden = !detalhes.required;
+            }
         }
 
         if (formulario instanceof HTMLFormElement) {
