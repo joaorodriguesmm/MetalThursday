@@ -9,6 +9,8 @@ processos específico.
 O servidor de produção deve disponibilizar:
 
 - PHP compatível com a versão indicada em `composer.json`;
+- extensão PHP GD com suporte JPEG, PNG e WebP;
+- extensão PHP EXIF;
 - Composer;
 - MariaDB;
 - um servidor web cujo document root aponte para `public/`;
@@ -20,6 +22,11 @@ Node.js e npm são necessários no servidor apenas quando os assets são
 compilados durante o próprio deployment. Se `public/build` for produzido por
 CI ou noutro ambiente e distribuído como artefacto, essa compilação pode ser
 feita antes da publicação.
+
+As extensões GD e EXIF devem estar disponíveis no PHP utilizado pelo servidor
+web e pelo executável de linha de comandos. As novas fotografias dos utilizadores
+são processadas para remover metadados e limitar a dimensão máxima a 1024 píxeis,
+preservando a proporção original.
 
 ## Variáveis de ambiente
 

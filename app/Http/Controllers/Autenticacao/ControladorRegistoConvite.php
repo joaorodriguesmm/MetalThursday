@@ -12,6 +12,7 @@ use App\ObjetosValor\Utilizadores\NomeUtilizador;
 use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use App\Servicos\Autenticacao\ServicoConvites;
 use App\Servicos\Autenticacao\ServicoRegistoPorConvite;
+use App\Servicos\Utilizadores\FotografiaInvalida;
 use DomainException;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -242,6 +243,21 @@ final class ControladorRegistoConvite extends Controller
                         fotografia: $fotografia,
                         identificadoresPermissoesEmail: $identificadoresPermissoesEmail,
                     );
+        } catch (FotografiaInvalida $excecao) {
+            return to_route(
+                'convites.aceitar',
+                [
+                    'codigoConvite' => $codigoConvite,
+                ],
+            )
+                ->withInput([
+                    'nome' => $nome,
+                    'email' => $email,
+                    'permissoes_email' => $identificadoresPermissoesEmail,
+                ])
+                ->withErrors([
+                    'fotografia' => $excecao->getMessage(),
+                ]);
         } catch (DomainException) {
             return to_route(
                 'convites.aceitar',

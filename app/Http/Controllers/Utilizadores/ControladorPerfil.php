@@ -10,6 +10,7 @@ use App\Http\Requests\Utilizadores\AtualizarPerfilRequest;
 use App\Models\Autenticacao\Utilizador;
 use App\Models\Comum\Ligacao;
 use App\Models\Comunicacao\PermissaoEmail;
+use App\Servicos\Utilizadores\FotografiaInvalida;
 use App\Servicos\Utilizadores\ServicoAtualizacaoPerfil;
 use DomainException;
 use Illuminate\Auth\AuthenticationException;
@@ -240,6 +241,21 @@ final class ControladorPerfil extends Controller
                         disponivelParaNomeacao: $disponivelParaNomeacao,
                         palavraPasseAtual: is_string($palavraPasseAtual) ? $palavraPasseAtual : null,
                     );
+        } catch (FotografiaInvalida $excecao) {
+            return to_route('perfil.editar')
+                ->withInput([
+                    'nome' => $nome,
+                    'email' => $email,
+                    'disponivel_para_nomeacao' => $disponivelParaNomeacao
+                        ? '1'
+                        : '0',
+                ])
+                ->withErrors(
+                    [
+                        'fotografia' => $excecao->getMessage(),
+                    ],
+                    self::SACO_ERROS,
+                );
         } catch (DomainException) {
             return to_route(
                 'perfil.editar',

@@ -8,6 +8,7 @@ use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\File;
 use InvalidArgumentException;
 use RuntimeException;
@@ -80,15 +81,18 @@ final class ServicoFotografiasUtilizador
             $fotografia,
         );
 
-        $caminho = $fotografia->store(
-            self::DIRETORIO_FOTOGRAFIAS,
-            self::DISCO_PUBLICO,
-        );
+        $resultado = (new ProcessadorFotografiaUtilizador)->processar($fotografia);
 
-        if (
-            ! is_string($caminho)
-            || $caminho === ''
-        ) {
+        $caminho = self::DIRETORIO_FOTOGRAFIAS
+            .'/'
+            .Str::random(40)
+            .'.'
+            .$resultado['extensao'];
+
+        if (! $this->obterDiscoPublico()->put(
+            $caminho,
+            $resultado['conteudo'],
+        )) {
             throw new RuntimeException(
                 'Não foi possível guardar a fotografia do utilizador.',
             );
@@ -219,7 +223,7 @@ final class ServicoFotografiasUtilizador
         UploadedFile $fotografia,
     ): void {
         if (! $fotografia->isValid()) {
-            throw new InvalidArgumentException(
+            throw new FotografiaInvalida(
                 'O carregamento da fotografia não é válido.',
             );
         }
@@ -244,7 +248,7 @@ final class ServicoFotografiasUtilizador
         );
 
         if ($validador->fails()) {
-            throw new InvalidArgumentException(
+            throw new FotografiaInvalida(
                 'A fotografia deve ser JPEG, PNG ou WebP e não exceder 10 MB.',
             );
         }

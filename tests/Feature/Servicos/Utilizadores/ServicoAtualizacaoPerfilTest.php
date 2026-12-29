@@ -747,11 +747,7 @@ final class ServicoAtualizacaoPerfilTest extends TestCase
 
         Log::spy();
 
-        $novaFotografia = UploadedFile::fake()->create(
-            name: 'nova-fotografia.jpg',
-            kilobytes: 128,
-            mimeType: 'image/jpeg',
-        );
+        $novaFotografia = UploadedFile::fake()->image('nova-fotografia.jpg');
 
         $resultado = $this->servicoPerfil->atualizar(
             utilizador: $utilizador,
@@ -873,11 +869,7 @@ final class ServicoAtualizacaoPerfilTest extends TestCase
 
         Log::spy();
 
-        $novaFotografia = UploadedFile::fake()->create(
-            name: 'fotografia-nova.jpg',
-            kilobytes: 128,
-            mimeType: 'image/jpeg',
-        );
+        $novaFotografia = UploadedFile::fake()->image('fotografia-nova.jpg');
 
         try {
             $this->servicoPerfil->atualizar(

@@ -709,11 +709,7 @@ final class ServicoRegistoPorConviteTest extends TestCase
 
         Log::spy();
 
-        $fotografia = UploadedFile::fake()->create(
-            name: 'fotografia-convite.jpg',
-            kilobytes: 128,
-            mimeType: 'image/jpeg',
-        );
+        $fotografia = UploadedFile::fake()->image('fotografia-convite.jpg');
 
         try {
             $this->servico->registar(

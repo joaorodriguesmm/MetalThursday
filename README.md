@@ -21,6 +21,7 @@ O **MetalThursday** é a aplicação web de uma rubrica semanal, criada por um g
 ### Pré-requisitos
 
 - PHP >= 8.3
+- Extensões PHP GD (com suporte JPEG, PNG e WebP) e EXIF
 - Composer
 - Node.js 22.22.2+ (22.x) ou 24.15.0+ (24.x)
 - npm
