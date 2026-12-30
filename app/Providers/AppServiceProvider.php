@@ -60,6 +60,7 @@ final class AppServiceProvider extends ServiceProvider
         $this->configurarRequisitosPalavraPasse();
         $this->configurarLimitadoresIntegracoes();
         $this->configurarLimitadoresInteracoes();
+        $this->configurarLimitadoresChat();
         $this->configurarPaginacao();
     }
 
@@ -223,6 +224,57 @@ final class AppServiceProvider extends ServiceProvider
             )->by(
                 self::obterChaveLimitadorIntegracao(
                     'mencoes-utilizadores',
+                    $pedido,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Limita consultas, envios e alterações do estado do chat separadamente, por membro.
+     */
+    private function configurarLimitadoresChat(): void
+    {
+        RateLimiter::for(
+            'chat-leitura',
+            static fn (Request $pedido): Limit => Limit::perMinute(
+                self::obterLimitePedidosHttp(
+                    'chat.limites_pedidos_http.leituras_por_minuto',
+                    120,
+                ),
+            )->by(
+                self::obterChaveLimitadorIntegracao(
+                    'chat-leitura',
+                    $pedido,
+                ),
+            ),
+        );
+
+        RateLimiter::for(
+            'chat-escrita',
+            static fn (Request $pedido): Limit => Limit::perMinute(
+                self::obterLimitePedidosHttp(
+                    'chat.limites_pedidos_http.escritas_por_minuto',
+                    30,
+                ),
+            )->by(
+                self::obterChaveLimitadorIntegracao(
+                    'chat-escrita',
+                    $pedido,
+                ),
+            ),
+        );
+
+        RateLimiter::for(
+            'chat-estado',
+            static fn (Request $pedido): Limit => Limit::perMinute(
+                self::obterLimitePedidosHttp(
+                    'chat.limites_pedidos_http.estado_por_minuto',
+                    60,
+                ),
+            )->by(
+                self::obterChaveLimitadorIntegracao(
+                    'chat-estado',
                     $pedido,
                 ),
             ),

@@ -54,6 +54,27 @@ return new class extends Migration
             ADD CONSTRAINT participantes_conversas_silenciada_valida
             CHECK (silenciada IN (0, 1))
             SQL);
+
+        // A conversa Geral acaba de ser criada e ainda não possui mensagens.
+        // Os membros já verificados começam a receber novas mensagens desde
+        // a disponibilização do chat, mesmo que não abram logo a conversa.
+        $geralId = DB::table('conversas')
+            ->where('chave', 'geral')
+            ->where('tipo', 'coletiva')
+            ->value('id');
+
+        if ($geralId === null) {
+            throw new RuntimeException('A conversa Geral não está disponível.');
+        }
+
+        $agora = now();
+
+        DB::table('participantes_conversas')->insertUsing(
+            ['conversa_id', 'utilizador_id', 'ultima_sequencia_lida', 'silenciada', 'created_at', 'updated_at'],
+            DB::table('utilizadores')
+                ->whereNotNull('email_verified_at')
+                ->selectRaw('? AS conversa_id, id AS utilizador_id, 0, 0, ?, ?', [$geralId, $agora, $agora]),
+        );
     }
 
     public function down(): void

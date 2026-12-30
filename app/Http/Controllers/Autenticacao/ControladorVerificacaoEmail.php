@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Autenticacao;
 
 use App\Http\Controllers\Controller;
 use App\Models\Autenticacao\Utilizador;
+use App\Servicos\Chat\ServicoParticipantesConversas;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,6 +81,10 @@ final class ControladorVerificacaoEmail extends Controller
     private const MENSAGEM_LIGACAO_INVALIDA =
         'A ligação de verificação é inválida ou expirou.';
 
+    public function __construct(
+        private readonly ServicoParticipantesConversas $participantes,
+    ) {}
+
     /**
      * Verifica o endereço de e-mail indicado pela ligação assinada.
      *
@@ -152,6 +157,8 @@ final class ControladorVerificacaoEmail extends Controller
                             'Não foi possível guardar a verificação do endereço de e-mail.',
                         );
                     }
+
+                    $this->participantes->inicializarGeralAposVerificacao($utilizador);
 
                     DB::afterCommit(
                         static function () use ($utilizador): void {

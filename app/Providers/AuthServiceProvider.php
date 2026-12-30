@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Models\Autenticacao\Convite;
 use App\Models\Autenticacao\Utilizador;
+use App\Models\Chat\Conversa;
 use App\Models\Interacoes\Comentario;
 use App\Models\MetalThursday\Edicao;
 use App\Models\MetalThursday\MetalThursday;
@@ -13,6 +14,7 @@ use App\Models\Musica\Artista;
 use App\Models\Musica\Genero;
 use App\Policies\PoliticaArtista;
 use App\Policies\PoliticaComentario;
+use App\Policies\PoliticaConversa;
 use App\Policies\PoliticaConvite;
 use App\Policies\PoliticaEdicao;
 use App\Policies\PoliticaGenero;
@@ -48,6 +50,8 @@ final class AuthServiceProvider extends ServiceProvider
         Artista::class => PoliticaArtista::class,
 
         Comentario::class => PoliticaComentario::class,
+
+        Conversa::class => PoliticaConversa::class,
 
         Genero::class => PoliticaGenero::class,
 
