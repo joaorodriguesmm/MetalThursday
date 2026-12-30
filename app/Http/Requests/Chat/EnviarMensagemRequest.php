@@ -9,6 +9,7 @@ use App\Models\Chat\Conversa;
 use App\Models\Chat\Mensagem;
 use App\Servicos\Chat\NormalizadorConteudoMensagem;
 use App\Servicos\Chat\ResolvedorConversaChat;
+use App\Servicos\Chat\ServicoMencoesChat;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Http\FormRequest;
@@ -68,6 +69,11 @@ final class EnviarMensagemRequest extends FormRequest
             ],
             'chave_submissao' => ['required', 'string', 'uuid'],
             'mensagem_resposta_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'mencoes' => ['sometimes', 'array', 'max:'.ServicoMencoesChat::MAXIMO_OCORRENCIAS],
+            'mencoes.*' => ['required', 'array:utilizador_id,inicio,comprimento'],
+            'mencoes.*.utilizador_id' => ['required', 'integer', 'min:1'],
+            'mencoes.*.inicio' => ['required', 'integer', 'min:0'],
+            'mencoes.*.comprimento' => ['required', 'integer', 'min:2'],
         ];
     }
 
@@ -123,6 +129,18 @@ final class EnviarMensagemRequest extends FormRequest
         }
 
         return $chave;
+    }
+
+    /** @return array<mixed> */
+    public function obterMencoes(): array
+    {
+        $mencoes = $this->validated('mencoes', []);
+
+        if (! is_array($mencoes)) {
+            throw new LogicException('O pedido validado não contém menções válidas.');
+        }
+
+        return $mencoes;
     }
 
     public function obterMensagemRespostaId(): ?int

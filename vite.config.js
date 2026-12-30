@@ -14,6 +14,7 @@ const ENTRADAS_APLICACAO = Object.freeze([
     'resources/js/app.js',
     'resources/js/convidado.js',
 
+    'resources/js/paginas/chat.js',
     'resources/js/paginas/criarMetalThursday.js',
     'resources/js/paginas/detalhesMetalThursday.js',
     'resources/js/paginas/editarMetalThursday.js',

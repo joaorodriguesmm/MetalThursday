@@ -9,10 +9,12 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\Chat\Conversa;
 use App\Models\Chat\ParticipanteConversa;
 use App\Servicos\Chat\ResolvedorConversaChat;
+use App\Servicos\Chat\ServicoNotificacoesChat;
 use App\Servicos\Chat\ServicoParticipantesConversas;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -28,6 +30,7 @@ final class ControladorEstadoConversa extends Controller
     public function __construct(
         private readonly ResolvedorConversaChat $resolvedor,
         private readonly ServicoParticipantesConversas $participantes,
+        private readonly ServicoNotificacoesChat $notificacoes,
     ) {}
 
     public function registarLeitura(Request $pedido, string $conversa): JsonResponse
@@ -38,11 +41,19 @@ final class ControladorEstadoConversa extends Controller
             'sequencia' => ['required', 'integer', 'min:0'],
         ]);
 
-        return $this->responder($this->participantes->registarLeitura(
-            $contexto['utilizador'],
-            $contexto['conversa'],
-            $pedido->integer('sequencia'),
-        ));
+        $estado = DB::transaction(function () use ($contexto, $pedido): ParticipanteConversa {
+            $estado = $this->participantes->registarLeitura(
+                $contexto['utilizador'],
+                $contexto['conversa'],
+                $pedido->integer('sequencia'),
+            );
+
+            $this->notificacoes->marcarLidas($contexto['utilizador'], $estado);
+
+            return $estado;
+        }, 3);
+
+        return $this->responder($estado);
     }
 
     public function definirSilencio(Request $pedido, string $conversa): JsonResponse

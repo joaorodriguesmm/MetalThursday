@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $conversa_id
  * @property int $utilizador_id
  * @property string|null $conteudo
+ * @property list<array{utilizador_id: int, inicio: int, comprimento: int}>|null $mencoes
  * @property int|null $mensagem_resposta_id
  * @property int $sequencia
  * @property int $versao
@@ -63,6 +64,7 @@ class Mensagem extends Model
     /** @var list<string> */
     protected $hidden = [
         'conteudo',
+        'mencoes',
         'chave_submissao',
         'assinatura_submissao',
         'conversa',
@@ -78,6 +80,7 @@ class Mensagem extends Model
     {
         return [
             'conversa_id' => 'integer',
+            'mencoes' => 'array',
             'utilizador_id' => 'integer',
             'mensagem_resposta_id' => 'integer',
             'sequencia' => 'integer',

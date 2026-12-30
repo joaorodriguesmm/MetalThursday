@@ -44,8 +44,9 @@ final class ServicoListagemConversas
         bool $arquivadas = false,
         int $pagina = 1,
         int $limite = self::LIMITE_PREDEFINIDO,
+        ?int $conversaSelecionada = null,
     ): array {
-        return DB::transaction(function () use ($utilizador, $arquivadas, $pagina, $limite): array {
+        return DB::transaction(function () use ($utilizador, $arquivadas, $pagina, $limite, $conversaSelecionada): array {
             $autor = $this->acesso->bloquearMembroParaListagem($utilizador);
 
             abort_if(
@@ -62,7 +63,9 @@ final class ServicoListagemConversas
                         ->orWhere('utilizador_superior_id', $autor->id);
                 });
 
-            if ($arquivadas) {
+            if ($conversaSelecionada !== null) {
+                $consulta->whereKey($conversaSelecionada);
+            } elseif ($arquivadas) {
                 $consulta->whereHas('participantes', static function ($estado) use ($autor): void {
                     $estado->where('utilizador_id', $autor->id)->whereNotNull('arquivada_em');
                 });

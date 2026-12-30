@@ -16,6 +16,7 @@ import { iniciarModulosGlobais }
     from './modulos/CarregadorModulosGlobais';
 
 import DenunciadorComentarios from './modulos/DenunciadorComentarios';
+import iniciarIndicadorChat from './modulos/IndicadorChat';
 
 /**
  * Seletores utilizados pelos comportamentos globais.
@@ -76,6 +77,7 @@ function iniciarTerminoSessao() {
 function iniciarAplicacao() {
     void iniciarModulosGlobais();
     iniciarTerminoSessao();
+    iniciarIndicadorChat();
     new DenunciadorComentarios();
 }
 

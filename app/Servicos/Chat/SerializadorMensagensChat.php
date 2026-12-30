@@ -44,6 +44,7 @@ final class SerializadorMensagensChat
                 ],
                 'propria' => $mensagem->utilizador_id === $utilizador->id,
                 'conteudo' => $mensagem->conteudo,
+                'mencoes' => $mensagem->temConteudoEliminado() ? [] : ($mensagem->mencoes ?? []),
                 'mensagem_resposta_id' => $mensagem->mensagem_resposta_id,
                 'sequencia' => $mensagem->sequencia,
                 'versao' => $mensagem->versao,

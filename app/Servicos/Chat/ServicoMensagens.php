@@ -23,9 +23,12 @@ final class ServicoMensagens
     public function __construct(
         private readonly ServicoAcessoChat $acesso,
         private readonly ServicoParticipantesConversas $participantes,
+        private readonly ServicoMencoesChat $mencoes,
+        private readonly ServicoNotificacoesChat $notificacoes,
     ) {}
 
     /**
+     * @param  array<mixed>  $ocorrencias
      * @return array{mensagem: Mensagem, novo: bool}
      */
     public function enviar(
@@ -34,6 +37,7 @@ final class ServicoMensagens
         string $conteudo,
         string $chaveSubmissao,
         ?int $mensagemRespondidaId = null,
+        array $ocorrencias = [],
     ): array {
         $conteudo = NormalizadorConteudoMensagem::normalizar($conteudo);
 
@@ -43,15 +47,23 @@ final class ServicoMensagens
         abort_if($mensagemRespondidaId !== null && $mensagemRespondidaId <= 0, Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $chaveSubmissao = strtolower($chaveSubmissao);
+        $ocorrencias = $this->mencoes->normalizar($conteudo, $ocorrencias);
 
-        return DB::transaction(function () use ($utilizador, $conversa, $conteudo, $chaveSubmissao, $mensagemRespondidaId): array {
+        return DB::transaction(function () use ($utilizador, $conversa, $conteudo, $chaveSubmissao, $mensagemRespondidaId, $ocorrencias): array {
             $conversaAtual = $this->acesso->bloquearConversaParaEnvio($utilizador, $conversa);
 
-            $assinatura = hash('sha256', json_encode([
+            $dadosAssinatura = [
                 $conversaAtual->id,
                 $conteudo,
                 $mensagemRespondidaId,
-            ], JSON_THROW_ON_ERROR));
+            ];
+
+            // Preserva as assinaturas das mensagens anteriores sem menções.
+            if ($ocorrencias !== []) {
+                $dadosAssinatura[] = $ocorrencias;
+            }
+
+            $assinatura = hash('sha256', json_encode($dadosAssinatura, JSON_THROW_ON_ERROR));
 
             $existente = Mensagem::query()
                 ->where('utilizador_id', $utilizador->id)
@@ -68,6 +80,8 @@ final class ServicoMensagens
 
                 return ['mensagem' => $existente, 'novo' => false];
             }
+
+            $this->mencoes->validar($utilizador, $conversaAtual, $conteudo, $ocorrencias);
 
             if ($mensagemRespondidaId !== null) {
                 $respondida = Mensagem::query()
@@ -96,6 +110,7 @@ final class ServicoMensagens
             $mensagem->conversa_id = $conversaAtual->id;
             $mensagem->utilizador_id = $utilizador->id;
             $mensagem->conteudo = $conteudo;
+            $mensagem->mencoes = $ocorrencias === [] ? null : $ocorrencias;
             $mensagem->mensagem_resposta_id = $mensagemRespondidaId;
             $mensagem->sequencia = $versao;
             $mensagem->versao = $versao;
@@ -108,6 +123,7 @@ final class ServicoMensagens
             $conversaAtual->ultima_versao = $versao;
             $conversaAtual->ultima_atividade_em = $agora;
             $conversaAtual->save();
+            $this->notificacoes->notificar($utilizador, $conversaAtual, $mensagem, $ocorrencias);
 
             return ['mensagem' => $mensagem, 'novo' => true];
         }, 3);

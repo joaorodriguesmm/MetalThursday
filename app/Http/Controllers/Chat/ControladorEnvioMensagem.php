@@ -34,6 +34,7 @@ final class ControladorEnvioMensagem extends Controller
             $pedido->obterConteudo(),
             $pedido->obterChaveSubmissao(),
             $pedido->obterMensagemRespostaId(),
+            $pedido->obterMencoes(),
         );
 
         $mensagens = $this->serializador->serializar([$resultado['mensagem']], $utilizador);

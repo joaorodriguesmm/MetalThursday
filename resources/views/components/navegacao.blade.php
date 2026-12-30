@@ -45,6 +45,27 @@
             class="navbar-nav flex-row d-md-none ms-auto align-items-center flex-shrink-0"
             aria-label="Acessos rápidos"
         >
+            @if ($podeConsultarPerfil)
+                <li class="nav-item me-2 me-sm-3">
+                    <a
+                        @class([
+                            'nav-link text-white position-relative icone-notificacoes icone-chat',
+                            'active' => request()->routeIs('chat.indice'),
+                        ])
+                        href="{{ route('chat.indice') }}"
+                        data-chat-indicadores="{{ route('chat.indicadores') }}"
+                        aria-label="Chat da comunidade"
+                        title="Chat da comunidade"
+                        @if (request()->routeIs('chat.indice'))
+                            aria-current="page"
+                        @endif
+                    >
+                        <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                        <span class="visually-hidden">Chat</span>
+                    </a>
+                </li>
+            @endif
+
             <li class="nav-item me-2 me-sm-3">
                 <x-icone-notificacoes
                     :quantidade="$numeroNotificacoesNaoLidas"
@@ -230,6 +251,27 @@
                 class="navbar-nav ms-auto d-none d-md-flex align-items-center"
                 aria-label="Conta do utilizador"
             >
+                @if ($podeConsultarPerfil)
+                    <li class="nav-item me-3">
+                        <a
+                            @class([
+                                'nav-link text-white position-relative icone-notificacoes icone-chat',
+                                'active' => request()->routeIs('chat.indice'),
+                            ])
+                            href="{{ route('chat.indice') }}"
+                            data-chat-indicadores="{{ route('chat.indicadores') }}"
+                            aria-label="Chat da comunidade"
+                            title="Chat da comunidade"
+                            @if (request()->routeIs('chat.indice'))
+                                aria-current="page"
+                            @endif
+                        >
+                            <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                            <span class="visually-hidden">Chat</span>
+                        </a>
+                    </li>
+                @endif
+
                 <li class="nav-item me-3">
                     <x-icone-notificacoes
                         :quantidade="$numeroNotificacoesNaoLidas"
