@@ -12,41 +12,26 @@ use App\Models\MetalThursday\TipoSeccao;
 use App\Models\Musica\Musica;
 use App\Servicos\Interacoes\ServicoOuvirMaisTarde;
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Tests\Support\BaseDadosConcorrencia;
 use Tests\TestCase;
 
 /**
  * Exercita operações concorrentes através de ligações MariaDB distintas.
  *
- * DatabaseMigrations permite criar dados confirmados e visíveis
- * pelos processos independentes.
+ * BaseDadosConcorrencia permite criar dados confirmados e visíveis
+ * pelos processos independentes, sem reconstruir o esquema por teste.
  *
  * @since 2.0.0
  */
 final class ConcorrenciaOuvirMaisTardeTest extends TestCase
 {
-    use DatabaseMigrations;
+    use BaseDadosConcorrencia;
 
     private const TABELA = 'conteudos_ouvir_mais_tarde';
-
-    protected function beforeRefreshingDatabase(): void
-    {
-        self::assertTrue(app()->environment('testing'));
-
-        self::assertSame(
-            'mariadb',
-            config('database.default'),
-        );
-
-        self::assertSame(
-            'metalthursday_testes',
-            DB::selectOne('SELECT DATABASE() AS nome')->nome,
-        );
-    }
 
     #[Test]
     public function guarda_e_remove_simultaneamente_a_mesma_musica(): void

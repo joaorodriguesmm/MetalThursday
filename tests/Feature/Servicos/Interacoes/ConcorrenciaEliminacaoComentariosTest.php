@@ -8,26 +8,14 @@ use App\Models\Autenticacao\Utilizador;
 use App\Models\Interacoes\Comentario;
 use App\Models\MetalThursday\MetalThursday;
 use App\Servicos\Interacoes\ServicoEliminacaoComentarios;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
-use RuntimeException;
+use Tests\Support\BaseDadosConcorrencia;
 use Tests\TestCase;
 
 final class ConcorrenciaEliminacaoComentariosTest extends TestCase
 {
-    use DatabaseMigrations;
-
-    protected function beforeRefreshingDatabase(): void
-    {
-        if (
-            ! app()->environment('testing')
-            || DB::getDefaultConnection() !== 'mariadb'
-            || DB::connection()->getDatabaseName() !== 'metalthursday_testes'
-        ) {
-            throw new RuntimeException('Base de dados de testes obrigatória.');
-        }
-    }
+    use BaseDadosConcorrencia;
 
     #[Test]
     public function eliminacao_utiliza_estado_atual_das_respostas(): void

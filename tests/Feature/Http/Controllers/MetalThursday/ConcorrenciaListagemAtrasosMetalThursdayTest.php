@@ -12,10 +12,10 @@ use App\Models\MetalThursday\ReservaMetalThursday;
 use App\Servicos\MetalThursday\ServicoPaginacaoListagemMetalThursday;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\BaseDadosConcorrencia;
 use Tests\TestCase;
 
 /**
@@ -25,7 +25,7 @@ use Tests\TestCase;
  */
 final class ConcorrenciaListagemAtrasosMetalThursdayTest extends TestCase
 {
-    use DatabaseMigrations;
+    use BaseDadosConcorrencia;
 
     #[Test]
     public function publicacao_concorrente_preserva_estado_rascunho(): void
