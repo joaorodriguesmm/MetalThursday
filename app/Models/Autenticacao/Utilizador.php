@@ -7,6 +7,11 @@ namespace App\Models\Autenticacao;
 use App\Enumeracoes\ModoVisualizacaoLigacao;
 use App\Enumeracoes\PapelUtilizador;
 use App\Enumeracoes\PlataformaLigacao;
+use App\Models\Chat\BloqueioUtilizador;
+use App\Models\Chat\Conversa;
+use App\Models\Chat\DenunciaMensagem;
+use App\Models\Chat\Mensagem;
+use App\Models\Chat\ParticipanteConversa;
 use App\Models\Comum\Ligacao;
 use App\Models\Comunicacao\PermissaoEmail;
 use App\Models\Interacoes\Audicao;
@@ -109,6 +114,16 @@ use SensitiveParameter;
  * @property bool $partilhar_data_nascimento
  * @property bool $partilhar_estatisticas_pessoais
  * @property bool $partilhar_musicas_favoritas
+ * @property bool $permitir_mensagens_privadas
+ * @property-read Collection<int, Conversa> $conversasPrivadasComoInferior
+ * @property-read Collection<int, Conversa> $conversasPrivadasComoSuperior
+ * @property-read Collection<int, ParticipanteConversa> $participacoesConversas
+ * @property-read Collection<int, Mensagem> $mensagensChat
+ * @property-read Collection<int, Mensagem> $mensagensChatEliminadas
+ * @property-read Collection<int, DenunciaMensagem> $denunciasMensagensEfetuadas
+ * @property-read Collection<int, DenunciaMensagem> $denunciasMensagensModeradas
+ * @property-read Collection<int, BloqueioUtilizador> $bloqueiosChatEfetuados
+ * @property-read Collection<int, BloqueioUtilizador> $bloqueiosChatRecebidos
  * @property-read Collection<int, Ligacao> $ligacoes
  * @property-read Collection<int, ReservaMetalThursday> $reservasMetalThursday
  *
@@ -168,6 +183,7 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
         'partilhar_data_nascimento' => false,
         'partilhar_estatisticas_pessoais' => false,
         'partilhar_musicas_favoritas' => false,
+        'permitir_mensagens_privadas' => true,
     ];
 
     /**
@@ -213,6 +229,16 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
         'partilhar_data_nascimento',
         'partilhar_estatisticas_pessoais',
         'partilhar_musicas_favoritas',
+        'permitir_mensagens_privadas',
+        'conversasPrivadasComoInferior',
+        'conversasPrivadasComoSuperior',
+        'participacoesConversas',
+        'mensagensChat',
+        'mensagensChatEliminadas',
+        'denunciasMensagensEfetuadas',
+        'denunciasMensagensModeradas',
+        'bloqueiosChatEfetuados',
+        'bloqueiosChatRecebidos',
         'ligacoes',
     ];
 
@@ -268,6 +294,8 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
             'partilhar_estatisticas_pessoais' => 'boolean',
 
             'partilhar_musicas_favoritas' => 'boolean',
+
+            'permitir_mensagens_privadas' => 'boolean',
         ];
     }
 
@@ -1387,5 +1415,59 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
             ->orderBy(
                 'id',
             );
+    }
+
+    /** @return HasMany<Conversa, $this> */
+    public function conversasPrivadasComoInferior(): HasMany
+    {
+        return $this->hasMany(Conversa::class, 'utilizador_inferior_id');
+    }
+
+    /** @return HasMany<Conversa, $this> */
+    public function conversasPrivadasComoSuperior(): HasMany
+    {
+        return $this->hasMany(Conversa::class, 'utilizador_superior_id');
+    }
+
+    /** @return HasMany<ParticipanteConversa, $this> */
+    public function participacoesConversas(): HasMany
+    {
+        return $this->hasMany(ParticipanteConversa::class, 'utilizador_id');
+    }
+
+    /** @return HasMany<Mensagem, $this> */
+    public function mensagensChat(): HasMany
+    {
+        return $this->hasMany(Mensagem::class, 'utilizador_id');
+    }
+
+    /** @return HasMany<Mensagem, $this> */
+    public function mensagensChatEliminadas(): HasMany
+    {
+        return $this->hasMany(Mensagem::class, 'eliminado_por_id');
+    }
+
+    /** @return HasMany<DenunciaMensagem, $this> */
+    public function denunciasMensagensEfetuadas(): HasMany
+    {
+        return $this->hasMany(DenunciaMensagem::class, 'denunciante_id');
+    }
+
+    /** @return HasMany<DenunciaMensagem, $this> */
+    public function denunciasMensagensModeradas(): HasMany
+    {
+        return $this->hasMany(DenunciaMensagem::class, 'moderador_id');
+    }
+
+    /** @return HasMany<BloqueioUtilizador, $this> */
+    public function bloqueiosChatEfetuados(): HasMany
+    {
+        return $this->hasMany(BloqueioUtilizador::class, 'bloqueador_id');
+    }
+
+    /** @return HasMany<BloqueioUtilizador, $this> */
+    public function bloqueiosChatRecebidos(): HasMany
+    {
+        return $this->hasMany(BloqueioUtilizador::class, 'bloqueado_id');
     }
 }
