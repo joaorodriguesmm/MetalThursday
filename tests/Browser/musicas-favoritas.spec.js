@@ -106,7 +106,7 @@ test('gere musicas favoritas e filtra a lista pessoal sem duplicacoes', async ({
             if (testInfo.project.name === 'chromium-mobile') {
                 const navegacao = page.getByRole('navigation', { name: 'Navegação principal' });
                 const logotipo = navegacao.locator('.navbar-brand img');
-                const notificacoes = navegacao.locator('[aria-label="Acessos rápidos"] .icone-notificacoes');
+                const notificacoes = navegacao.locator('[aria-label="Acessos rápidos"] .icone-notificacoes:not(.icone-chat)');
                 const alternador = navegacao.getByRole('button', {
                     name: 'Abrir ou fechar a navegação principal',
                 });
