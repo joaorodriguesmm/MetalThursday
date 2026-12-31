@@ -115,6 +115,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: '  João   Rodrigues  ',
                     email: '  UTILIZADOR@EXEMPLO.PT ',
                     palavraPasse: self::PALAVRA_PASSE,
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                     fotografia: $fotografia,
                     identificadoresPermissoesEmail: [
                         $identificadorSegundaPermissao,
@@ -278,6 +285,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: 'Primeiro Utilizador',
                     email: 'primeiro@exemplo.pt',
                     palavraPasse: self::PALAVRA_PASSE,
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                 );
 
         try {
@@ -288,6 +302,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: 'Segundo Utilizador',
                     email: 'segundo@exemplo.pt',
                     palavraPasse: self::PALAVRA_PASSE,
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                 );
 
             self::fail(
@@ -353,6 +374,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: 'Outro Utilizador',
                     email: 'outro@exemplo.pt',
                     palavraPasse: self::PALAVRA_PASSE,
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                 );
 
             self::fail(
@@ -412,6 +440,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: 'Utilizador Rollback',
                     email: 'rollback@exemplo.pt',
                     palavraPasse: self::PALAVRA_PASSE,
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                     fotografia: $fotografia,
                     identificadoresPermissoesEmail: [
                         999999,
@@ -427,6 +462,8 @@ final class ServicoRegistoPorConviteTest extends TestCase
                 $excecao->getMessage(),
             );
         }
+
+        $this->assertDatabaseCount('aceitacoes_termos', 0);
 
         $this->assertDatabaseCount(
             'utilizadores',
@@ -493,6 +530,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: 'Novo Utilizador',
                     email: 'existente@exemplo.pt',
                     palavraPasse: self::PALAVRA_PASSE,
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                     fotografia: $fotografia,
                 );
 
@@ -561,6 +605,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: 'Utilizador Expirado',
                     email: 'expirado@exemplo.pt',
                     palavraPasse: self::PALAVRA_PASSE,
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                 );
 
             self::fail(
@@ -628,6 +679,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                     nome: 'Utilizador Inseguro',
                     email: 'inseguro@exemplo.pt',
                     palavraPasse: 'fraca',
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                     fotografia: $fotografia,
                 );
 
@@ -717,6 +775,13 @@ final class ServicoRegistoPorConviteTest extends TestCase
                 nome: 'Utilizador Auditoria',
                 email: 'auditoria@exemplo.pt',
                 palavraPasse: self::PALAVRA_PASSE,
+                confirmacaoTermos: [
+                    'versao_termos' => '1.0',
+                    'versao_normas' => '1.0',
+                    'idade_minima' => 13,
+                    'aceitou_termos_e_normas' => true,
+                    'confirmou_idade_minima' => true,
+                ],
                 fotografia: $fotografia,
                 identificadoresPermissoesEmail: [
                     999999,

@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Requests\Autenticacao;
 
 use App\Enumeracoes\IdentificadorPermissaoEmail;
+use App\Http\Requests\Legal\ConfirmacaoTermosRequest;
 use App\Models\Autenticacao\Convite;
 use App\Models\Comunicacao\PermissaoEmail;
 use App\ObjetosValor\Utilizadores\EnderecoEmail;
 use App\ObjetosValor\Utilizadores\NomeUtilizador;
 use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use Closure;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
@@ -31,7 +31,7 @@ use LogicException;
  *
  * @since 1.0.0
  */
-final class AceitarConviteRequest extends FormRequest
+final class AceitarConviteRequest extends ConfirmacaoTermosRequest
 {
     /**
      * Tamanho máximo permitido para a fotografia, em kilobytes.
@@ -120,6 +120,8 @@ final class AceitarConviteRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...parent::rules(),
+
             'codigo_convite' => [
                 'bail',
                 'required',
@@ -200,6 +202,8 @@ final class AceitarConviteRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...parent::messages(),
+
             'codigo_convite.required' => 'Não foi recebido um código de convite.',
 
             'codigo_convite.string' => 'O código do convite não é válido.',

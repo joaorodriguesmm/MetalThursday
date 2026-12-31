@@ -85,12 +85,10 @@
             </div>
         </main>
 
-        <footer class="py-3 text-center text-muted small">
-            &copy;
-            {{ $anoAtual }}
-            {{ $nomeAplicacao }}.
-            Todos os direitos reservados.
-        </footer>
+        <x-rodape-legal
+            :nome-aplicacao="$nomeAplicacao"
+            :ano-atual="$anoAtual"
+        />
 
         @stack('scripts-pagina')
     </body>

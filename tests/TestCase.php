@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Http\Middleware\GarantirAceitacaoTermos;
 use Illuminate\Foundation\Testing\TestCase as TesteBase;
 
 /**
@@ -23,5 +24,10 @@ abstract class TestCase extends TesteBase
         parent::setUp();
 
         $this->withoutVite();
+
+        // Os testes de funcionalidades anteriores isolam as respetivas
+        // regras de domínio. Os testes de aceitação e os testes de browser
+        // exercitam expressamente o middleware real, sem dispensas na aplicação.
+        $this->withoutMiddleware(GarantirAceitacaoTermos::class);
     }
 }

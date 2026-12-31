@@ -76,6 +76,13 @@ final class RegistoConviteExpiracaoDuranteBloqueioTest extends TestCase
                     nome: 'Utilizador Expiracao Bloqueio',
                     email: 'expiracao-bloqueio@exemplo.pt',
                     palavraPasse: 'MetalThursday#2026',
+                    confirmacaoTermos: [
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => true,
+                        'confirmou_idade_minima' => true,
+                    ],
                 );
 
                 self::fail(

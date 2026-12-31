@@ -60,9 +60,11 @@
                 <div id="chat-pesquisa" class="card-body border-bottom" hidden>
                     <form id="chat-formulario-pesquisa" role="search">
                         <label for="chat-termo" class="form-label">Nome do membro</label>
-                        <div class="input-group">
-                            <input id="chat-termo" type="search" class="form-control" maxlength="100" autocomplete="off">
+                        <div class="input-group has-validation">
+                            <input id="chat-termo" name="pesquisa" type="search" class="form-control" maxlength="100"
+                                autocomplete="off" aria-describedby="erro-chat-termo">
                             <button type="submit" class="btn btn-primary">Pesquisar</button>
+                            <div id="erro-chat-termo" class="invalid-feedback" aria-live="polite"></div>
                         </div>
                     </form>
                     <div id="chat-resultados" class="chat-resultados mt-3" aria-label="Resultados da pesquisa"></div>
@@ -153,8 +155,9 @@
                             <span id="chat-resposta-texto" class="small text-break"></span>
                             <button id="chat-cancelar-resposta" class="btn btn-secondary btn-sm" type="button">Cancelar</button>
                         </div>
-                        <textarea id="chat-texto" class="form-control" rows="2" required maxlength="2000"
-                            aria-describedby="chat-ajuda" disabled></textarea>
+                        <textarea id="chat-texto" name="conteudo" class="form-control" rows="2" required maxlength="2000"
+                            aria-describedby="chat-ajuda erro-chat-texto" disabled></textarea>
+                        <div id="erro-chat-texto" class="invalid-feedback" aria-live="polite"></div>
                         <div class="d-flex align-items-center justify-content-between gap-2 mt-2 flex-wrap">
                             <span id="chat-ajuda" class="form-text mt-0">Até 2000 caracteres.</span>
                             <button id="chat-enviar" type="submit" class="btn btn-primary" disabled>
@@ -178,16 +181,20 @@
                             <p>A versão denunciada será disponibilizada exclusivamente à moderação autorizada.</p>
                             <div id="chat-erro-denuncia" class="alert alert-warning" role="alert" hidden></div>
                             <label for="chat-motivo-denuncia" class="form-label">Motivo <span class="text-danger" aria-hidden="true">*</span></label>
-                            <select id="chat-motivo-denuncia" class="form-select mb-3" required>
+                            <select id="chat-motivo-denuncia" name="motivo" class="form-select"
+                                aria-describedby="erro-chat-motivo-denuncia" required>
                                 <option value="" selected disabled>Selecionar motivo</option>
                                 @foreach (\App\Enumeracoes\Chat\MotivoDenunciaMensagem::cases() as $motivo)
                                     <option value="{{ $motivo->value }}">{{ $motivo->designacao() }}</option>
                                 @endforeach
                             </select>
-                            <label for="chat-detalhes-denuncia" class="form-label">Detalhes
+                            <div id="erro-chat-motivo-denuncia" class="invalid-feedback" aria-live="polite"></div>
+                            <label for="chat-detalhes-denuncia" class="form-label mt-3">Detalhes
                                 <span id="chat-detalhes-obrigatorios" class="text-danger" aria-hidden="true" hidden>*</span>
                             </label>
-                            <textarea id="chat-detalhes-denuncia" class="form-control" rows="3" maxlength="1000" aria-describedby="chat-ajuda-denuncia"></textarea>
+                            <textarea id="chat-detalhes-denuncia" name="detalhes" class="form-control" rows="3" maxlength="1000"
+                                aria-describedby="chat-ajuda-denuncia erro-chat-detalhes-denuncia"></textarea>
+                            <div id="erro-chat-detalhes-denuncia" class="invalid-feedback" aria-live="polite"></div>
                             <div id="chat-ajuda-denuncia" class="form-text">Até 1000 caracteres. Obrigatório quando o motivo é Outro.</div>
                         </div>
                         <div class="modal-footer">

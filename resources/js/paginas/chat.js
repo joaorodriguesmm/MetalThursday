@@ -2,6 +2,7 @@ import Dropdown from 'bootstrap/js/dist/dropdown';
 import Modal from 'bootstrap/js/dist/modal';
 import EditorMencoes from '../modulos/EditorMencoes.js';
 import GestorAlertas from '../modulos/GestorAlertas.js';
+import inicializarValidacaoFormulariosChat from '../modulos/ValidacaoFormulariosChat.js';
 import { integrarMensagens, ordenarMensagens } from '../modulos/EstadoMensagensChat';
 
 /**
@@ -305,14 +306,10 @@ class GestorChat {
             const selecionada = c.lista.querySelector('[aria-pressed="true"]');
             (selecionada ?? c.nova).focus({ preventScroll: true });
         });
-        c['motivo-denuncia'].addEventListener('change', () => {
-            const obrigatorio = c['motivo-denuncia'].value === 'outro';
-            c['detalhes-denuncia'].required = obrigatorio;
-            c['detalhes-obrigatorios'].hidden = !obrigatorio;
-        });
-        c['formulario-denuncia'].addEventListener('submit', (evento) => {
-            evento.preventDefault();
-            void this.submeterDenuncia();
+        this.validadores = inicializarValidacaoFormulariosChat(c, {
+            pesquisar: () => { void this.pesquisar(); },
+            enviar: () => { void this.enviar(); },
+            denunciar: () => { void this.submeterDenuncia(); },
         });
         c['modal-denuncia'].addEventListener('hide.bs.modal', (evento) => {
             if (this.denunciaPendente && !this.terminado) {
@@ -325,8 +322,6 @@ class GestorChat {
         c['modal-denuncia'].addEventListener('hidden.bs.modal', () => {
             this.denuncia = null;
             c['formulario-denuncia'].reset();
-            c['detalhes-denuncia'].required = false;
-            c['detalhes-obrigatorios'].hidden = true;
             c['erro-denuncia'].hidden = true;
             c['erro-denuncia'].textContent = '';
         });
@@ -335,14 +330,12 @@ class GestorChat {
             c.nova.setAttribute('aria-expanded', String(!c.pesquisa.hidden));
             if (!c.pesquisa.hidden) {
                 c.termo.focus();
-                void this.pesquisar();
+                if (this.validadores.pesquisa.validarTudo({ focarPrimeiroErro: false })) {
+                    void this.pesquisar();
+                }
             } else {
                 this.pesquisaPedido?.abort();
             }
-        });
-        c['formulario-pesquisa'].addEventListener('submit', (evento) => {
-            evento.preventDefault();
-            void this.pesquisar();
         });
         c['mais-membros'].addEventListener('click', () => {
             if (this.paginaMembros !== null) {
@@ -369,10 +362,6 @@ class GestorChat {
                 evento.preventDefault();
                 c['formulario-mensagem'].requestSubmit();
             }
-        });
-        c['formulario-mensagem'].addEventListener('submit', (evento) => {
-            evento.preventDefault();
-            void this.enviar();
         });
         c.texto.addEventListener('input', () => { this.atualizarControlos(); });
         c['cancelar-resposta'].addEventListener('click', () => {
@@ -673,6 +662,7 @@ class GestorChat {
         };
         this.descartarMenusMensagens();
         this.ativo = estado;
+        this.campos['formulario-mensagem'].reset();
         this.editorMencoes.repor(rascunho?.texto ?? '', rascunho?.mencoes ?? []);
         this.campos.mensagens.replaceChildren(elemento('p', 'text-muted text-center', 'A carregar mensagens…'));
         this.campos['mais-antigas'].hidden = true;
@@ -855,7 +845,7 @@ class GestorChat {
         c.subtitulo.textContent = conversa.tipo === 'coletiva' ? 'Conversa da comunidade' : 'Conversa privada';
         c.atualizar.disabled = false;
         c.texto.disabled = !permite;
-        c.enviar.disabled = !permite || c.texto.value.trim() === '';
+        c.enviar.disabled = !permite;
         c['estado-envio'].hidden = !estado.inicializado || conversa.pode_enviar;
         c['estado-envio'].textContent = 'O envio de mensagens não está disponível nesta conversa.';
         c.silenciar.disabled = !estado.inicializado || Boolean(estado.aAlterar || estado.aEnviar);
@@ -1070,6 +1060,7 @@ class GestorChat {
             estado.resposta = null;
             if (this.ativo === estado && !this.terminado) {
                 integrarMensagens(estado.mensagens, [dados.mensagem]);
+                this.campos['formulario-mensagem'].reset();
                 this.editorMencoes.repor();
                 this.renderizarMensagens(true);
                 this.avisar();
@@ -1105,6 +1096,7 @@ class GestorChat {
             resposta: estado.resposta,
         };
         estado.resposta = null;
+        this.campos['formulario-mensagem'].reset();
         this.editorMencoes.repor(mensagem.conteudo, mensagem.mencoes ?? []);
         this.atualizarControlos();
         this.campos.texto.focus();
@@ -1118,6 +1110,7 @@ class GestorChat {
         const { rascunho, resposta } = estado.edicao;
         estado.edicao = null;
         estado.resposta = resposta;
+        this.campos['formulario-mensagem'].reset();
         this.editorMencoes.repor(rascunho.texto, rascunho.mencoes);
         this.atualizarControlos();
     }

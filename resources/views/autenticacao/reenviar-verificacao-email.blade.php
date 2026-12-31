@@ -3,6 +3,10 @@
         Reenviar verificação de e-mail
     </x-slot>
 
+    @push('scripts-pagina')
+        @vite('resources/js/paginas/reenviarVerificacaoEmail.js')
+    @endpush
+
     <div class="mb-4 text-center">
         <h1 class="h3 mb-3 fw-normal">Reenviar verificação de e-mail</h1>
         <p class="mb-0 text-muted">
@@ -13,7 +17,11 @@
 
     <x-estado-sessao class="mb-4" />
 
-    <form method="POST" action="{{ route('verification.send') }}">
+    <form
+        id="formulario-reenviar-verificacao-email"
+        method="POST"
+        action="{{ route('verification.send') }}"
+    >
         @csrf
 
         <div class="grupo-campo-formulario mb-3">

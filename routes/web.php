@@ -14,3 +14,4 @@ require __DIR__.'/reservas-metal-thursday.php';
 require __DIR__.'/utilizadores.php';
 require __DIR__.'/convites.php';
 require __DIR__.'/chat.php';
+require __DIR__.'/legal.php';

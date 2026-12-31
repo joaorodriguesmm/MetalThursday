@@ -28,7 +28,41 @@ async function autenticar(page, email) {
         exact: true,
     }).click();
 
-    await expect(page).not.toHaveURL(/\/entrar$/u);
+    await expect(page).toHaveURL(/\/condicoes-de-participacao$/u);
+
+    // A navegação direta não pode contornar a confirmação.
+    await page.goto('/chat');
+    await expect(page).toHaveURL(/\/condicoes-de-participacao$/u);
+    await validarLarguraMovel(page);
+    await validarAcessibilidade(page);
+
+    const termos = page.locator('input[name="aceitou_termos_e_normas"]');
+    const idade = page.locator('input[name="confirmou_idade_minima"]');
+
+    await expect(termos).not.toBeChecked();
+    await expect(idade).not.toBeChecked();
+
+    const aceitar = page.getByRole('button', {
+        name: 'Aceitar e continuar',
+        exact: true,
+    });
+
+    await aceitar.click();
+    await expect(page).toHaveURL(/\/condicoes-de-participacao$/u);
+    await expect(termos).toHaveAttribute('aria-invalid', 'true');
+    await expect(idade).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#erro-aceitou-termos-e-normas')).toBeVisible();
+    await expect(page.locator('#erro-confirmou-idade-minima')).toBeVisible();
+
+    await termos.check();
+    await expect(termos).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(idade).toHaveAttribute('aria-invalid', 'true');
+
+    await idade.check();
+    await expect(idade).not.toHaveAttribute('aria-invalid', 'true');
+    await aceitar.click();
+
+    await expect(page).not.toHaveURL(/\/condicoes-de-participacao$/u);
 }
 
 async function validarLarguraMovel(page) {

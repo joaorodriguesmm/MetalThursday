@@ -11,6 +11,7 @@ use App\ObjetosValor\Utilizadores\EnderecoEmail;
 use App\ObjetosValor\Utilizadores\NomeUtilizador;
 use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use App\Servicos\Comunicacoes\ServicoPermissoesEmail;
+use App\Servicos\Legal\ServicoAceitacaoTermos;
 use App\Servicos\Utilizadores\ServicoFotografiasUtilizador;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -63,6 +64,7 @@ final class ServicoRegistoPorConvite
     public function __construct(
         private readonly ServicoPermissoesEmail $servicoPermissoesEmail,
         private readonly ServicoFotografiasUtilizador $servicoFotografiasUtilizador,
+        private readonly ServicoAceitacaoTermos $servicoAceitacaoTermos,
     ) {}
 
     /**
@@ -84,6 +86,7 @@ final class ServicoRegistoPorConvite
      * @param  string  $email  Endereço de e-mail.
      * @param  string  $palavraPasse  Palavra-passe em texto simples.
      * @param  UploadedFile|null  $fotografia  Fotografia opcional.
+     * @param  array{versao_termos: string, versao_normas: string, idade_minima: int, aceitou_termos_e_normas: bool, confirmou_idade_minima: bool}  $confirmacaoTermos  Condições e confirmações do utilizador.
      * @param  array<int, int|string>  $identificadoresPermissoesEmail
      *                                                                  Identificadores das permissões
      *                                                                  selecionadas.
@@ -104,6 +107,7 @@ final class ServicoRegistoPorConvite
         string $email,
         #[SensitiveParameter]
         string $palavraPasse,
+        array $confirmacaoTermos,
         ?UploadedFile $fotografia = null,
         array $identificadoresPermissoesEmail = [],
     ): Utilizador {
@@ -137,6 +141,7 @@ final class ServicoRegistoPorConvite
                 nome: $nomeUtilizador,
                 email: $enderecoEmail,
                 palavraPasse: $palavraPasse,
+                confirmacaoTermos: $confirmacaoTermos,
                 caminhoFotografia: $caminhoFotografia,
                 identificadoresPermissoesEmail: $identificadoresPermissoesEmail,
             );
@@ -175,6 +180,7 @@ final class ServicoRegistoPorConvite
      * @param  EnderecoEmail  $email  Endereço validado.
      * @param  string  $palavraPasse  Palavra-passe em texto simples.
      * @param  string|null  $caminhoFotografia  Caminho da fotografia.
+     * @param  array{versao_termos: string, versao_normas: string, idade_minima: int, aceitou_termos_e_normas: bool, confirmou_idade_minima: bool}  $confirmacaoTermos  Condições e confirmações do utilizador.
      * @param  array<int, int|string>  $identificadoresPermissoesEmail
      *                                                                  Identificadores das permissões.
      * @return Utilizador Utilizador criado.
@@ -191,6 +197,7 @@ final class ServicoRegistoPorConvite
         EnderecoEmail $email,
         #[SensitiveParameter]
         string $palavraPasse,
+        array $confirmacaoTermos,
         ?string $caminhoFotografia,
         array $identificadoresPermissoesEmail,
     ): Utilizador {
@@ -200,6 +207,7 @@ final class ServicoRegistoPorConvite
                 $nome,
                 $email,
                 $palavraPasse,
+                $confirmacaoTermos,
                 $caminhoFotografia,
                 $identificadoresPermissoesEmail,
             ): Utilizador {
@@ -259,6 +267,15 @@ final class ServicoRegistoPorConvite
                     PapelUtilizador::Utilizador;
 
                 $utilizador->saveOrFail();
+
+                $this->servicoAceitacaoTermos->aceitar(
+                    $utilizador,
+                    $confirmacaoTermos['versao_termos'],
+                    $confirmacaoTermos['versao_normas'],
+                    $confirmacaoTermos['idade_minima'],
+                    $confirmacaoTermos['aceitou_termos_e_normas'],
+                    $confirmacaoTermos['confirmou_idade_minima'],
+                );
 
                 $this
                     ->servicoPermissoesEmail

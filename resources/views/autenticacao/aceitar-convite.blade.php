@@ -408,6 +408,10 @@
             </div>
         </fieldset>
 
+        <hr class="my-4">
+
+        <x-condicoes-participacao :condicoes-participacao="$condicoesParticipacao" />
+
         <button
             class="w-100 btn btn-primary mt-4"
             type="submit"

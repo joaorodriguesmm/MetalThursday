@@ -66,6 +66,11 @@ final class ControladorRegistoConviteTest extends TestCase
 
         $resposta
             ->assertOk()
+            ->assertSee(route('legal.termos-e-condicoes'), false)
+            ->assertSee(route('legal.normas-da-comunidade'), false)
+            ->assertSee(route('legal.politica-de-privacidade'), false)
+            ->assertSee('name="aceitou_termos_e_normas"', false)
+            ->assertSee('name="confirmou_idade_minima"', false)
             ->assertSee(
                 'Todas as notificações',
             )
@@ -164,6 +169,11 @@ final class ControladorRegistoConviteTest extends TestCase
                     'email' => 'existente@exemplo.pt',
                     'palavra_passe' => 'MetalThursday#2026',
                     'confirmacao_palavra_passe' => 'MetalThursday#2026',
+                    'versao_termos' => '1.0',
+                    'versao_normas' => '1.0',
+                    'idade_minima' => 13,
+                    'aceitou_termos_e_normas' => '1',
+                    'confirmou_idade_minima' => '1',
                     'permissoes_email' => [],
                 ],
             );
@@ -270,6 +280,11 @@ final class ControladorRegistoConviteTest extends TestCase
                         'email' => 'convidado@exemplo.pt',
                         'palavra_passe' => 'MetalThursday#2026',
                         'confirmacao_palavra_passe' => 'MetalThursday#2026',
+                        'versao_termos' => '1.0',
+                        'versao_normas' => '1.0',
+                        'idade_minima' => 13,
+                        'aceitou_termos_e_normas' => '1',
+                        'confirmou_idade_minima' => '1',
                         'permissoes_email' => [],
                         'fotografia' => $ficheiroMalicioso,
                     ],
@@ -372,6 +387,11 @@ final class ControladorRegistoConviteTest extends TestCase
             'email' => $email,
             'palavra_passe' => 'MetalThursday#2026',
             'confirmacao_palavra_passe' => 'MetalThursday#2026',
+            'versao_termos' => '1.0',
+            'versao_normas' => '1.0',
+            'idade_minima' => 13,
+            'aceitou_termos_e_normas' => '1',
+            'confirmou_idade_minima' => '1',
             'permissoes_email' => [$nova->id, $decisao->id],
         ];
 
@@ -422,5 +442,62 @@ final class ControladorRegistoConviteTest extends TestCase
         ]);
 
         self::assertSame(1, $utilizador->permissoesEmail()->count());
+
+        $this->assertDatabaseHas('aceitacoes_termos', [
+            'utilizador_id' => $utilizador->id,
+            'versao_termos' => '1.0',
+            'versao_normas' => '1.0',
+            'idade_minima_confirmada' => 13,
+        ]);
+    }
+
+    #[Test]
+    public function rejeita_confirmacoes_ausentes_ou_condicoes_desatualizadas(): void
+    {
+        Notification::fake();
+
+        $criador = Utilizador::factory()->create();
+        $email = 'confirmacao@exemplo.pt';
+        $resultado = app(ServicoConvites::class)->criar(
+            nomeConvidado: 'Novo Utilizador',
+            emailDestino: $email,
+            criador: $criador,
+            expiraEm: null,
+        );
+
+        $dados = [
+            'codigo_convite' => $resultado->obterCodigo(),
+            'nome' => 'Novo Utilizador',
+            'email' => $email,
+            'palavra_passe' => 'MetalThursday#2026',
+            'confirmacao_palavra_passe' => 'MetalThursday#2026',
+            'versao_termos' => '1.0',
+            'versao_normas' => '1.0',
+            'idade_minima' => 13,
+            'aceitou_termos_e_normas' => '1',
+            'confirmou_idade_minima' => '1',
+        ];
+
+        foreach ([
+            'aceitou_termos_e_normas' => null,
+            'confirmou_idade_minima' => '0',
+            'versao_termos' => '0.9',
+            'versao_normas' => '0.9',
+            'idade_minima' => 12,
+        ] as $campo => $valor) {
+            $this->postJson(route('convites.registar'), [...$dados, $campo => $valor])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors($campo);
+        }
+
+        $this->assertDatabaseMissing('utilizadores', ['email' => $email]);
+        $this->assertDatabaseCount('aceitacoes_termos', 0);
+        $this->assertDatabaseHas('convites', [
+            'id' => $resultado->obterConvite()->getKey(),
+            'utilizado_por_id' => null,
+            'utilizado_em' => null,
+        ]);
+
+        Notification::assertNothingSent();
     }
 }

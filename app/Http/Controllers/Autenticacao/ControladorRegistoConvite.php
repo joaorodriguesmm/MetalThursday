@@ -12,6 +12,7 @@ use App\ObjetosValor\Utilizadores\NomeUtilizador;
 use App\Regras\Autenticacao\RequisitosPalavraPasse;
 use App\Servicos\Autenticacao\ServicoConvites;
 use App\Servicos\Autenticacao\ServicoRegistoPorConvite;
+use App\Servicos\Legal\ServicoAceitacaoTermos;
 use App\Servicos\Utilizadores\FotografiaInvalida;
 use DomainException;
 use Illuminate\Auth\Events\Registered;
@@ -79,6 +80,7 @@ final class ControladorRegistoConvite extends Controller
     public function __construct(
         private readonly ServicoConvites $servicoConvites,
         private readonly ServicoRegistoPorConvite $servicoRegistoPorConvite,
+        private readonly ServicoAceitacaoTermos $servicoAceitacaoTermos,
     ) {}
 
     /**
@@ -165,6 +167,8 @@ final class ControladorRegistoConvite extends Controller
             [
                 'convite' => $convite,
 
+                'condicoesParticipacao' => $this->servicoAceitacaoTermos->obterCondicoesAtuais(),
+
                 'codigoConvite' => $codigoConvite,
 
                 'iniciaisConvidado' => $this->obterIniciais(
@@ -240,6 +244,7 @@ final class ControladorRegistoConvite extends Controller
                         nome: $nome,
                         email: $email,
                         palavraPasse: $palavraPasse,
+                        confirmacaoTermos: $pedido->confirmacaoTermos(),
                         fotografia: $fotografia,
                         identificadoresPermissoesEmail: $identificadoresPermissoesEmail,
                     );

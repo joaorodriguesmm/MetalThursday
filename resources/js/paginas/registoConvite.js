@@ -16,6 +16,9 @@ import ValidadorFicheiro
 import ValidadorFormulario
     from '../modulos/ValidadorFormulario';
 
+import { regrasCondicoesParticipacao, mensagensCondicoesParticipacao }
+    from '../modulos/ValidacaoCondicoesParticipacao.js';
+
 /**
  * Configura os comportamentos da página de registo por convite.
  *
@@ -418,6 +421,8 @@ function iniciarValidacaoFormulario() {
                     'simbolo',
                 ],
 
+                ...regrasCondicoesParticipacao,
+
                 confirmacao_palavra_passe: [
                     'obrigatorio',
                     `maximo:${comprimentoMaximoConfirmacao}`,
@@ -471,6 +476,8 @@ function iniciarValidacaoFormulario() {
                     simbolo:
                         'A palavra-passe deve incluir, pelo menos, um símbolo.',
                 },
+
+                ...mensagensCondicoesParticipacao,
 
                 confirmacao_palavra_passe: {
                     obrigatorio:

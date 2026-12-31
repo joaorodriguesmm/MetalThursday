@@ -24,7 +24,23 @@ async function autenticar(page, email) {
         exact: true,
     }).click();
 
-    await expect(page).not.toHaveURL(/\/entrar$/u);
+    await expect(page).toHaveURL(/\/condicoes-de-participacao$/u);
+
+    const termos = page.locator('input[name="aceitou_termos_e_normas"]');
+    const idade = page.locator('input[name="confirmou_idade_minima"]');
+
+    await expect(termos).not.toBeChecked();
+    await expect(idade).not.toBeChecked();
+
+    await termos.check();
+    await idade.check();
+
+    await page.getByRole('button', {
+        name: 'Aceitar e continuar',
+        exact: true,
+    }).click();
+
+    await expect(page).not.toHaveURL(/\/condicoes-de-participacao$/u);
 }
 
 function obterBotao(page, musica, seccao = null) {

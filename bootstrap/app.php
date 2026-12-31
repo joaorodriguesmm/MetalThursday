@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\AdicionarCabecalhosSeguranca;
+use App\Http\Middleware\GarantirAceitacaoTermos;
 use App\Http\Middleware\GarantirAcessoAtivo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -63,6 +64,7 @@ return Application::configure(
             $middleware->web(
                 append: [
                     GarantirAcessoAtivo::class,
+                    GarantirAceitacaoTermos::class,
                 ],
             );
         },

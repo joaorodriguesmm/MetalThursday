@@ -26,6 +26,10 @@
         </div>
     </x-slot>
 
+    @push('scripts-pagina')
+        @vite('resources/js/paginas/criarConvite.js')
+    @endpush
+
     <div class="card shadow-sm bg-dark">
         <div class="card-body">
             <div
@@ -37,6 +41,7 @@
             </div>
 
             <form
+                id="formulario-criar-convite"
                 method="POST"
                 action="{{ route('convites.guardar') }}"
                 novalidate

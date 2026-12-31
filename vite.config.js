@@ -14,7 +14,9 @@ const ENTRADAS_APLICACAO = Object.freeze([
     'resources/js/app.js',
     'resources/js/convidado.js',
 
+    'resources/js/paginas/aceitarTermos.js',
     'resources/js/paginas/chat.js',
+    'resources/js/paginas/criarConvite.js',
     'resources/js/paginas/criarMetalThursday.js',
     'resources/js/paginas/detalhesMetalThursday.js',
     'resources/js/paginas/editarMetalThursday.js',
@@ -25,6 +27,7 @@ const ENTRADAS_APLICACAO = Object.freeze([
     'resources/js/paginas/perfilArtista.js',
     'resources/js/paginas/recuperarPalavraPasse.js',
     'resources/js/paginas/redefinirPalavraPasse.js',
+    'resources/js/paginas/reenviarVerificacaoEmail.js',
     'resources/js/paginas/registoConvite.js',
     'resources/js/paginas/utilizadores.js',
 ]);

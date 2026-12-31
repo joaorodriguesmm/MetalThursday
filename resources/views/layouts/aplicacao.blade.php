@@ -78,12 +78,10 @@
             </main>
         </div>
 
-        <footer class="py-3 text-center text-muted small bg-dark">
-            &copy;
-            {{ $anoAtual }}
-            {{ $nomeAplicacao }}.
-            Todos os direitos reservados.
-        </footer>
+        <x-rodape-legal
+            :nome-aplicacao="$nomeAplicacao"
+            :ano-atual="$anoAtual"
+        />
 
         @auth('sessao')
             <form
