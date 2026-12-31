@@ -1,11 +1,11 @@
 @props(['condicoesParticipacao', 'mostrarLegenda' => true])
 
+<input type="hidden" name="versao_termos" value="{{ $condicoesParticipacao['versao_termos'] }}">
+<input type="hidden" name="versao_normas" value="{{ $condicoesParticipacao['versao_normas'] }}">
+<input type="hidden" name="idade_minima" value="{{ $condicoesParticipacao['idade_minima'] }}">
+
 <fieldset class="mb-3">
     <legend class="{{ $mostrarLegenda ? 'h5' : 'visually-hidden' }}">Condições de participação</legend>
-
-    <input type="hidden" name="versao_termos" value="{{ $condicoesParticipacao['versao_termos'] }}">
-    <input type="hidden" name="versao_normas" value="{{ $condicoesParticipacao['versao_normas'] }}">
-    <input type="hidden" name="idade_minima" value="{{ $condicoesParticipacao['idade_minima'] }}">
 
     @if ($errors->hasAny(['versao_termos', 'versao_normas', 'idade_minima']))
         <div class="alert alert-danger" role="alert">
