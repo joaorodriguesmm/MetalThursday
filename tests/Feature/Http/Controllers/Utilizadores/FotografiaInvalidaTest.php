@@ -80,6 +80,11 @@ final class FotografiaInvalidaTest extends TestCase
                 'palavra_passe' => 'MetalThursday#2026',
                 'confirmacao_palavra_passe' => 'MetalThursday#2026',
                 'permissoes_email' => [],
+                'versao_termos' => '1.0',
+                'versao_normas' => '1.0',
+                'idade_minima' => 13,
+                'aceitou_termos_e_normas' => '1',
+                'confirmou_idade_minima' => '1',
                 'fotografia' => $this->criarFotografiaExcessiva(),
             ])
             ->assertRedirect($destino)
